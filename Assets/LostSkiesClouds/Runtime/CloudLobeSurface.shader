@@ -66,6 +66,10 @@ Shader "Hidden/ClouDream/LobeSurface"
                 }
                 float3 light = HybridIncidentLight(depth, saturate(1 - depth * 0.08),
                     dot(ray, _HybridLightDirection.xyz), normal, position);
+                if (_HybridDiagnostic.x > 0.5)
+                {
+                    return light;
+                }
                 float air = smoothstep(_HybridAir.x, _HybridAir.y, length(position - _HybridCamera.xyz)) * _HybridAir.z;
                 return lerp(light, _HybridAirColor.rgb, saturate(air));
             }

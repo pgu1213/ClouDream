@@ -1,0 +1,195 @@
+{
+    "createdUtc": "2026-10-17T18:44:15.8174859Z",
+    "completed": true,
+    "passed": true,
+    "allOutputsFinite": true,
+    "allSamplesHybrid": true,
+    "oceanContinuous": true,
+    "withinMemoryBudget": true,
+    "lightingPreservesTransmission": true,
+    "lightingTransmissionDifference": 0.0,
+    "originPreserved": true,
+    "originDifference": 0.0,
+    "offReleasesResources": true,
+    "referenceRestored": true,
+    "twoCamerasSeparated": true,
+    "resizeReleasesPreviousTarget": true,
+    "foregroundOcclusion": true,
+    "foregroundPixel": {
+        "r": 0.0,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 1.0
+    },
+    "interruptedWeatherContinuous": true,
+    "weatherRestored": true,
+    "weatherRestoreDifference": 0.0,
+    "weatherDoesNotRebuildMeshes": true,
+    "allGeometryKindsPresent": true,
+    "projectionAgreement": true,
+    "projectionExtraOpaqueFraction": 0.0,
+    "geometryCounts": [
+        135,
+        135,
+        76,
+        51,
+        53,
+        36
+    ],
+    "error": "",
+    "visualReview": "Required: automated finite/transmission checks do not establish visual quality.",
+    "samples": [
+        {
+            "name": "Day",
+            "actualHybrid": true,
+            "finite": true,
+            "minimumTransmission": 0.0,
+            "maximumTransmission": 1.0,
+            "meanTransmission": 0.2663373351097107,
+            "meanRadiance": 0.516655445098877,
+            "builds": 274,
+            "failures": 0,
+            "bytes": 105285072,
+            "targetAllocations": 2,
+            "position": {
+                "x": 1222.0,
+                "y": 3300.0,
+                "z": -6800.0
+            },
+            "capture": "Docs/Validation/CloudSurface/Play-Exterior75/Day.png"
+        },
+        {
+            "name": "Sunset",
+            "actualHybrid": true,
+            "finite": true,
+            "minimumTransmission": 0.0,
+            "maximumTransmission": 1.0,
+            "meanTransmission": 0.2663373351097107,
+            "meanRadiance": 0.3049570620059967,
+            "builds": 274,
+            "failures": 0,
+            "bytes": 105285072,
+            "targetAllocations": 2,
+            "position": {
+                "x": 1222.0,
+                "y": 3300.0,
+                "z": -6800.0
+            },
+            "capture": "Docs/Validation/CloudSurface/Play-Exterior75/Sunset.png"
+        },
+        {
+            "name": "Night",
+            "actualHybrid": true,
+            "finite": true,
+            "minimumTransmission": 0.0,
+            "maximumTransmission": 1.0,
+            "meanTransmission": 0.2663373351097107,
+            "meanRadiance": 0.1491025984287262,
+            "builds": 274,
+            "failures": 0,
+            "bytes": 105285072,
+            "targetAllocations": 2,
+            "position": {
+                "x": 1222.0,
+                "y": 3300.0,
+                "z": -6800.0
+            },
+            "capture": "Docs/Validation/CloudSurface/Play-Exterior75/Night.png"
+        },
+        {
+            "name": "Ocean-Down",
+            "actualHybrid": true,
+            "finite": true,
+            "minimumTransmission": 0.0,
+            "maximumTransmission": 1.1920928955078125e-7,
+            "meanTransmission": 1.3297753120866673e-8,
+            "meanRadiance": 0.7999277710914612,
+            "builds": 277,
+            "failures": 0,
+            "bytes": 105879856,
+            "targetAllocations": 2,
+            "position": {
+                "x": 1222.0,
+                "y": 3300.0,
+                "z": -6800.0
+            },
+            "capture": "Docs/Validation/CloudSurface/Play-Exterior75/Ocean-Down.png"
+        },
+        {
+            "name": "Hero-Inside",
+            "actualHybrid": true,
+            "finite": true,
+            "minimumTransmission": 0.0,
+            "maximumTransmission": 0.0,
+            "meanTransmission": 0.0,
+            "meanRadiance": 0.23737646639347076,
+            "builds": 285,
+            "failures": 0,
+            "bytes": 103500720,
+            "targetAllocations": 2,
+            "position": {
+                "x": 5031.0,
+                "y": 6550.0,
+                "z": -5390.0
+            },
+            "capture": "Docs/Validation/CloudSurface/Play-Exterior75/Hero-Inside.png"
+        },
+        {
+            "name": "Ocean-Inside",
+            "actualHybrid": true,
+            "finite": true,
+            "minimumTransmission": 0.0,
+            "maximumTransmission": 0.0,
+            "meanTransmission": 0.0,
+            "meanRadiance": 0.23114170134067535,
+            "builds": 295,
+            "failures": 0,
+            "bytes": 105255648,
+            "targetAllocations": 2,
+            "position": {
+                "x": 1222.0,
+                "y": -500.0,
+                "z": -6800.0
+            },
+            "capture": "Docs/Validation/CloudSurface/Play-Exterior75/Ocean-Inside.png"
+        },
+        {
+            "name": "Ocean-Below",
+            "actualHybrid": true,
+            "finite": true,
+            "minimumTransmission": 0.0,
+            "maximumTransmission": 1.1920928955078125e-7,
+            "meanTransmission": 8.233453918649047e-10,
+            "meanRadiance": 0.15433435142040253,
+            "builds": 300,
+            "failures": 0,
+            "bytes": 102792864,
+            "targetAllocations": 2,
+            "position": {
+                "x": 1222.0,
+                "y": -3000.0,
+                "z": -6800.0
+            },
+            "capture": "Docs/Validation/CloudSurface/Play-Exterior75/Ocean-Below.png"
+        },
+        {
+            "name": "Origin-Shift",
+            "actualHybrid": true,
+            "finite": true,
+            "minimumTransmission": 0.0,
+            "maximumTransmission": 1.1920928955078125e-7,
+            "meanTransmission": 8.233453918649047e-10,
+            "meanRadiance": 0.15433435142040253,
+            "builds": 300,
+            "failures": 0,
+            "bytes": 102792864,
+            "targetAllocations": 2,
+            "position": {
+                "x": 11222.0,
+                "y": -3000.0,
+                "z": -26800.0
+            },
+            "capture": "Docs/Validation/CloudSurface/Play-Exterior75/Origin-Shift.png"
+        }
+    ]
+}

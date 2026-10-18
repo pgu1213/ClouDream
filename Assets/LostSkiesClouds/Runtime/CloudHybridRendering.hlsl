@@ -8,11 +8,13 @@ float4 _HybridForward, _HybridRight, _HybridUp;
 float4 _HybridOutputSize, _HybridQuality;
 float4 _HybridAir;
 float4 _HybridAirColor;
+// x: A 외부 표면 유지, yz: 실제 표면 진입 거리. 운해는 기존 연속성 연결을 보존합니다.
+float4 _HybridExterior;
 
 #include "CloudHybridLighting.hlsl"
 
 // 완전한 선형 premultiplied 계약: RGB는 누적 방사량 L, alpha는 투과율 T입니다.
-float3 HybridShade(float3 position, float3 normal, float3 ray, bool inside)
+float3 HybridShadeWithInteriorWeight(float3 position, float3 normal, float3 ray, float interiorWeight)
 {
     float opticalDepth = 0;
     int count = HybridShadowCount();
@@ -26,17 +28,40 @@ float3 HybridShade(float3 position, float3 normal, float3 ray, bool inside)
             * segment * 0.009 * _HybridEnvironment.w;
     }
 
-    if (inside)
-    {
-        normal = 0;
-    }
-
     float skyVisibility = saturate(1 - opticalDepth * 0.08);
-    float3 color = HybridIncidentLight(opticalDepth, skyVisibility,
-        dot(ray, _HybridLightDirection.xyz), normal, position);
+    float3 color;
+    if (interiorWeight >= 1)
+    {
+        color = HybridIncidentLight(opticalDepth, skyVisibility, dot(ray, _HybridLightDirection.xyz), 0, position);
+    }
+    else
+    {
+        color = HybridIncidentLight(opticalDepth, skyVisibility, dot(ray, _HybridLightDirection.xyz), normal, position);
+        if (interiorWeight > 0)
+        {
+            // 자기 차폐 조회는 공유하고 기본 조명만 보간해 내부 판정 임계값의 색 점프를 피합니다.
+            float3 interior = HybridIncidentLight(opticalDepth, skyVisibility, dot(ray, _HybridLightDirection.xyz), 0, position);
+            color = lerp(color, interior, interiorWeight);
+        }
+    }
+    if (_HybridDiagnostic.x > 0.5)
+    {
+        return color;
+    }
     float air = smoothstep(_HybridAir.x, max(_HybridAir.x + 1, _HybridAir.y),
         length(position - _HybridCamera.xyz)) * _HybridAir.z;
     return lerp(color, _HybridAirColor.rgb, saturate(air));
+}
+
+// 기존 표면·볼륨 조명의 bool 계약은 그대로 유지합니다. 새 진입 경로만 연속 내부 가중치를 제공합니다.
+float3 HybridShade(float3 position, float3 normal, float3 ray, bool inside)
+{
+    float weight = 0;
+    if (inside)
+    {
+        weight = 1;
+    }
+    return HybridShadeWithInteriorWeight(position, normal, ray, weight);
 }
 
 // HDRP의 실제 투영을 역변환해 Game/RenderTexture의 Y 방향과 원점 보정을 동시에 맞춥니다.

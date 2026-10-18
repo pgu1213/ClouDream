@@ -1,0 +1,634 @@
+[
+  {
+    "mode": "A-Exterior75-OwnSky",
+    "runs": 1,
+    "completed": true,
+    "failures": [],
+    "fallbackFrames": 0.0,
+    "wall": {
+      "samples": 3401,
+      "mean": 3.5291410731904755,
+      "p95": 4.427199840545654,
+      "p99": 6.065999984741211,
+      "maximum": 29.370899200439453
+    },
+    "frameGpu": {
+      "samples": 3315,
+      "mean": 3.086115523378578,
+      "p95": 4.196352,
+      "p99": 5.726208,
+      "maximum": 11.846656
+    },
+    "frameGpuMissing": 86,
+    "cloudGpu": {
+      "samples": 3404,
+      "mean": 1.4234773207990608,
+      "p95": 2.034688,
+      "p99": 2.42176,
+      "maximum": 3.2256
+    },
+    "cloudGpuMissing": 0.0,
+    "cpuMain": {
+      "samples": 3315,
+      "mean": 3.2472180090497695,
+      "p95": 3.8959,
+      "p99": 4.3384,
+      "maximum": 5.7469
+    },
+    "cpuRender": {
+      "samples": 3315,
+      "mean": 1.8356715233785854,
+      "p95": 2.7479,
+      "p99": 3.2558,
+      "maximum": 5.8494
+    },
+    "cpuPresentWait": {
+      "samples": 3315,
+      "mean": 0.2483432277526394,
+      "p95": 0.8933,
+      "p99": 2.189,
+      "maximum": 26.3856
+    },
+    "build": {
+      "samples": 2282,
+      "mean": 0.061122411989858315,
+      "p95": 0.17510399222373962,
+      "p99": 0.22732800245285034,
+      "maximum": 0.29388800263404846
+    },
+    "surface": {
+      "samples": 3102,
+      "mean": 0.8549832183649123,
+      "p95": 1.1284480094909668,
+      "p99": 1.166335940361023,
+      "maximum": 1.46943998336792
+    },
+    "volume": {
+      "samples": 3102,
+      "mean": 0.39323052395252855,
+      "p95": 0.6748160123825073,
+      "p99": 1.001471996307373,
+      "maximum": 1.5319039821624756
+    },
+    "composite": {
+      "samples": 3401,
+      "mean": 0.03752639442704173,
+      "p95": 0.03686400130391121,
+      "p99": 0.03993599861860275,
+      "maximum": 0.5683199763298035
+    },
+    "maximumBytes": 112761696.0,
+    "warmupMaximumBytes": null,
+    "warmupMaximumSeconds": null,
+    "warmupMaximumResidencyMissing": null,
+    "proxyFrames": 0,
+    "focusTelemetryAvailable": true,
+    "focusedFrames": 3401,
+    "unfocusedFrames": 0,
+    "focusedWall": {
+      "samples": 3401,
+      "mean": 3.5291410731904755,
+      "p95": 4.427199840545654,
+      "p99": 6.065999984741211,
+      "maximum": 29.370899200439453
+    },
+    "ownSkyAppliedFrames": 3401,
+    "skyEnvironmentRequestCounts": [
+      19
+    ]
+  },
+  {
+    "mode": "A-Legacy50-NativeBudget",
+    "runs": 1,
+    "completed": true,
+    "failures": [],
+    "fallbackFrames": 0.0,
+    "wall": {
+      "samples": 1153,
+      "mean": 10.40830424756251,
+      "p95": 12.642499923706055,
+      "p99": 16.22610092163086,
+      "maximum": 20.456199645996094
+    },
+    "frameGpu": {
+      "samples": 1082,
+      "mean": 10.05333696118299,
+      "p95": 11.4176,
+      "p99": 12.146688,
+      "maximum": 13.794304
+    },
+    "frameGpuMissing": 71,
+    "cloudGpu": {
+      "samples": 1156,
+      "mean": 1.0064086366782008,
+      "p95": 1.534976,
+      "p99": 2.014208,
+      "maximum": 2.733056
+    },
+    "cloudGpuMissing": 0.0,
+    "cpuMain": {
+      "samples": 1082,
+      "mean": 4.203893438077632,
+      "p95": 5.8418,
+      "p99": 6.672,
+      "maximum": 7.3363
+    },
+    "cpuRender": {
+      "samples": 1082,
+      "mean": 8.32643216266173,
+      "p95": 10.9584,
+      "p99": 12.1034,
+      "maximum": 16.0097
+    },
+    "cpuPresentWait": {
+      "samples": 1082,
+      "mean": 6.177799630314237,
+      "p95": 7.8798,
+      "p99": 11.9012,
+      "maximum": 16.7401
+    },
+    "build": {
+      "samples": 585,
+      "mean": 0.0472225916161974,
+      "p95": 0.12800000607967377,
+      "p99": 0.3891200125217438,
+      "maximum": 0.6000639796257019
+    },
+    "surface": {
+      "samples": 1059,
+      "mean": 0.6170591110182438,
+      "p95": 0.8785920143127441,
+      "p99": 0.9318400025367737,
+      "maximum": 1.2584960460662842
+    },
+    "volume": {
+      "samples": 1059,
+      "mean": 0.2740945343888515,
+      "p95": 0.5765119791030884,
+      "p99": 0.6184960007667542,
+      "maximum": 0.8796160221099854
+    },
+    "composite": {
+      "samples": 1153,
+      "mean": 0.037052281714607505,
+      "p95": 0.03788800165057182,
+      "p99": 0.23244799673557281,
+      "maximum": 0.5744640231132507
+    },
+    "maximumBytes": 96181792.0,
+    "warmupMaximumBytes": null,
+    "warmupMaximumSeconds": null,
+    "warmupMaximumResidencyMissing": null,
+    "proxyFrames": 0,
+    "focusTelemetryAvailable": true,
+    "focusedFrames": 1153,
+    "unfocusedFrames": 0,
+    "focusedWall": {
+      "samples": 1153,
+      "mean": 10.40830424756251,
+      "p95": 12.642499923706055,
+      "p99": 16.22610092163086,
+      "maximum": 20.456199645996094
+    },
+    "ownSkyAppliedFrames": 0,
+    "skyEnvironmentRequestCounts": [
+      18
+    ]
+  },
+  {
+    "mode": "A-Legacy50-OwnSky",
+    "runs": 1,
+    "completed": true,
+    "failures": [],
+    "fallbackFrames": 0.0,
+    "wall": {
+      "samples": 3425,
+      "mean": 3.504270160076392,
+      "p95": 4.1732001304626465,
+      "p99": 5.272500038146973,
+      "maximum": 18.044200897216797
+    },
+    "frameGpu": {
+      "samples": 3404,
+      "mean": 2.853736084606351,
+      "p95": 3.769344,
+      "p99": 4.79232,
+      "maximum": 11.994112
+    },
+    "frameGpuMissing": 21,
+    "cloudGpu": {
+      "samples": 3428,
+      "mean": 1.0701669264877467,
+      "p95": 1.54112,
+      "p99": 1.836032,
+      "maximum": 2.716672
+    },
+    "cloudGpuMissing": 0.0,
+    "cpuMain": {
+      "samples": 3404,
+      "mean": 3.3836027908343094,
+      "p95": 4.0176,
+      "p99": 4.4706,
+      "maximum": 6.9531
+    },
+    "cpuRender": {
+      "samples": 3404,
+      "mean": 1.799308695652173,
+      "p95": 2.5232,
+      "p99": 3.0859,
+      "maximum": 5.1675
+    },
+    "cpuPresentWait": {
+      "samples": 3404,
+      "mean": 0.11755707990599298,
+      "p95": 0.3536,
+      "p99": 1.6909,
+      "maximum": 14.997
+    },
+    "build": {
+      "samples": 1757,
+      "mean": 0.05812249094873029,
+      "p95": 0.1372160017490387,
+      "p99": 0.1802240014076233,
+      "maximum": 0.26419198513031006
+    },
+    "surface": {
+      "samples": 3139,
+      "mean": 0.6749229984101016,
+      "p95": 0.8908799886703491,
+      "p99": 0.92467200756073,
+      "maximum": 1.3793280124664307
+    },
+    "volume": {
+      "samples": 3139,
+      "mean": 0.27923524105644276,
+      "p95": 0.5877760052680969,
+      "p99": 0.6338559985160828,
+      "maximum": 1.0485759973526
+    },
+    "composite": {
+      "samples": 3425,
+      "mean": 0.04120785384391346,
+      "p95": 0.03686400130391121,
+      "p99": 0.3307519853115082,
+      "maximum": 0.5662720203399658
+    },
+    "maximumBytes": 95075872.0,
+    "warmupMaximumBytes": null,
+    "warmupMaximumSeconds": null,
+    "warmupMaximumResidencyMissing": null,
+    "proxyFrames": 0,
+    "focusTelemetryAvailable": true,
+    "focusedFrames": 3425,
+    "unfocusedFrames": 0,
+    "focusedWall": {
+      "samples": 3425,
+      "mean": 3.504270160076392,
+      "p95": 4.1732001304626465,
+      "p99": 5.272500038146973,
+      "maximum": 18.044200897216797
+    },
+    "ownSkyAppliedFrames": 3425,
+    "skyEnvironmentRequestCounts": [
+      18
+    ]
+  },
+  {
+    "mode": "A-Resolution75-OwnSky",
+    "runs": 1,
+    "completed": true,
+    "failures": [],
+    "fallbackFrames": 0.0,
+    "wall": {
+      "samples": 3368,
+      "mean": 3.562995666208856,
+      "p95": 4.5817999839782715,
+      "p99": 6.082699775695801,
+      "maximum": 17.115100860595703
+    },
+    "frameGpu": {
+      "samples": 3289,
+      "mean": 3.1200730483429666,
+      "p95": 4.250624,
+      "p99": 5.57056,
+      "maximum": 11.905024
+    },
+    "frameGpuMissing": 79,
+    "cloudGpu": {
+      "samples": 3371,
+      "mean": 1.4519357057253035,
+      "p95": 2.166784,
+      "p99": 2.516992,
+      "maximum": 3.403776
+    },
+    "cloudGpuMissing": 0.0,
+    "cpuMain": {
+      "samples": 3289,
+      "mean": 3.2825729096989966,
+      "p95": 3.9877,
+      "p99": 4.4234,
+      "maximum": 5.8914
+    },
+    "cpuRender": {
+      "samples": 3289,
+      "mean": 1.8673594101550635,
+      "p95": 2.7658,
+      "p99": 3.2693,
+      "maximum": 5.7314
+    },
+    "cpuPresentWait": {
+      "samples": 3289,
+      "mean": 0.2576659470963821,
+      "p95": 0.9134,
+      "p99": 2.4235,
+      "maximum": 13.7804
+    },
+    "build": {
+      "samples": 2333,
+      "mean": 0.06426444932770708,
+      "p95": 0.17868800461292267,
+      "p99": 0.23552000522613525,
+      "maximum": 0.4177919924259186
+    },
+    "surface": {
+      "samples": 3051,
+      "mean": 0.8523986081188891,
+      "p95": 1.1253759860992432,
+      "p99": 1.1673599481582642,
+      "maximum": 1.457152009010315
+    },
+    "volume": {
+      "samples": 3051,
+      "mean": 0.43015081646431863,
+      "p95": 0.796671986579895,
+      "p99": 1.0301439762115479,
+      "maximum": 1.9660799503326416
+    },
+    "composite": {
+      "samples": 3368,
+      "mean": 0.0369941292810663,
+      "p95": 0.03686400130391121,
+      "p99": 0.03993599861860275,
+      "maximum": 0.5140479803085327
+    },
+    "maximumBytes": 113130336.0,
+    "warmupMaximumBytes": null,
+    "warmupMaximumSeconds": null,
+    "warmupMaximumResidencyMissing": null,
+    "proxyFrames": 0,
+    "focusTelemetryAvailable": true,
+    "focusedFrames": 3368,
+    "unfocusedFrames": 0,
+    "focusedWall": {
+      "samples": 3368,
+      "mean": 3.562995666208856,
+      "p95": 4.5817999839782715,
+      "p99": 6.082699775695801,
+      "maximum": 17.115100860595703
+    },
+    "ownSkyAppliedFrames": 3368,
+    "skyEnvironmentRequestCounts": [
+      18
+    ]
+  },
+  {
+    "mode": "Off-NativeBudget",
+    "runs": 1,
+    "completed": true,
+    "failures": [],
+    "fallbackFrames": 0.0,
+    "wall": {
+      "samples": 1300,
+      "mean": 9.236573685866135,
+      "p95": 10.622099876403809,
+      "p99": 13.214200019836426,
+      "maximum": 17.783100128173828
+    },
+    "frameGpu": {
+      "samples": 1252,
+      "mean": 9.091373801916918,
+      "p95": 10.247168,
+      "p99": 10.73152,
+      "maximum": 12.581888
+    },
+    "frameGpuMissing": 48,
+    "cloudGpu": {
+      "samples": 1303,
+      "mean": 0.03561288104374496,
+      "p95": 0.044032,
+      "p99": 0.04608,
+      "maximum": 0.053248
+    },
+    "cloudGpuMissing": 0.0,
+    "cpuMain": {
+      "samples": 1252,
+      "mean": 1.637930031948881,
+      "p95": 1.9676,
+      "p99": 2.2824,
+      "maximum": 3.5381
+    },
+    "cpuRender": {
+      "samples": 1252,
+      "mean": 6.607396166134188,
+      "p95": 8.1028,
+      "p99": 9.6082,
+      "maximum": 12.3006
+    },
+    "cpuPresentWait": {
+      "samples": 1252,
+      "mean": 7.562266773162932,
+      "p95": 8.8619,
+      "p99": 11.269,
+      "maximum": 16.2629
+    },
+    "build": null,
+    "surface": null,
+    "volume": null,
+    "composite": {
+      "samples": 1300,
+      "mean": 0.02886025857896759,
+      "p95": 0.03686400130391121,
+      "p99": 0.03788800165057182,
+      "maximum": 0.04198399931192398
+    },
+    "maximumBytes": 27419616.0,
+    "warmupMaximumBytes": null,
+    "warmupMaximumSeconds": null,
+    "warmupMaximumResidencyMissing": null,
+    "proxyFrames": 0,
+    "focusTelemetryAvailable": true,
+    "focusedFrames": 1300,
+    "unfocusedFrames": 0,
+    "focusedWall": {
+      "samples": 1300,
+      "mean": 9.236573685866135,
+      "p95": 10.622099876403809,
+      "p99": 13.214200019836426,
+      "maximum": 17.783100128173828
+    },
+    "ownSkyAppliedFrames": 0,
+    "skyEnvironmentRequestCounts": [
+      18
+    ]
+  },
+  {
+    "mode": "Off-NativeSky",
+    "runs": 1,
+    "completed": true,
+    "failures": [],
+    "fallbackFrames": 0.0,
+    "wall": {
+      "samples": 1217,
+      "mean": 9.867635984154344,
+      "p95": 11.221099853515625,
+      "p99": 13.414299964904785,
+      "maximum": 20.606199264526367
+    },
+    "frameGpu": {
+      "samples": 1173,
+      "mean": 9.741982226768977,
+      "p95": 11.052032,
+      "p99": 11.47904,
+      "maximum": 13.103104
+    },
+    "frameGpuMissing": 44,
+    "cloudGpu": {
+      "samples": 1219,
+      "mean": 0.03727393601312522,
+      "p95": 0.044032,
+      "p99": 0.049152,
+      "maximum": 0.333824
+    },
+    "cloudGpuMissing": 0.0,
+    "cpuMain": {
+      "samples": 1173,
+      "mean": 1.8851312020460345,
+      "p95": 2.581,
+      "p99": 2.9735,
+      "maximum": 11.6524
+    },
+    "cpuRender": {
+      "samples": 1173,
+      "mean": 6.974244245524294,
+      "p95": 8.5037,
+      "p99": 9.9047,
+      "maximum": 13.639
+    },
+    "cpuPresentWait": {
+      "samples": 1173,
+      "mean": 7.937338363171354,
+      "p95": 9.3188,
+      "p99": 11.2279,
+      "maximum": 18.6996
+    },
+    "build": null,
+    "surface": null,
+    "volume": null,
+    "composite": {
+      "samples": 1217,
+      "mean": 0.03013690074656278,
+      "p95": 0.03686400130391121,
+      "p99": 0.03993599861860275,
+      "maximum": 0.3266560137271881
+    },
+    "maximumBytes": 27419616.0,
+    "warmupMaximumBytes": null,
+    "warmupMaximumSeconds": null,
+    "warmupMaximumResidencyMissing": null,
+    "proxyFrames": 0,
+    "focusTelemetryAvailable": true,
+    "focusedFrames": 1217,
+    "unfocusedFrames": 0,
+    "focusedWall": {
+      "samples": 1217,
+      "mean": 9.867635984154344,
+      "p95": 11.221099853515625,
+      "p99": 13.414299964904785,
+      "maximum": 20.606199264526367
+    },
+    "ownSkyAppliedFrames": 0,
+    "skyEnvironmentRequestCounts": [
+      0
+    ]
+  },
+  {
+    "mode": "Off-OwnSky",
+    "runs": 1,
+    "completed": true,
+    "failures": [],
+    "fallbackFrames": 0.0,
+    "wall": {
+      "samples": 7713,
+      "mean": 1.555907052839589,
+      "p95": 2.0601000785827637,
+      "p99": 3.843400001525879,
+      "maximum": 19.954700469970703
+    },
+    "frameGpu": {
+      "samples": 7163,
+      "mean": 1.3187349836660605,
+      "p95": 1.77664,
+      "p99": 3.231744,
+      "maximum": 9.992192
+    },
+    "frameGpuMissing": 550,
+    "cloudGpu": {
+      "samples": 7716,
+      "mean": 0.0399094577501333,
+      "p95": 0.04096,
+      "p99": 0.043008,
+      "maximum": 0.048128
+    },
+    "cloudGpuMissing": 0.0,
+    "cpuMain": {
+      "samples": 7163,
+      "mean": 1.2632298338684864,
+      "p95": 1.7908,
+      "p99": 2.0499,
+      "maximum": 4.178
+    },
+    "cpuRender": {
+      "samples": 7163,
+      "mean": 0.9244604634929494,
+      "p95": 1.5547,
+      "p99": 1.792,
+      "maximum": 4.1602
+    },
+    "cpuPresentWait": {
+      "samples": 7163,
+      "mean": 0.291281823258411,
+      "p95": 0.8149,
+      "p99": 2.4347,
+      "maximum": 18.7103
+    },
+    "build": null,
+    "surface": null,
+    "volume": null,
+    "composite": {
+      "samples": 7713,
+      "mean": 0.03638632022859629,
+      "p95": 0.03686400130391121,
+      "p99": 0.03891199827194214,
+      "maximum": 0.043007999658584595
+    },
+    "maximumBytes": 27419616.0,
+    "warmupMaximumBytes": null,
+    "warmupMaximumSeconds": null,
+    "warmupMaximumResidencyMissing": null,
+    "proxyFrames": 0,
+    "focusTelemetryAvailable": true,
+    "focusedFrames": 7713,
+    "unfocusedFrames": 0,
+    "focusedWall": {
+      "samples": 7713,
+      "mean": 1.555907052839589,
+      "p95": 2.0601000785827637,
+      "p99": 3.843400001525879,
+      "maximum": 19.954700469970703
+    },
+    "ownSkyAppliedFrames": 7713,
+    "skyEnvironmentRequestCounts": [
+      19
+    ]
+  }
+]

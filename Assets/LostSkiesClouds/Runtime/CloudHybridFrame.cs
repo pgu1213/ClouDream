@@ -23,9 +23,13 @@ namespace ClouDream.LostSkies
 
         public int shapeHash;
 
-        /// <summary>미지원 형태와 추출값 전용 모드는 명시적으로 기존 렌더 경로에 남깁니다.</summary>
-        public bool Update(LostSkiesCloudPass source, Camera camera)
+        /// <summary>카메라 배경 소유권과 실제 렌더가 같은 프로필 지원 계약을 검사합니다.</summary>
+        public static bool TryReadGeometry(LostSkiesCloudPass source, out CloudHybridGeometry ocean,
+            out CloudHybridGeometry sky, out CloudHybridGeometry style)
         {
+            ocean = default(CloudHybridGeometry);
+            sky = default(CloudHybridGeometry);
+            style = default(CloudHybridGeometry);
             if (source == null || source.useExtractedValues || source.oceanProfile == null
                 || source.skyProfile == null || source.styleProfile == null
                 || !source.oceanProfile.SupportsHybridRendering || !source.skyProfile.SupportsHybridRendering
@@ -34,9 +38,15 @@ namespace ClouDream.LostSkies
                 return false;
             }
 
-            if (!source.oceanProfile.TryGetHybridGeometry(out ocean)
-                || !source.skyProfile.TryGetHybridGeometry(out sky)
-                || !source.styleProfile.TryGetHybridGeometry(out style))
+            return source.oceanProfile.TryGetHybridGeometry(out ocean)
+                && source.skyProfile.TryGetHybridGeometry(out sky)
+                && source.styleProfile.TryGetHybridGeometry(out style);
+        }
+
+        /// <summary>미지원 형태와 추출값 전용 모드는 명시적으로 기존 렌더 경로에 남깁니다.</summary>
+        public bool Update(LostSkiesCloudPass source, Camera camera)
+        {
+            if (!TryReadGeometry(source, out ocean, out sky, out style))
             {
                 return false;
             }
@@ -122,6 +132,22 @@ namespace ClouDream.LostSkies
                 stability.w = 1f;
             }
             properties.SetVector("_HybridStability", stability);
+            Vector4 stability2 = Vector4.zero;
+            if (quality.centralDifferenceNormals)
+            {
+                stability2.x = 1f;
+            }
+            if (quality.blendOverlapLighting)
+            {
+                stability2.y = 1f;
+            }
+            properties.SetVector("_HybridStability2", stability2);
+            Vector4 exterior = new Vector4(0f, quality.entryBlendNear, quality.entryBlendFar, 0f);
+            if (quality.surfaceExterior)
+            {
+                exterior.x = 1f;
+            }
+            properties.SetVector("_HybridExterior", exterior);
             properties.SetFloat("_SkyDensityMultiplier", 1f);
             properties.SetVector("_HybridLightDirection", lighting.GetKeyDirection());
             properties.SetColor("_HybridShadow", lighting.cloudShadowColor.linear);
@@ -137,6 +163,10 @@ namespace ClouDream.LostSkies
             properties.SetColor("_HybridAirColor", lighting.skyHorizonColor.linear);
             properties.SetFloat("_HybridBrightness", environment.brightness);
             properties.SetFloat("_HybridSkyBlend", lighting.skyBlend);
+            if (quality.ownSkyBackground)
+            {
+                properties.SetFloat("_HybridSkyBlend", 1f);
+            }
             properties.SetColor("_HybridSkyTop", lighting.skyTopColor.linear);
             properties.SetColor("_HybridSkyHorizon", lighting.skyHorizonColor.linear);
             properties.SetColor("_HybridSkyLower", lighting.skyLowerColor.linear);

@@ -19,6 +19,8 @@ float _HybridAnalytic;
 float4 _HybridWind;
 // x: 월드 공간 볼륨 법선, y: 변위 법선, z: 거시 차폐/명암, w: 기존 B 실루엣 디더입니다.
 float4 _HybridStability;
+// x: A의 6표본 중앙차분, y: B 겹침 조명 두 셀 보간입니다.
+float4 _HybridStability2;
 
 #include "CloudCellRandom.hlsl"
 
@@ -239,6 +241,22 @@ float3 HybridLightingNormal(float3 position, float3 macroNormal)
     if (_HybridStability.y < 0.5)
     {
         return macroNormal;
+    }
+    if (_HybridStability2.x > 0.5)
+    {
+        float epsilon = 4;
+        float3 gradient;
+        gradient.x = HybridDisplacedScalar(position + float3(epsilon, 0, 0))
+            - HybridDisplacedScalar(position - float3(epsilon, 0, 0));
+        gradient.y = HybridDisplacedScalar(position + float3(0, epsilon, 0))
+            - HybridDisplacedScalar(position - float3(0, epsilon, 0));
+        gradient.z = HybridDisplacedScalar(position + float3(0, 0, epsilon))
+            - HybridDisplacedScalar(position - float3(0, 0, epsilon));
+        if (dot(gradient, gradient) < 0.000001)
+        {
+            return macroNormal;
+        }
+        return normalize(gradient);
     }
     float step = 8;
     return HybridTetrahedralNormal(float4(

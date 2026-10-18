@@ -55,6 +55,8 @@ namespace ClouDream.LostSkies
 
         private Vector3 orbitCenter;
 
+        private Vector3 orbitOrigin;
+
         private float orbitAngle;
 
         private float orbitRadius;
@@ -70,6 +72,8 @@ namespace ClouDream.LostSkies
         private float orbitSimulation;
 
         private float orbitFocusDistance = 4500f;
+
+        private Vector2 controlsScroll;
 
         /// <summary>같은 볼륨의 경로 선택과 기존 입력 소유권을 재사용합니다.</summary>
         private void Awake()
@@ -118,6 +122,13 @@ namespace ClouDream.LostSkies
                 return;
             }
             orbitAngle += Time.unscaledDeltaTime * 12f * Mathf.Deg2Rad;
+            Vector3 currentOrigin = Vector3.zero;
+            if (routing.Reference.worldOrigin != null)
+            {
+                currentOrigin = routing.Reference.worldOrigin.SamplingOffset;
+            }
+            orbitCenter -= currentOrigin - orbitOrigin;
+            orbitOrigin = currentOrigin;
             Camera camera = Camera.main;
             camera.transform.position = orbitCenter + new Vector3(Mathf.Sin(orbitAngle) * orbitRadius,
                 orbitHeight, Mathf.Cos(orbitAngle) * orbitRadius);
@@ -157,7 +168,8 @@ namespace ClouDream.LostSkies
                 GUI.Label(new Rect(16, 15, 850, 30), routing.variant + " / " + routing.view + " / " + status);
                 return;
             }
-            GUILayout.BeginArea(new Rect(16, 16, 540, 570), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(16, 16, 560, 700), GUI.skin.box);
+            controlsScroll = GUILayout.BeginScrollView(controlsScroll);
             GUILayout.Label("ClouDream / A-B cloud comparison");
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("A / Hybrid"))
@@ -180,9 +192,26 @@ namespace ClouDream.LostSkies
             GUILayout.EndHorizontal();
             GUILayout.Label("Selected: " + routing.variant + " / " + routing.view);
             GUILayout.Label("Actual: " + routing.Hybrid.Status);
+            GUILayout.Label("Own-sky camera scope applied: " + routing.Hybrid.ownSkyApplied);
             GUILayout.Label("Owned GPU: " + (routing.Hybrid.Bytes / 1048576f).ToString("0.0") + " MiB");
             GUILayout.Label("A cells using proxy: " + routing.Hybrid.Missing + " / jobs: " + routing.Hybrid.Pending);
             CloudHybridQualityProfile quality = routing.Hybrid.quality;
+            clock.budgetSkyEnvironment = GUILayout.Toggle(clock.budgetSkyEnvironment,
+                "Budget HDRP environment lighting refresh (0.5 sec / large changes immediate)");
+            quality.ownSkyBackground = GUILayout.Toggle(quality.ownSkyBackground,
+                "Compare existing ArtSky-only background (changes sky palette blend)");
+            GUILayout.Label("A surface exterior / independent resolution experiment");
+            GUILayout.BeginHorizontal();
+            SurfacePresetButton("A legacy 0.5", 0);
+            SurfacePresetButton("A resolution 0.75", 1);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            SurfacePresetButton("A exterior 0.5", 2);
+            SurfacePresetButton("A exterior 0.75", 3);
+            SurfacePresetButton("A exterior 1.0", 4);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("A exterior=" + quality.surfaceExterior + " / Surface " + quality.SurfaceScale.ToString("0.00")
+                + " / Volume " + quality.resolutionScale.ToString("0.00") + " (B uses original targets)");
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Original 42f8846 lighting"))
             {
@@ -193,8 +222,25 @@ namespace ClouDream.LostSkies
                 quality.SetStabilityPreset(true);
             }
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("9cc stable baseline"))
+            {
+                quality.SetStabilityPreset(true);
+                quality.SetSurfacePreset(0);
+                quality.centralDifferenceNormals = false;
+                quality.blendOverlapLighting = false;
+            }
+            if (GUILayout.Button("Current / 6-tap + overlap blend"))
+            {
+                quality.SetStabilityPreset(true);
+                quality.centralDifferenceNormals = true;
+                quality.blendOverlapLighting = true;
+            }
+            GUILayout.EndHorizontal();
             quality.worldSpaceVolumeLighting = GUILayout.Toggle(quality.worldSpaceVolumeLighting, "World-space volume normal");
             quality.displacementAwareNormals = GUILayout.Toggle(quality.displacementAwareNormals, "Displacement-aware normals");
+            quality.centralDifferenceNormals = GUILayout.Toggle(quality.centralDifferenceNormals, "A 6-tap central normals (OFF = 9cc 4-tap)");
+            quality.blendOverlapLighting = GUILayout.Toggle(quality.blendOverlapLighting, "B blend top-two volume lighting owners");
             quality.macroLighting = GUILayout.Toggle(quality.macroLighting, "4-point macro self-shadow + secondary fill");
             quality.lobeSilhouetteDither = GUILayout.Toggle(quality.lobeSilhouetteDither, "B original screen-space silhouette dither");
             quality.fixedLobeSegments = GUILayout.Toggle(quality.fixedLobeSegments, "B fixed 12 segments (diagnostic; no 8 km switch)");
@@ -212,12 +258,46 @@ namespace ClouDream.LostSkies
             {
                 CapturePair();
             }
+            if (GUILayout.Button("Record benchmark hero 120 degree orbit / Surface + Full / baseline + current"))
+            {
+                StopOrbit();
+                CloudOrbitValidation validation = GetComponent<CloudOrbitValidation>();
+                if (validation == null)
+                {
+                    validation = gameObject.AddComponent<CloudOrbitValidation>();
+                }
+                validation.surfaceSuite = false;
+                validation.Begin();
+            }
+            if (GUILayout.Button("Record A exterior / resolution Orbit comparison"))
+            {
+                StopOrbit();
+                CloudOrbitValidation validation = GetComponent<CloudOrbitValidation>();
+                if (validation == null)
+                {
+                    validation = gameObject.AddComponent<CloudOrbitValidation>();
+                }
+                validation.surfaceSuite = true;
+                validation.Begin();
+            }
+            GUILayout.Label("Quality changes use an owned Play copy; source preset is preserved.");
             GUILayout.Label(status);
             if (GUILayout.Button("Fly / close controls (F6)"))
             {
                 showPanel = false;
             }
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        /// <summary>A 비교만 전환하고 독립된 조명 실험 상태는 유지합니다.</summary>
+        private void SurfacePresetButton(string label, int index)
+        {
+            if (GUILayout.Button(label))
+            {
+                routing.Hybrid.quality.SetSurfacePreset(index);
+                routing.SetComparison(CloudComparisonVariant.HybridA, CloudComparisonView.Full);
+            }
         }
 
         /// <summary>카메라와 환경을 보존하며 표시 단계만 바꿉니다.</summary>
@@ -248,6 +328,11 @@ namespace ClouDream.LostSkies
             }
             Camera camera = Camera.main;
             orbitCenter = camera.transform.position + camera.transform.forward * orbitFocusDistance;
+            orbitOrigin = Vector3.zero;
+            if (routing.Reference.worldOrigin != null)
+            {
+                orbitOrigin = routing.Reference.worldOrigin.SamplingOffset;
+            }
             Vector3 offset = camera.transform.position - orbitCenter;
             orbitRadius = new Vector2(offset.x, offset.z).magnitude;
             orbitHeight = offset.y;

@@ -1,0 +1,10 @@
+{
+    "createdUtc": "2026-10-15T14:27:44.3875847Z",
+    "unityVersion": "6000.6.2f1",
+    "scene": "Assets/LostSkiesClouds/Scenes/CloudABComparison.unity",
+    "sceneHash": "e991426dba80087d7968d6e267400182",
+    "runtimeSourceSha256": "f35453715a4a17897c813e7efc5b01789d669eaa73c03582d3658ffee5a2af48",
+    "quality": "{\"resolutionScale\":0.5,\"volumeNear\":1000.0,\"volumeFar\":2000.0,\"primarySamples\":48,\"lightSamples\":2,\"worldSpaceVolumeLighting\":true,\"displacementAwareNormals\":true,\"macroLighting\":true,\"lobeSilhouetteDither\":false,\"fixedLobeSegments\":true,\"centralDifferenceNormals\":false,\"blendOverlapLighting\":false,\"nearGrid\":64,\"middleGrid\":32,\"farGrid\":16,\"middleDistance\":6000.0,\"farDistance\":24000.0,\"viewDistance\":42000.0,\"prefetchDistance\":8000.0,\"predictionRear\":4000.0,\"predictionSide\":6000.0,\"predictionForward\":12000.0,\"predictionSeconds\":2.0,\"memoryMiB\":128,\"buildSlicesPerFrame\":12,\"buildsInFlight\":3,\"maximumCells\":512,\"frameP95\":6.944444179534912,\"cloudMean\":2.0,\"cloudP95\":3.0}",
+    "development": true,
+    "variantPolicy": "Dedicated reference: compact targets, distance density+lighting, other experimental variants stripped. Hybrid uses its independent kernels."
+}

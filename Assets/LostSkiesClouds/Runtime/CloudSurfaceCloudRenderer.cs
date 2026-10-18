@@ -49,9 +49,11 @@ namespace ClouDream.LostSkies
 
             public readonly ComputeBuffer surfacePrepared;
 
+            public CloudCameraDiagnostics diagnostics;
+
             public int used;
 
-            public long Bytes { get { return (long)width * height * 52 + (64 + 512) * (48 + 18 * 16) + (long)tilesX * tilesY * 33 * 4; } }
+            public long Bytes { get { return (long)width * height * 52 + (64 + 512) * (48 + 18 * 16) + (long)tilesX * tilesY * 33 * 4 + CloudCameraDiagnostics.CountBytes(diagnostics); } }
 
             /// <summary>각 표면의 깊이와 카메라별 타깃 소유권을 분리합니다.</summary>
             public Targets(int width, int height)
@@ -100,6 +102,10 @@ namespace ClouDream.LostSkies
                 surfacePrepared.Dispose();
                 counts.Dispose();
                 ids.Dispose();
+                if (diagnostics != null)
+                {
+                    diagnostics.Dispose();
+                }
             }
         }
 
@@ -138,6 +144,8 @@ namespace ClouDream.LostSkies
         private readonly int[] population = new int[6];
 
         private int nearCount;
+
+        public override int VolumeObjects { get; protected set; }
 
         private bool fixedSegments;
 
@@ -201,7 +209,14 @@ namespace ClouDream.LostSkies
             int width = Mathf.Max(64, Mathf.RoundToInt(context.hdCamera.actualWidth * quality.resolutionScale));
             int height = Mathf.Max(64, Mathf.RoundToInt(context.hdCamera.actualHeight * quality.resolutionScale));
             Targets target = GetTargets(camera, width, height);
+            CloudCameraDiagnostics.Configure(ref target.diagnostics, CaptureDiagnostics, width, height, false);
+            SurfaceWorld = null;
+            if (target.diagnostics != null)
+            {
+                SurfaceWorld = target.diagnostics.world;
+            }
             frame.BindRendering(properties, camera, quality, noise, width, height);
+            BindDiagnostics(properties);
             properties.SetVector("_LobeBody", body);
             properties.SetVector("_LobeDetail", detail);
             properties.SetFloat("_SurfaceRepresentation", 1f);
@@ -264,6 +279,11 @@ namespace ClouDream.LostSkies
                 }
             }
             properties.SetInt("_LobeObjectCount", nearCount);
+            VolumeObjects = 0;
+            if (volume)
+            {
+                VolumeObjects = nearCount;
+            }
             properties.SetFloat("_LobeVolumeEnabled", 0f);
             if (volume)
             {
@@ -315,6 +335,10 @@ namespace ClouDream.LostSkies
                 }
             }
             properties.SetTexture("_HybridAccumulation", target.accumulated);
+            if (target.diagnostics != null)
+            {
+                target.diagnostics.Capture(context.cmd, composite, 3, properties, target.distance);
+            }
             properties.SetTexture("_HybridLowSceneDepth", target.sceneDepth);
             CoreUtils.SetRenderTarget(context.cmd, context.cameraColorBuffer);
             context.cmd.SetViewport(new Rect(0f, 0f, context.hdCamera.actualWidth, context.hdCamera.actualHeight));
@@ -553,6 +577,7 @@ namespace ClouDream.LostSkies
             CoreUtils.Destroy(oceanGenerator);
             ReleaseOcean();
             LastOutput = null;
+            SurfaceWorld = null;
             Ready = false;
         }
     }

@@ -26,6 +26,23 @@ namespace ClouDream.LostSkies
 
         public bool ReverseOrder { get; set; }
 
+        public bool CaptureDiagnostics { get; set; }
+
+        public bool BaseLightingOnly { get; set; }
+
+        public RenderTexture SurfaceWorld { get; protected set; }
+
+        /// <summary>두 번째 진단 렌더에서만 rim·공기 원근을 제외합니다. 기본 기록은 최종 표현을 유지합니다.</summary>
+        protected void BindDiagnostics(MaterialPropertyBlock properties)
+        {
+            Vector4 options = Vector4.zero;
+            if (BaseLightingOnly)
+            {
+                options.x = 1f;
+            }
+            properties.SetVector("_HybridDiagnostic", options);
+        }
+
         public abstract bool Ready { get; protected set; }
 
         public abstract string Status { get; protected set; }
@@ -43,6 +60,8 @@ namespace ClouDream.LostSkies
         public abstract int Pending { get; }
 
         public abstract int DrawnObjects { get; protected set; }
+
+        public abstract int VolumeObjects { get; protected set; }
 
         public abstract int Allocations { get; protected set; }
 

@@ -30,6 +30,10 @@ namespace ClouDream.LostSkies
             public float volumeGpuMs;
             public float compositeGpuMs;
             public bool actualHybrid;
+            public bool focused;
+            public bool ownSkyApplied;
+            public int renderWidth;
+            public int renderHeight;
             public int missing;
             public long bytes;
         }
@@ -69,6 +73,16 @@ namespace ClouDream.LostSkies
             public bool completed;
             public string failure;
             public int fallbackFrames;
+            public int focusedFrames;
+            public int unfocusedFrames;
+            public bool skyEnvironmentBudget;
+            public float skyEnvironmentInterval;
+            public int skyEnvironmentRequests;
+            public int ownSkyAppliedFrames;
+            public double warmupSeconds;
+            public int warmupResidencyMissing;
+            public int warmupPending;
+            public long warmupBytes;
             public Statistics wall;
             public Statistics frameGpu;
             public Statistics cpuFrame;
@@ -127,6 +141,8 @@ namespace ClouDream.LostSkies
 
         private bool quitWhenFinished;
 
+        private int skyRequestsStart;
+
         private string outputDirectory;
 
         private string suiteId;
@@ -176,6 +192,12 @@ namespace ClouDream.LostSkies
         protected virtual string BenchmarkArgument { get { return "-cloudHybridBenchmark"; } }
 
         protected virtual int RunCount { get { return 6; } }
+
+        /// <summary>일반 비교의 기존 제한을 유지하며 제한된 자원 실험은 더 짧은 실패 판정을 선택합니다.</summary>
+        protected virtual double WarmupTimeoutSeconds { get { return 240; } }
+
+        /// <summary>FHD 성능 실험은 창 상태가 바뀐 실행을 즉시 실패로 분리합니다.</summary>
+        protected virtual bool RequiresFhd { get { return false; } }
 
         /// <summary>기존 비교 도구는 R/H/H/R/R/H 순서를 보존합니다.</summary>
         protected virtual void ConfigureRun(int index, out CloudComparisonVariant variant,
@@ -319,6 +341,8 @@ namespace ClouDream.LostSkies
                 report.route = "stationary camera, time and weather";
             }
             report.development = Debug.isDebugBuild;
+            report.skyEnvironmentBudget = clock.budgetSkyEnvironment;
+            report.skyEnvironmentInterval = clock.skyEnvironmentInterval;
             report.width = Screen.width;
             report.height = Screen.height;
             report.repeat = runIndex;
@@ -328,6 +352,7 @@ namespace ClouDream.LostSkies
             warmupFrames = 0;
             phaseStart = Time.realtimeSinceStartupAsDouble;
             previousFrame = phaseStart;
+            skyRequestsStart = clock.SkyEnvironmentRequests;
             ApplyPose(0f);
             Status = "warming " + report.mode + " " + (runIndex + 1) + "/" + (RunCount);
             Debug.Log("Cloud hybrid benchmark: " + Status);
@@ -342,6 +367,11 @@ namespace ClouDream.LostSkies
             }
 
             double now = Time.realtimeSinceStartupAsDouble;
+            if (RequiresFhd && (Screen.width != 1920 || Screen.height != 1080))
+            {
+                FinishRun(false, "FHD resolution changed to " + Screen.width + "x" + Screen.height);
+                return;
+            }
             if (draining)
             {
                 drainFrames++;
@@ -357,6 +387,10 @@ namespace ClouDream.LostSkies
             if (warmup)
             {
                 warmupFrames++;
+                report.warmupSeconds = now - phaseStart;
+                report.warmupResidencyMissing = routing.Hybrid.ResidencyMissing;
+                report.warmupPending = routing.Hybrid.Pending;
+                report.warmupBytes = routing.Hybrid.Bytes;
                 if (selectedVariant == CloudComparisonVariant.HybridA && selectedView != CloudComparisonView.Reference && routing.Hybrid.Failures > 0)
                 {
                     FinishRun(false, "Mesh overflow or asynchronous readback failure");
@@ -378,9 +412,10 @@ namespace ClouDream.LostSkies
                     }
 
                     Status = "measuring " + report.mode + " " + (runIndex + 1) + "/" + (RunCount);
+                    skyRequestsStart = clock.SkyEnvironmentRequests;
                     Debug.Log("Cloud hybrid benchmark: " + Status);
                 }
-                else if (now - phaseStart > 240)
+                else if (now - phaseStart > WarmupTimeoutSeconds)
                 {
                     FinishRun(false, "Warmup timed out: " + routing.Hybrid.Status);
                 }
@@ -389,6 +424,8 @@ namespace ClouDream.LostSkies
             }
 
             Frame sample = new Frame();
+            sample.renderWidth = Screen.width;
+            sample.renderHeight = Screen.height;
             sample.elapsed = now - phaseStart;
             sample.routeTime = (float)sample.elapsed;
             if (!realtime)
@@ -430,6 +467,20 @@ namespace ClouDream.LostSkies
             }
 
             sample.actualHybrid = routing.Hybrid.actual;
+            sample.focused = Application.isFocused;
+            sample.ownSkyApplied = routing.Hybrid.ownSkyApplied;
+            if (sample.ownSkyApplied)
+            {
+                report.ownSkyAppliedFrames++;
+            }
+            if (sample.focused)
+            {
+                report.focusedFrames++;
+            }
+            else
+            {
+                report.unfocusedFrames++;
+            }
             sample.missing = routing.Hybrid.Missing;
             sample.bytes = routing.Hybrid.Bytes;
             if (routing.useHybrid && !sample.actualHybrid)
@@ -479,6 +530,7 @@ namespace ClouDream.LostSkies
         /// <summary>원시 표본을 저장하고 누락된 GPU 값을 0ms로 평균하지 않습니다.</summary>
         private void FinishRun(bool completed, string failure)
         {
+            report.skyEnvironmentRequests = clock.SkyEnvironmentRequests - skyRequestsStart;
             report.completed = completed;
             report.failure = failure;
             List<double> wall = new List<double>();

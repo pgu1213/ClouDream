@@ -25,7 +25,7 @@ namespace ClouDream.LostSkies.Editor
         public static int LastPlayerProcessId { get; private set; }
 
         /// <summary>이 도구가 소유한 Player만 실행하여 동시 GPU 계측을 방지합니다.</summary>
-        public static int LaunchPlayer(string path, string arguments)
+        public static int LaunchPlayer(string path, string arguments, bool interactive = false)
         {
             if (playerProcess != null && !playerProcess.HasExited)
             {
@@ -50,6 +50,11 @@ namespace ClouDream.LostSkies.Editor
             start.UseShellExecute = false;
             start.CreateNoWindow = true;
             start.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
+            if (interactive)
+            {
+                start.CreateNoWindow = false;
+                start.WindowStyle = System.Diagnostics.ProcessWindowStyle.Normal;
+            }
             playerProcess = System.Diagnostics.Process.Start(start);
             LastPlayerProcessId = playerProcess.Id;
             return LastPlayerProcessId;

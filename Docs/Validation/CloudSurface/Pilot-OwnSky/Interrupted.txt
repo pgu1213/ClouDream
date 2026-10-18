@@ -1,0 +1,1 @@
+Stopped after seven completed cases: A-Exterior100 remained in warmup. Excluded from final repeated measurements.

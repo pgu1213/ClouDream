@@ -7,10 +7,14 @@ Shader "Hidden/ClouDream/HybridComposite"
     #include "CloudHybridRendering.hlsl"
 
     #include "CloudHybridFinalComposite.hlsl"
+    #include "CloudDiagnosticRendering.hlsl"
+    #include "CloudSurfaceResolve.hlsl"
+    float _HybridRawVolume;
 
     // 새로운 이력을 사용하지 않고 현재 픽셀의 실제 밀도만 적분합니다.
-    float4 IntegrateObject(Varyings input) : SV_Target
+    float4 EvaluateObject(Varyings input, out float firstHit)
     {
+        firstHit = 1000000;
         float2 uv = input.positionCS.xy * _HybridOutputSize.zw;
         float4 surface = _HybridSurfaceLight.SampleLevel(sampler_linear_clamp, uv, 0);
         if (_HybridVolumeAllowed < 0.5)
@@ -22,6 +26,17 @@ Shader "Hidden/ClouDream/HybridComposite"
         if (weight <= 0)
         {
             return surface;
+        }
+
+        float cameraDensity = HybridDensity(_HybridCamera.xyz);
+        if (_HybridRawVolume > 0.5 && _HybridExterior.x > 0.5 && _HybridObject.x > 0.5)
+        {
+            float surfaceDistance = _HybridSurfaceDepth.SampleLevel(sampler_linear_clamp, uv, 0).x;
+            if (cameraDensity <= 0.02 && (surface.a >= 0.99 || surfaceDistance >= _HybridExterior.z))
+            {
+                firstHit = surfaceDistance;
+                return surface;
+            }
         }
 
         float3 ray = HybridRay(uv);
@@ -43,7 +58,7 @@ Shader "Hidden/ClouDream/HybridComposite"
         float3 light = 0;
         float previous = start;
         float previousDensity = HybridDensity(_HybridCamera.xyz + ray * start);
-        bool inside = HybridDensity(_HybridCamera.xyz) > 0.5;
+        bool inside = cameraDensity > 0.5;
         float3 shade = 0;
         bool shadeReady = false;
         [loop]
@@ -78,6 +93,10 @@ Shader "Hidden/ClouDream/HybridComposite"
 
             if (density > 0.001)
             {
+                if (firstHit >= 500000)
+                {
+                    firstHit = dot(position - _HybridCamera.xyz, ray);
+                }
                 if (!shadeReady)
                 {
                     float3 normal = HybridLightingNormal(position, HybridNormal(position));
@@ -90,7 +109,14 @@ Shader "Hidden/ClouDream/HybridComposite"
                         normal = float3(0, -1, 0);
                     }
 
-                    shade = HybridShade(lightingPosition, normal, ray, inside);
+                    if (_HybridRawVolume > 0.5 && _HybridExterior.x > 0.5 && _HybridObject.x > 0.5)
+                    {
+                        shade = HybridShadeWithInteriorWeight(lightingPosition, normal, ray, smoothstep(0.02, 0.5, cameraDensity));
+                    }
+                    else
+                    {
+                        shade = HybridShade(lightingPosition, normal, ray, inside);
+                    }
                     shadeReady = true;
                 }
 
@@ -112,6 +138,10 @@ Shader "Hidden/ClouDream/HybridComposite"
         }
 
         float4 volume = float4(light, saturate(transmission));
+        if (_HybridRawVolume > 0.5)
+        {
+            return volume;
+        }
         if (_HybridObject.x < 0.5 && surface.a > 0.999 && volume.a <= 0.02)
         {
             // 표면이 놓친 픽셀도 실제 운해 적분이 불투명하면 그 결과를 사용해 바닥 연속성을 보존합니다.
@@ -119,6 +149,30 @@ Shader "Hidden/ClouDream/HybridComposite"
         }
 
         return lerp(surface, volume, weight);
+    }
+
+    // 기존 단일 해상도 경로의 출력과 blend 계약을 보존합니다.
+    float4 IntegrateObject(Varyings input) : SV_Target
+    {
+        float firstHit;
+        return EvaluateObject(input, firstHit);
+    }
+
+    struct VolumeOutput
+    {
+        float4 light : SV_Target0;
+        float2 depth : SV_Target1;
+    };
+
+    // 적분의 첫 실제 hit와 불투명 장면 깊이를 함께 저장해 다른 표면/전경으로의 번짐을 제한합니다.
+    VolumeOutput IntegrateVolume(Varyings input)
+    {
+        VolumeOutput output;
+        float firstHit;
+        output.light = EvaluateObject(input, firstHit);
+        float2 uv = input.positionCS.xy * _HybridOutputSize.zw;
+        output.depth = float2(firstHit, LoadCameraDepth((uint2)(uv * _ScreenSize.xy)));
+        return output;
     }
 
     ENDHLSL
@@ -163,6 +217,53 @@ Shader "Hidden/ClouDream/HybridComposite"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment CopyHybridSceneDepth
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DiagnosticNearestSurface"
+            ZWrite Off
+            ZTest Always
+            Cull Off
+            Blend One One
+            BlendOp Min
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment CaptureNearestSurface
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DiagnosticSurfaceWorld"
+            ZWrite Off
+            ZTest Always
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment CaptureSurfaceWorld
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "IndependentVolume"
+            ZWrite Off
+            ZTest Always
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment IntegrateVolume
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "ResolveSurfaceAndVolume"
+            ZWrite Off
+            ZTest Always
+            Cull Off
+            Blend One SrcAlpha, Zero SrcAlpha
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment ResolveSurfaceAndVolume
             ENDHLSL
         }
     }

@@ -17,10 +17,21 @@ namespace ClouDream.LostSkies
 
         public LostSkiesCloudPass Reference { get; private set; }
 
+        private CloudHybridQualityProfile qualityAsset;
+
+        private CloudHybridQualityProfile runtimeQuality;
+
+        private CloudHybridPass qualityOwner;
+
+        private CloudSkyBackgroundScope skyBackground;
+
+        public CloudHybridQualityProfile QualityAsset { get { return qualityAsset; } }
+
         /// <summary>동일 볼륨의 실제 패스 객체를 연결하고 하이브리드를 기존 패스 앞에 둡니다.</summary>
         private void OnEnable()
         {
             Connect();
+            skyBackground = new CloudSkyBackgroundScope(this);
         }
 
         /// <summary>검증 씬이나 Play UI가 같은 연결을 재사용합니다.</summary>
@@ -51,6 +62,7 @@ namespace ClouDream.LostSkies
             Hybrid.requested = useHybrid;
             Hybrid.variant = variant;
             Hybrid.view = view;
+            PrepareRuntimeQuality();
             int hybridIndex = volume.customPasses.IndexOf(Hybrid);
             int referenceIndex = volume.customPasses.IndexOf(Reference);
             if (hybridIndex > referenceIndex)
@@ -72,10 +84,52 @@ namespace ClouDream.LostSkies
 
             if (Hybrid != null)
             {
+                PrepareRuntimeQuality();
                 Hybrid.requested = useHybrid;
                 Hybrid.variant = variant;
                 Hybrid.view = view;
             }
+        }
+
+        /// <summary>Play의 UI·벤치마크·진단은 소유 복사본만 바꿉니다. 외부에서 품질을 교체하면 새 원본으로 다시 시작합니다.</summary>
+        private void PrepareRuntimeQuality()
+        {
+            if (!Application.isPlaying || Hybrid == null)
+            {
+                return;
+            }
+            if (runtimeQuality != null && qualityOwner == Hybrid && Hybrid.quality == runtimeQuality)
+            {
+                return;
+            }
+            ReleaseRuntimeQuality();
+            if (Hybrid.quality == null)
+            {
+                return;
+            }
+            qualityAsset = Hybrid.quality;
+            qualityOwner = Hybrid;
+            runtimeQuality = Instantiate(qualityAsset);
+            runtimeQuality.name = qualityAsset.name + " (Play copy)";
+            runtimeQuality.hideFlags = HideFlags.HideAndDontSave;
+            Hybrid.quality = runtimeQuality;
+        }
+
+        /// <summary>Disable·Play 종료·도메인 재로드에서 원본 참조를 먼저 복구하고 복사본만 파괴합니다.</summary>
+        private void ReleaseRuntimeQuality()
+        {
+            if (runtimeQuality == null)
+            {
+                return;
+            }
+            if (qualityOwner != null && qualityOwner.quality == runtimeQuality)
+            {
+                qualityOwner.quality = qualityAsset;
+            }
+            DestroyImmediate(runtimeQuality);
+            runtimeQuality = null;
+            qualityOwner = null;
+            qualityAsset = null;
         }
 
         /// <summary>명시적 전환을 UI·벤치마크·검증에서 공통으로 사용합니다.</summary>
@@ -112,6 +166,11 @@ namespace ClouDream.LostSkies
         /// <summary>동작 연결이 해제되면 원래 볼류메트릭 경로로 복귀합니다.</summary>
         private void OnDisable()
         {
+            if (skyBackground != null)
+            {
+                skyBackground.Dispose();
+                skyBackground = null;
+            }
             if (Hybrid != null)
             {
                 Hybrid.requested = false;
@@ -122,6 +181,7 @@ namespace ClouDream.LostSkies
             {
                 Reference.skipForHybrid = false;
             }
+            ReleaseRuntimeQuality();
         }
     }
 }

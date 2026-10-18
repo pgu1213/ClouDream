@@ -7,7 +7,9 @@ Shader "Hidden/ClouDream/LobeComposite"
     #include "CloudHybridRendering.hlsl"
     #include "CloudLobeGeometry.hlsl"
     #include "CloudHybridFinalComposite.hlsl"
+    #include "CloudDiagnosticRendering.hlsl"
     #include "CloudLobePrepared.hlsl"
+    #include "CloudLobeOverlap.hlsl"
     StructuredBuffer<uint> _LobeTileCounts;
     StructuredBuffer<uint> _LobeTileIds;
     Texture2D<float4> _LobeFarLight;
@@ -66,6 +68,22 @@ Shader "Hidden/ClouDream/LobeComposite"
             }
         }
         return selected;
+    }
+
+    // 적분과 같은 현재 밀도로 두 셀의 가중치를 정합니다. 매 표본 광원 적분을 다시 하지는 않습니다.
+    void LobeLightingPair(float3 position, uint tile, uint count, uint tileCount, out uint2 objects, out float2 densities)
+    {
+        objects = LobeNoObject.xx;
+        densities = 0;
+        [loop]
+        for (uint index = 0; index < count; index++)
+        {
+            uint objectIndex = LobeObjectId(tile, index, tileCount);
+            if (_LobeObjects[objectIndex].cell.w > 0)
+            {
+                LobeAddLightingCandidate(objectIndex, LobePreparedDensity(position, objectIndex), objects, densities);
+            }
+        }
     }
 
     // 하나의 전방 적분이 모든 가까운 구름을 처리하고 먼 표면/불투명 장면 깊이에서 멈춥니다.
@@ -132,6 +150,9 @@ Shader "Hidden/ClouDream/LobeComposite"
         float previousDensity = LobeUnionDensity(_HybridCamera.xyz + ray * start, tile, count, tileCount);
         float3 shade = 0;
         bool shaded = false;
+        uint2 cachedObjects = LobeNoObject.xx;
+        float3 cachedFirst = 0;
+        float3 cachedSecond = 0;
         [loop]
         for (int sampleIndex = 0; sampleIndex < (int)_HybridQuality.z && transmission > 0.008; sampleIndex++)
         {
@@ -162,7 +183,26 @@ Shader "Hidden/ClouDream/LobeComposite"
             }
             if (density > 0.001)
             {
-                if (!shaded)
+                if (_HybridStability2.y > 0.5 && _HybridStability.z > 0.5)
+                {
+                    uint2 objects;
+                    float2 densities;
+                    LobeLightingPair(position, tile, count, tileCount, objects, densities);
+                    if (!shaded)
+                    {
+                        cachedObjects = LobeNoObject.xx;
+                    }
+                    float3 firstShade = LobeCachedShade(position, objects.x, ray, inside,
+                        cachedObjects, cachedFirst, cachedSecond);
+                    float3 secondShade = LobeCachedShade(position, objects.y, ray, inside,
+                        cachedObjects, cachedFirst, cachedSecond);
+                    cachedObjects = objects;
+                    cachedFirst = firstShade;
+                    cachedSecond = secondShade;
+                    shade = LobeBlendLighting(firstShade, secondShade, densities);
+                    shaded = true;
+                }
+                else if (!shaded)
                 {
                     float depth = 0;
                     uint lightingObject = LobeLightingObject(position, tile, count, tileCount);
@@ -251,6 +291,17 @@ Shader "Hidden/ClouDream/LobeComposite"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment CopyHybridSceneDepth
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DiagnosticSurfaceWorld"
+            ZWrite Off
+            ZTest Always
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment CaptureSurfaceWorld
             ENDHLSL
         }
     }

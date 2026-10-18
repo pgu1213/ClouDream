@@ -1,0 +1,26 @@
+[
+  {
+    "mode": "Legacy50",
+    "frames": 121,
+    "identicalDisplayFrames": 0,
+    "displayRgbMeanDifference": 0.018067594990963557,
+    "maximumFrameMeanDifference": 0.029804759837962963,
+    "meaning": "Same camera pose, separate Surface/Full recordings. Streaming/LOD can differ; use boundary same-pose controls for causal interpretation."
+  },
+  {
+    "mode": "Resolution75",
+    "frames": 121,
+    "identicalDisplayFrames": 0,
+    "displayRgbMeanDifference": 0.014747096154185197,
+    "maximumFrameMeanDifference": 0.024318265761165574,
+    "meaning": "Same camera pose, separate Surface/Full recordings. Streaming/LOD can differ; use boundary same-pose controls for causal interpretation."
+  },
+  {
+    "mode": "Exterior75",
+    "frames": 121,
+    "identicalDisplayFrames": 121,
+    "displayRgbMeanDifference": 0.0,
+    "maximumFrameMeanDifference": 0.0,
+    "meaning": "Same camera pose, separate Surface/Full recordings. Streaming/LOD can differ; use boundary same-pose controls for causal interpretation."
+  }
+]

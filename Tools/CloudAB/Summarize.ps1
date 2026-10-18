@@ -38,11 +38,26 @@ foreach ($group in ($reports | Group-Object mode)) {
         volume = Get-Stats @($frames | Where-Object { $_.volumeGpuMs -gt 0 } | ForEach-Object { $_.volumeGpuMs })
         composite = Get-Stats @($frames | Where-Object { $_.compositeGpuMs -gt 0 } | ForEach-Object { $_.compositeGpuMs })
         maximumBytes = ($frames | Measure-Object bytes -Maximum).Maximum
+        warmupMaximumBytes = ($group.Group | Measure-Object warmupBytes -Maximum).Maximum
+        warmupMaximumSeconds = ($group.Group | Measure-Object warmupSeconds -Maximum).Maximum
+        warmupMaximumResidencyMissing = ($group.Group | Measure-Object warmupResidencyMissing -Maximum).Maximum
         proxyFrames = @($frames | Where-Object { $_.missing -gt 0 }).Count
+        focusTelemetryAvailable = @($group.Group | Where-Object { $null -ne $_.PSObject.Properties['focusedFrames'] }).Count -eq $group.Count
+        focusedFrames = @($frames | Where-Object { $_.focused -eq $true }).Count
+        unfocusedFrames = @($frames | Where-Object { $_.focused -eq $false }).Count
+        focusedWall = Get-Stats @($frames | Where-Object { $_.focused -eq $true } | ForEach-Object { $_.wallMs })
+        ownSkyAppliedFrames = @($frames | Where-Object { $_.ownSkyApplied -eq $true }).Count
+        resolutionTelemetryAvailable = @($group.Group | Where-Object { $_.frames.Count -gt 0 -and $null -ne $_.frames[0].PSObject.Properties['renderWidth'] }).Count -eq $group.Count
+        nonFhdFrames = @($frames | Where-Object { $null -ne $_.PSObject.Properties['renderWidth'] -and ($_.renderWidth -ne 1920 -or $_.renderHeight -ne 1080) }).Count
+        skyEnvironmentRequestCounts = @($group.Group | ForEach-Object { $_.skyEnvironmentRequests })
     }
 }
 $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Directory 'Summary.json') -Encoding utf8
 $result | ForEach-Object {
+    if ($null -eq $_.wall) {
+        '{0,-16} runs={1} completed={2} NO MEASURED FRAMES: {3}' -f $_.mode,$_.runs,$_.completed,($_.failures -join '; ')
+        return
+    }
     '{0,-16} runs={1} wall={2:F3}/{3:F3} cloud={4:F3}/{5:F3} fallback={6}' -f $_.mode,$_.runs,$_.wall.mean,$_.wall.p95,$_.cloudGpu.mean,$_.cloudGpu.p95,$_.fallbackFrames
 }
 

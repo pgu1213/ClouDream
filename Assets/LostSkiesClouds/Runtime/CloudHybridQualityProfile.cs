@@ -9,6 +9,51 @@ namespace ClouDream.LostSkies
         [Header("RTX 4080 / FHD / 144 FPS")]
         [Range(0.25f, 1f)] public float resolutionScale = 0.5f;
 
+        [Header("A 표면 유지 / 독립 해상도 실험")]
+        public bool surfaceExterior;
+
+        public bool separateSurfaceResolution;
+
+        // 기존 ArtSky로 가시 배경을 전부 그리는 별도 비교입니다. 원래 물리 하늘은 환경 조명에 남습니다.
+        public bool ownSkyBackground;
+
+        [Range(0.5f, 1f)] public float surfaceResolutionScale = 0.75f;
+
+        [Min(10f)] public float entryBlendNear = 60f;
+
+        [Min(20f)] public float entryBlendFar = 220f;
+
+        /// <summary>기존 프로필은 단일 타깃을 유지하고 A 실험에서만 표면·볼륨 타깃을 분리합니다.</summary>
+        public bool UsesSeparateTargets { get { return surfaceExterior || separateSurfaceResolution; } }
+
+        /// <summary>볼륨 해상도보다 표면 해상도가 낮아지지 않도록 실제 적용 배율을 돌려줍니다.</summary>
+        public float SurfaceScale
+        {
+            get
+            {
+                if (separateSurfaceResolution)
+                {
+                    return Mathf.Max(resolutionScale, surfaceResolutionScale);
+                }
+                return resolutionScale;
+            }
+        }
+
+        /// <summary>표면 유지와 해상도 증가를 독립적으로 비교합니다. 기존 조명과 생성 설정은 바꾸지 않습니다.</summary>
+        public void SetSurfacePreset(int index)
+        {
+            resolutionScale = 0.5f;
+            entryBlendNear = 60f;
+            entryBlendFar = 220f;
+            surfaceExterior = index >= 2;
+            separateSurfaceResolution = index == 1 || index >= 3;
+            surfaceResolutionScale = 0.75f;
+            if (index == 4)
+            {
+                surfaceResolutionScale = 1f;
+            }
+        }
+
         [Min(100f)] public float volumeNear = 1000f;
 
         [Min(200f)] public float volumeFar = 2000f;
@@ -27,6 +72,11 @@ namespace ClouDream.LostSkies
         public bool lobeSilhouetteDither = false;
 
         public bool fixedLobeSegments = true;
+
+        // 6표본은 수치 정확도 비교 실험입니다. Orbit에서 명암 변화 증가가 관찰되어 기본 채택하지 않습니다.
+        public bool centralDifferenceNormals = false;
+
+        public bool blendOverlapLighting = true;
 
         [Header("절대 월드 메시 LOD")]
         public int nearGrid = 64;
@@ -76,12 +126,17 @@ namespace ClouDream.LostSkies
             macroLighting = stable;
             lobeSilhouetteDither = !stable;
             fixedLobeSegments = stable;
+            centralDifferenceNormals = false;
+            blendOverlapLighting = stable;
         }
 
         /// <summary>불완전한 외부 입력에서도 전환과 LOD 범위를 유효하게 유지합니다.</summary>
         public void Sanitize()
         {
             resolutionScale = Mathf.Clamp(resolutionScale, 0.25f, 1f);
+            surfaceResolutionScale = Mathf.Clamp(surfaceResolutionScale, 0.5f, 1f);
+            entryBlendNear = Mathf.Max(10f, entryBlendNear);
+            entryBlendFar = Mathf.Max(entryBlendNear + 10f, entryBlendFar);
             volumeNear = Mathf.Max(100f, volumeNear);
             volumeFar = Mathf.Max(volumeNear + 100f, volumeFar);
             primarySamples = Mathf.Clamp(primarySamples, 16, 96);

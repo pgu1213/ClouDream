@@ -5,6 +5,16 @@ namespace ClouDream.LostSkies
     {
         private bool lightingBenchmark;
 
+        private bool motionBenchmark;
+
+        private bool surfaceBenchmark;
+
+        private string savedSurfaceQuality;
+
+        private bool savedSkyBudget;
+
+        private float savedSkyInterval;
+
         private CloudHybridQualityProfile savedQuality;
 
         private bool savedWorldNormal;
@@ -17,10 +27,38 @@ namespace ClouDream.LostSkies
 
         private bool savedSegments;
 
+        private bool savedCentral;
+
+        private bool savedOverlap;
+
+        /// <summary>표면 실험의 모든 유효 프레임은 1920×1080을 유지해야 합니다.</summary>
+        protected override bool RequiresFhd { get { return surfaceBenchmark; } }
+
+        /// <summary>128MiB 안에서 준비되지 않는 고해상도 모드를 성능 표본 없이 실패로 남깁니다.</summary>
+        protected override double WarmupTimeoutSeconds
+        {
+            get
+            {
+                if (surfaceBenchmark)
+                {
+                    return 30;
+                }
+                return base.WarmupTimeoutSeconds;
+            }
+        }
+
         protected override string BenchmarkArgument
         {
             get
             {
+                if (surfaceBenchmark)
+                {
+                    return "-cloudSurfaceBenchmark";
+                }
+                if (motionBenchmark)
+                {
+                    return "-cloudMotionBenchmark";
+                }
                 if (lightingBenchmark)
                 {
                     return "-cloudLightingBenchmark";
@@ -33,6 +71,14 @@ namespace ClouDream.LostSkies
         {
             get
             {
+                if (surfaceBenchmark)
+                {
+                    return 8 * repeats;
+                }
+                if (motionBenchmark)
+                {
+                    return 4 * repeats;
+                }
                 if (lightingBenchmark)
                 {
                     return 6 * repeats;
@@ -46,7 +92,9 @@ namespace ClouDream.LostSkies
         {
             durationSeconds = 12f;
             lightingBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudLightingBenchmark") >= 0;
-            if (lightingBenchmark)
+            motionBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudMotionBenchmark") >= 0;
+            surfaceBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudSurfaceBenchmark") >= 0;
+            if (lightingBenchmark || motionBenchmark || surfaceBenchmark)
             {
                 GetComponent<CloudHybridSwitch>().Connect();
                 savedQuality = GetComponent<CloudHybridSwitch>().Hybrid.quality;
@@ -55,6 +103,14 @@ namespace ClouDream.LostSkies
                 savedMacroLighting = savedQuality.macroLighting;
                 savedDither = savedQuality.lobeSilhouetteDither;
                 savedSegments = savedQuality.fixedLobeSegments;
+                savedCentral = savedQuality.centralDifferenceNormals;
+                savedOverlap = savedQuality.blendOverlapLighting;
+                if (surfaceBenchmark)
+                {
+                    savedSurfaceQuality = UnityEngine.JsonUtility.ToJson(savedQuality);
+                    savedSkyBudget = GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment;
+                    savedSkyInterval = GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval;
+                }
             }
             base.Start();
         }
@@ -63,6 +119,57 @@ namespace ClouDream.LostSkies
         protected override void ConfigureRun(int index, out CloudComparisonVariant variant,
             out CloudComparisonView view, out string mode)
         {
+            if (surfaceBenchmark)
+            {
+                int surfaceCase = index % 8;
+                if ((index / 8) % 2 == 1)
+                {
+                    surfaceCase = 7 - surfaceCase;
+                }
+                variant = CloudComparisonVariant.HybridA;
+                view = CloudComparisonView.Full;
+                savedQuality.SetStabilityPreset(true);
+                int[] presets = { 0, 0, 0, 0, 0, 1, 3, 4 };
+                savedQuality.SetSurfacePreset(presets[surfaceCase]);
+                savedQuality.ownSkyBackground = surfaceCase == 2 || surfaceCase >= 4;
+                GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment = surfaceCase != 0;
+                GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval = 0.5f;
+                string[] names = { "Off-NativeSky", "Off-NativeBudget", "Off-OwnSky", "A-Legacy50-NativeBudget",
+                    "A-Legacy50-OwnSky", "A-Resolution75-OwnSky", "A-Exterior75-OwnSky", "A-Exterior100-OwnSky" };
+                mode = names[surfaceCase];
+                if (surfaceCase <= 2)
+                {
+                    variant = CloudComparisonVariant.SurfaceB;
+                    view = CloudComparisonView.Off;
+                }
+                return;
+            }
+            if (motionBenchmark)
+            {
+                int motionSelection = index % 4;
+                if ((index / 4) % 2 == 1)
+                {
+                    motionSelection = 3 - motionSelection;
+                }
+                variant = CloudComparisonVariant.HybridA;
+                string prefix = "A-";
+                if (motionSelection >= 2)
+                {
+                    variant = CloudComparisonVariant.SurfaceB;
+                    prefix = "B-";
+                }
+                bool current = motionSelection % 2 == 1;
+                savedQuality.SetStabilityPreset(true);
+                savedQuality.centralDifferenceNormals = current;
+                savedQuality.blendOverlapLighting = current;
+                mode = prefix + "Baseline9cc";
+                if (current)
+                {
+                    mode = prefix + "Current";
+                }
+                view = CloudComparisonView.Full;
+                return;
+            }
             if (lightingBenchmark)
             {
                 ConfigureLightingRun(index, out variant, out view, out mode);
@@ -148,11 +255,19 @@ namespace ClouDream.LostSkies
             base.Restore();
             if (savedQuality != null)
             {
+                if (!string.IsNullOrEmpty(savedSurfaceQuality))
+                {
+                    UnityEngine.JsonUtility.FromJsonOverwrite(savedSurfaceQuality, savedQuality);
+                    GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment = savedSkyBudget;
+                    GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval = savedSkyInterval;
+                }
                 savedQuality.worldSpaceVolumeLighting = savedWorldNormal;
                 savedQuality.displacementAwareNormals = savedDisplacedNormal;
                 savedQuality.macroLighting = savedMacroLighting;
                 savedQuality.lobeSilhouetteDither = savedDither;
                 savedQuality.fixedLobeSegments = savedSegments;
+                savedQuality.centralDifferenceNormals = savedCentral;
+                savedQuality.blendOverlapLighting = savedOverlap;
             }
         }
     }

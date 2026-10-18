@@ -33,7 +33,46 @@ namespace ClouDream.LostSkies
 
         [NonSerialized] public bool reverseSurfaceOrder;
 
+        [NonSerialized] public bool captureDiagnostics;
+
+        [NonSerialized] public bool baseLightingOnly;
+
+        [NonSerialized] public bool ownSkyApplied;
+
+        public RenderTexture LastSurfaceWorld
+        {
+            get
+            {
+                if (renderer == null)
+                {
+                    return null;
+                }
+                return renderer.SurfaceWorld;
+            }
+        }
+
         private CloudComparisonVariant activeVariant;
+
+        /// <summary>실제 준비 상태·자원·프로필 계약이 모두 유효할 때만 원래 가시 하늘을 생략할 수 있습니다.</summary>
+        public bool CanOwnSkyBackground
+        {
+            get
+            {
+                if (!requested || !Ready || quality == null || !quality.ownSkyBackground || view == CloudComparisonView.Reference
+                    || meshGenerator == null || surfaceShader == null || compositeShader == null || proxyShader == null)
+                {
+                    return false;
+                }
+                if (variant == CloudComparisonVariant.SurfaceB && (lobeProfile == null || lobeSurfaceShader == null
+                    || lobeCompositeShader == null || lobeTileShader == null || oceanSurfaceShader == null))
+                {
+                    return false;
+                }
+                CloudHybridGeometry ocean, sky, style;
+                return string.IsNullOrEmpty(LostSkiesCloudRenderer.GetGraphicsApiUnsupportedReason())
+                    && CloudHybridFrame.TryReadGeometry(source, out ocean, out sky, out style);
+            }
+        }
 
         public CloudHybridQualityProfile quality;
 
@@ -143,6 +182,18 @@ namespace ClouDream.LostSkies
             }
         }
 
+        public int VolumeObjects
+        {
+            get
+            {
+                if (renderer == null)
+                {
+                    return 0;
+                }
+                return renderer.VolumeObjects;
+            }
+        }
+
         public int TargetAllocations
         {
             get
@@ -203,6 +254,7 @@ namespace ClouDream.LostSkies
         protected override void Execute(CustomPassContext context)
         {
             actual = false;
+            ownSkyApplied = false;
             if (source == null)
             {
                 Status = "Source not connected";
@@ -266,6 +318,8 @@ namespace ClouDream.LostSkies
             }
             renderer.View = view;
             renderer.ReverseOrder = reverseSurfaceOrder;
+            renderer.CaptureDiagnostics = captureDiagnostics;
+            renderer.BaseLightingOnly = baseLightingOnly;
             renderer.SetRecording(collectGpuTiming);
             using (new ProfilingScope(context.cmd, renderer.totalSampler))
             using (new ProfilingScope(context.cmd, source.comparisonSampler))
@@ -273,6 +327,11 @@ namespace ClouDream.LostSkies
                 actual = renderer.Prepare(context, source, quality);
                 if (actual)
                 {
+                    HDAdditionalCameraData cameraData;
+                    if (camera.TryGetComponent(out cameraData))
+                    {
+                        ownSkyApplied = CloudSkyBackgroundScope.Owns(cameraData);
+                    }
                     renderer.Render(context, quality);
                     source.skipForHybrid = true;
                 }

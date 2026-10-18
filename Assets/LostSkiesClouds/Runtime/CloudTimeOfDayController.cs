@@ -22,6 +22,23 @@ namespace ClouDream.LostSkies
         public bool autoAdvance = true;
         [Min(1f)] public float playbackSeconds = 180f;
 
+        // 비교 UI/벤치마크만 소유하는 런타임 실험입니다. 저장된 씬과 원본 VolumeProfile은 변경하지 않습니다.
+        [System.NonSerialized] public bool budgetSkyEnvironment;
+
+        [System.NonSerialized] public float skyEnvironmentInterval = 0.5f;
+
+        public int SkyEnvironmentRequests { get; private set; }
+
+        private bool skyBudgetApplied;
+
+        private double nextSkyEnvironmentUpdate;
+
+        private CloudLightingState lastSkyEnvironmentLighting;
+
+        private float lastSkyEnvironmentHeight;
+
+        private Camera skySamplingCamera;
+
         private bool transitioning;
         private float transitionStartHour;
         private float transitionTargetHour;
@@ -255,7 +272,7 @@ namespace ClouDream.LostSkies
                 sky.horizonTint.Override(currentLighting.horizonTint);
                 sky.zenithTint.Override(currentLighting.zenithTint);
                 sky.exposure.Override(currentLighting.skyExposure);
-                sky.updateMode.Override(EnvironmentUpdateMode.OnChanged);
+                ApplySkyEnvironmentBudget();
             }
 
             if (exposure != null)
@@ -263,6 +280,57 @@ namespace ClouDream.LostSkies
                 exposure.mode.Override(ExposureMode.Fixed);
                 exposure.fixedExposure.Override(currentLighting.exposureEV);
             }
+        }
+
+        /// <summary>가시 하늘·태양·구름 조명은 매 프레임 적용하고 환경 큐브맵/IBL 갱신 요청만 제한합니다.</summary>
+        private void ApplySkyEnvironmentBudget()
+        {
+            if (!budgetSkyEnvironment)
+            {
+                sky.updateMode.Override(EnvironmentUpdateMode.OnChanged);
+                skyBudgetApplied = false;
+                return;
+            }
+            sky.updateMode.Override(EnvironmentUpdateMode.OnDemand);
+            if (skySamplingCamera == null)
+            {
+                skySamplingCamera = Camera.main;
+            }
+            float altitude = 0f;
+            if (skySamplingCamera != null)
+            {
+                altitude = skySamplingCamera.transform.position.y;
+            }
+            float sunAngle = Vector3.Angle(currentLighting.GetKeyDirection(), lastSkyEnvironmentLighting.GetKeyDirection());
+            float tint = Mathf.Max(SkyColorDifference(currentLighting.horizonTint, lastSkyEnvironmentLighting.horizonTint),
+                SkyColorDifference(currentLighting.zenithTint, lastSkyEnvironmentLighting.zenithTint));
+            float exposureChange = Mathf.Abs(currentLighting.skyExposure - lastSkyEnvironmentLighting.skyExposure);
+            float strength = Mathf.Abs(currentLighting.GetKeyStrength() - lastSkyEnvironmentLighting.GetKeyStrength());
+            float altitudeChange = Mathf.Abs(altitude - lastSkyEnvironmentHeight);
+            bool changed = sunAngle > 0.01f || tint > 0.0001f || exposureChange > 0.0001f || strength > 0.001f || altitudeChange > 25f;
+            bool largeChange = sunAngle > 15f || tint > 0.2f || exposureChange > 1f || altitudeChange > 2000f;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (skyBudgetApplied && (!changed || (!largeChange && now < nextSkyEnvironmentUpdate)))
+            {
+                return;
+            }
+            HDRenderPipeline pipeline = RenderPipelineManager.currentPipeline as HDRenderPipeline;
+            if (pipeline == null)
+            {
+                return;
+            }
+            pipeline.RequestSkyEnvironmentUpdate();
+            SkyEnvironmentRequests++;
+            skyBudgetApplied = true;
+            nextSkyEnvironmentUpdate = now + Mathf.Max(0.05f, skyEnvironmentInterval);
+            lastSkyEnvironmentLighting = currentLighting;
+            lastSkyEnvironmentHeight = altitude;
+        }
+
+        /// <summary>노출이나 카메라 방향을 섞지 않고 공유 하늘색 입력의 차이만 측정합니다.</summary>
+        private static float SkyColorDifference(Color current, Color previous)
+        {
+            return Mathf.Max(Mathf.Abs(current.r - previous.r), Mathf.Max(Mathf.Abs(current.g - previous.g), Mathf.Abs(current.b - previous.b)));
         }
 
         /// <summary>원본 공유 에셋을 수정하지 않는 소유 프로필을 만들어 미리보기에 연결합니다.</summary>
@@ -332,6 +400,9 @@ namespace ClouDream.LostSkies
         /// <summary>컴포넌트가 꺼질 때 하늘 복제본을 해제하고 태양과 달의 원래 값을 복원합니다.</summary>
         private void OnDisable()
         {
+            budgetSkyEnvironment = false;
+            skyBudgetApplied = false;
+            skySamplingCamera = null;
             ReleaseSky();
             RestoreLights();
         }

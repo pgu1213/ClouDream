@@ -20,16 +20,37 @@ namespace ClouDream.LostSkies
 
             public RenderTexture sceneDepth;
 
+            public RenderTexture volume;
+
+            public RenderTexture volumeDepth;
+
+            public int volumeWidth;
+
+            public int volumeHeight;
+
+            public CloudCameraDiagnostics diagnostics;
+
             public int width;
 
             public int height;
 
             public int lastUsed;
 
-            public long Bytes { get { return (long)width * height * 32; } }
+            public long Bytes
+            {
+                get
+                {
+                    long bytes = (long)width * height * 32 + CloudCameraDiagnostics.CountBytes(diagnostics);
+                    if (volume != null)
+                    {
+                        bytes += (long)volumeWidth * volumeHeight * 16;
+                    }
+                    return bytes;
+                }
+            }
 
             /// <summary>렌더·UAV 없이 필요한 2D 타깃만 만들고 기존 해상도는 재사용합니다.</summary>
-            public Targets(int outputWidth, int outputHeight)
+            public Targets(int outputWidth, int outputHeight, int lowWidth, int lowHeight, bool separated)
             {
                 width = outputWidth;
                 height = outputHeight;
@@ -37,6 +58,19 @@ namespace ClouDream.LostSkies
                 linearDepth = Create("Hybrid surface distance", RenderTextureFormat.RGFloat, 0);
                 accumulation = Create("Hybrid accumulated L T", RenderTextureFormat.ARGBHalf, 0);
                 sceneDepth = Create("Hybrid reconstruction scene depth", RenderTextureFormat.RFloat, 0);
+                volumeWidth = lowWidth;
+                volumeHeight = lowHeight;
+                if (separated)
+                {
+                    volume = new RenderTexture(lowWidth, lowHeight, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                    volume.name = "A independent volume L T";
+                    volume.filterMode = FilterMode.Point;
+                    volume.Create();
+                    volumeDepth = new RenderTexture(lowWidth, lowHeight, 0, RenderTextureFormat.RGFloat, RenderTextureReadWrite.Linear);
+                    volumeDepth.name = "A volume first hit and scene depth";
+                    volumeDepth.filterMode = FilterMode.Point;
+                    volumeDepth.Create();
+                }
             }
 
             /// <summary>그리기와 합성 사이에 sRGB 변환 없이 선형 값을 저장합니다.</summary>
@@ -57,6 +91,12 @@ namespace ClouDream.LostSkies
                 CloudRenderTargets.Release(linearDepth);
                 CloudRenderTargets.Release(accumulation);
                 CloudRenderTargets.Release(sceneDepth);
+                CloudRenderTargets.Release(volume);
+                CloudRenderTargets.Release(volumeDepth);
+                if (diagnostics != null)
+                {
+                    diagnostics.Dispose();
+                }
             }
         }
 
@@ -67,6 +107,8 @@ namespace ClouDream.LostSkies
         private readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
 
         private readonly RenderTargetIdentifier[] surfaceBuffers = new RenderTargetIdentifier[2];
+
+        private readonly RenderTargetIdentifier[] volumeBuffers = new RenderTargetIdentifier[2];
 
         private readonly ComputeShader generator;
 
@@ -86,7 +128,7 @@ namespace ClouDream.LostSkies
 
         public override int DrawnObjects { get; protected set; }
 
-        public int VolumeObjects { get; private set; }
+        public override int VolumeObjects { get; protected set; }
 
         public override int Allocations { get; protected set; }
 
@@ -136,9 +178,17 @@ namespace ClouDream.LostSkies
             }
 
             quality.Sanitize();
-            int width = Mathf.Max(64, Mathf.RoundToInt(context.hdCamera.actualWidth * quality.resolutionScale));
-            int height = Mathf.Max(64, Mathf.RoundToInt(context.hdCamera.actualHeight * quality.resolutionScale));
-            Targets targets = GetTargets(camera, width, height);
+            int width = Mathf.Max(64, Mathf.RoundToInt(context.hdCamera.actualWidth * quality.SurfaceScale));
+            int height = Mathf.Max(64, Mathf.RoundToInt(context.hdCamera.actualHeight * quality.SurfaceScale));
+            int lowWidth = Mathf.Max(64, Mathf.RoundToInt(context.hdCamera.actualWidth * quality.resolutionScale));
+            int lowHeight = Mathf.Max(64, Mathf.RoundToInt(context.hdCamera.actualHeight * quality.resolutionScale));
+            Targets targets = GetTargets(camera, width, height, lowWidth, lowHeight, quality.UsesSeparateTargets);
+            CloudCameraDiagnostics.Configure(ref targets.diagnostics, CaptureDiagnostics, width, height, true);
+            SurfaceWorld = null;
+            if (targets.diagnostics != null)
+            {
+                SurfaceWorld = targets.diagnostics.world;
+            }
             using (new ProfilingScope(context.cmd, buildSampler))
             {
                 if (View != CloudComparisonView.Off)
@@ -149,6 +199,10 @@ namespace ClouDream.LostSkies
 
             Ready = true;
             Status = "A / meshes + cell proxies: " + cache.Missing + " / jobs " + cache.PendingCount;
+            if (quality.UsesSeparateTargets)
+            {
+                Status += " / Surface " + width + "x" + height + " Volume " + lowWidth + "x" + lowHeight;
+            }
             if (cache.Failures > 0)
             {
                 Status += " / generation warnings " + cache.Failures;
@@ -169,11 +223,17 @@ namespace ClouDream.LostSkies
             Camera camera = context.hdCamera.camera;
             Targets targets = cameraTargets[camera.GetEntityId().GetHashCode()];
             frame.BindRendering(properties, camera, quality, noise, targets.width, targets.height);
+            BindDiagnostics(properties);
             properties.SetFloat("_SurfaceSegments", 6f);
             properties.SetFloat("_SurfaceRepresentation", 0f);
             context.cmd.SetRenderTarget(targets.sceneDepth);
             context.cmd.SetViewport(new Rect(0f, 0f, targets.width, targets.height));
             CoreUtils.DrawFullScreen(context.cmd, composite, properties, 2);
+            if (targets.diagnostics != null)
+            {
+                context.cmd.SetRenderTarget(targets.diagnostics.depth);
+                context.cmd.ClearRenderTarget(false, true, new Color(1000000, 0, 0, 0));
+            }
             context.cmd.SetRenderTarget(targets.accumulation);
             context.cmd.SetViewport(new Rect(0f, 0f, targets.width, targets.height));
             context.cmd.ClearRenderTarget(false, true, new Color(0f, 0f, 0f, 1f));
@@ -229,17 +289,30 @@ namespace ClouDream.LostSkies
 
                 properties.SetTexture("_HybridSurfaceLight", targets.surface);
                 properties.SetTexture("_HybridSurfaceDepth", targets.linearDepth);
-                context.cmd.SetRenderTarget(targets.accumulation);
-                context.cmd.EnableScissorRect(rectangle);
+                if (targets.diagnostics != null)
+                {
+                    context.cmd.SetRenderTarget(targets.diagnostics.depth);
+                    CoreUtils.DrawFullScreen(context.cmd, composite, properties, 3);
+                }
                 using (new ProfilingScope(context.cmd, volumeSampler))
                 {
-                    CoreUtils.DrawFullScreen(context.cmd, composite, properties, 0);
+                    if (targets.volume != null)
+                    {
+                        RenderSeparated(context.cmd, targets, rectangle, allowVolume);
+                    }
+                    else
+                    {
+                        context.cmd.SetRenderTarget(targets.accumulation);
+                        context.cmd.EnableScissorRect(rectangle);
+                        properties.SetFloat("_HybridRawVolume", 0f);
+                        CoreUtils.DrawFullScreen(context.cmd, composite, properties, 0);
+                    }
                 }
 
                 context.cmd.DisableScissorRect();
 
                 DrawnObjects++;
-                if (Vector3.Distance(frame.cameraPosition, entry.bounds.ClosestPoint(frame.cameraPosition)) < quality.volumeFar)
+                if (allowVolume > 0f)
                 {
                     VolumeObjects++;
                 }
@@ -247,6 +320,10 @@ namespace ClouDream.LostSkies
 
             context.cmd.DisableScissorRect();
 
+            if (targets.diagnostics != null)
+            {
+                targets.diagnostics.Capture(context.cmd, composite, 4, properties, targets.diagnostics.depth);
+            }
             CoreUtils.SetRenderTarget(context.cmd, context.cameraColorBuffer);
             context.cmd.SetViewport(new Rect(0f, 0f, context.hdCamera.actualWidth, context.hdCamera.actualHeight));
             properties.SetTexture("_HybridAccumulation", targets.accumulation);
@@ -255,6 +332,40 @@ namespace ClouDream.LostSkies
             {
                 CoreUtils.DrawFullScreen(context.cmd, composite, properties, 1);
             }
+        }
+
+        /// <summary>표면 draw는 높은 해상도를 유지하고 저해상도 적분을 깊이 검사 후 한 번 연결합니다.</summary>
+        private void RenderSeparated(CommandBuffer commands, Targets targets, Rect rectangle, float allowVolume)
+        {
+            properties.SetFloat("_HybridRawVolume", 1f);
+            if (allowVolume > 0f)
+            {
+                volumeBuffers[0] = targets.volume;
+                volumeBuffers[1] = targets.volumeDepth;
+                commands.DisableScissorRect();
+                commands.SetRenderTarget(volumeBuffers, BuiltinRenderTextureType.None);
+                commands.SetViewport(new Rect(0f, 0f, targets.volumeWidth, targets.volumeHeight));
+                commands.ClearRenderTarget(false, true, new Color(0f, 0f, 0f, 1f));
+                Rect low = new Rect(rectangle.x * targets.volumeWidth / targets.width,
+                    rectangle.y * targets.volumeHeight / targets.height,
+                    rectangle.width * targets.volumeWidth / targets.width,
+                    rectangle.height * targets.volumeHeight / targets.height);
+                commands.EnableScissorRect(low);
+                properties.SetVector("_HybridOutputSize", new Vector4(targets.volumeWidth, targets.volumeHeight,
+                    1f / targets.volumeWidth, 1f / targets.volumeHeight));
+                CoreUtils.DrawFullScreen(commands, composite, properties, 5);
+            }
+            commands.DisableScissorRect();
+            commands.SetRenderTarget(targets.accumulation);
+            commands.SetViewport(new Rect(0f, 0f, targets.width, targets.height));
+            commands.EnableScissorRect(rectangle);
+            properties.SetVector("_HybridOutputSize", new Vector4(targets.width, targets.height,
+                1f / targets.width, 1f / targets.height));
+            properties.SetVector("_HybridVolumeSize", new Vector4(targets.volumeWidth, targets.volumeHeight,
+                1f / targets.volumeWidth, 1f / targets.volumeHeight));
+            properties.SetTexture("_HybridVolumeLight", targets.volume);
+            properties.SetTexture("_HybridVolumeDepth", targets.volumeDepth);
+            CoreUtils.DrawFullScreen(commands, composite, properties, 6);
         }
 
         /// <summary>필드가 아직 없어도 같은 절대 셀에 저가 표면을 바로 표시합니다.</summary>
@@ -326,12 +437,13 @@ namespace ClouDream.LostSkies
         }
 
         /// <summary>카메라 두 개까지 분리 보존하고 새 크기에서만 재할당합니다.</summary>
-        private Targets GetTargets(Camera camera, int width, int height)
+        private Targets GetTargets(Camera camera, int width, int height, int lowWidth, int lowHeight, bool separated)
         {
             int id = camera.GetEntityId().GetHashCode();
             if (cameraTargets.TryGetValue(id, out Targets targets))
             {
-                if (targets.width == width && targets.height == height)
+                if (targets.width == width && targets.height == height && targets.volumeWidth == lowWidth
+                    && targets.volumeHeight == lowHeight && (targets.volume != null) == separated)
                 {
                     targets.lastUsed = Time.frameCount;
                     return targets;
@@ -358,7 +470,7 @@ namespace ClouDream.LostSkies
                 cameraTargets.Remove(oldestId);
             }
 
-            targets = new Targets(width, height);
+            targets = new Targets(width, height, lowWidth, lowHeight, separated);
             targets.lastUsed = Time.frameCount;
             cameraTargets.Add(id, targets);
             Allocations++;
@@ -392,6 +504,7 @@ namespace ClouDream.LostSkies
             CoreUtils.Destroy(proxy);
             CoreUtils.Destroy(generator);
             LastOutput = null;
+            SurfaceWorld = null;
             Ready = false;
         }
     }

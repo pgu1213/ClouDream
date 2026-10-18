@@ -3,6 +3,8 @@
 
 float4 _HybridLightDirection, _HybridShadow, _HybridMid, _HybridHighlight;
 float4 _HybridLightSettings;
+// x는 기본 조명만 따로 기록하는 명시적 진단 렌더입니다. 보통의 최종 이미지에서는 항상 0입니다.
+float4 _HybridDiagnostic;
 float4 _HybridAmbientSky, _HybridAmbientHorizon, _HybridSunColor;
 
 // Reference의 원식을 변경하지 않고 A/B에서만 기존 응답과 안정화 응답을 비교합니다.
@@ -75,6 +77,10 @@ float3 HybridStableBaseLight(float opticalDepth, float skyVisibility, float3 nor
 // 카메라에 따라 바뀌는 항은 이 작은 rim뿐입니다. 공기 원근은 호출자의 기존 합성에 남깁니다.
 float3 HybridIncidentLight(float opticalDepth, float skyVisibility, float sunCosine, float3 normal, float3 position)
 {
+    if (_HybridDiagnostic.x > 0.5)
+    {
+        sunCosine = 0;
+    }
     if (_HybridStability.z < 0.5)
     {
         return ConceptIncidentLight(opticalDepth, skyVisibility, sunCosine, normal);

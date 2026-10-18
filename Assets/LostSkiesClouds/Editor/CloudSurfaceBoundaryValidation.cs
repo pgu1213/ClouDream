@@ -57,6 +57,8 @@ namespace ClouDream.LostSkies.Editor
 
         public static string Status { get; private set; } = "Idle";
 
+        public static string OutputDirectory = "Docs/Validation/CloudSurface";
+
         private static CloudHybridSwitch routing;
         private static Camera camera;
         private static CloudTimeOfDayController clock;
@@ -391,8 +393,8 @@ namespace ClouDream.LostSkies.Editor
         /// <summary>진행 결과와 실패를 같은 파일에 기록하여 부분 캡처를 완료로 오인하지 않게 합니다.</summary>
         private static void WriteReport()
         {
-            Directory.CreateDirectory("Docs/Validation/CloudSurface");
-            File.WriteAllText("Docs/Validation/CloudSurface/Boundary.json", JsonUtility.ToJson(report, true));
+            Directory.CreateDirectory(OutputDirectory);
+            File.WriteAllText(Path.Combine(OutputDirectory, "Boundary.json"), JsonUtility.ToJson(report, true));
         }
 
         /// <summary>Play 종료 전에 소유한 복사본을 복구합니다.</summary>

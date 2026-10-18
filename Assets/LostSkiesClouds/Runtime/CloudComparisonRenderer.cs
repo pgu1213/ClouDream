@@ -32,6 +32,12 @@ namespace ClouDream.LostSkies
 
         public RenderTexture SurfaceWorld { get; protected set; }
 
+        /// <summary>실제 간접 메시를 사용하는 A만 자료를 제공합니다. B는 빈 배열로 미지원임을 나타냅니다.</summary>
+        public virtual CloudMeshDiagnostic[] ReadMeshDiagnostics()
+        {
+            return Array.Empty<CloudMeshDiagnostic>();
+        }
+
         /// <summary>두 번째 진단 렌더에서만 rim·공기 원근을 제외합니다. 기본 기록은 최종 표현을 유지합니다.</summary>
         protected void BindDiagnostics(MaterialPropertyBlock properties)
         {

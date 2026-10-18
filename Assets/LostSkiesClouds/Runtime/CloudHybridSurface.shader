@@ -19,20 +19,30 @@ Shader "Hidden/ClouDream/HybridSurface"
             #pragma fragment SurfaceFragment
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RenderPass/CustomPass/CustomPassCommon.hlsl"
             #include "CloudHybridRendering.hlsl"
+            #include "CloudHybridMeshPacking.hlsl"
 
-            struct HybridTriangle
+            ByteAddressBuffer _HybridTriangles;
+
+            // GPU 생성기와 동일한 raw 정점 계약을 읽습니다. 리본도 실제 수직 도메인을 사용합니다.
+            void HybridLoadVertex(uint vertex, out float3 position, out float3 normal)
             {
-                float3 a, b, c;
-                float3 na, nb, nc;
-            };
-
-            StructuredBuffer<HybridTriangle> _HybridTriangles;
+                uint address = HybridVertexAddress(vertex);
+                if (_HybridMeshEncoding != 0)
+                {
+                    uint3 packed = _HybridTriangles.Load3(address);
+                    HybridUnpackMeshVertex(packed, position, normal);
+                    return;
+                }
+                position = asfloat(_HybridTriangles.Load3(address));
+                normal = asfloat(_HybridTriangles.Load3(address + 12u));
+            }
 
             struct SurfaceVaryings
             {
                 float4 positionCS : SV_POSITION;
                 float3 position : TEXCOORD0;
                 float3 normal : TEXCOORD1;
+                float opticalDepth : TEXCOORD2;
             };
 
             struct SurfaceOutput
@@ -44,19 +54,9 @@ Shader "Hidden/ClouDream/HybridSurface"
             // 간접 정점 버퍼에서 큰 형태를 읽고 동일한 노이즈 변위를 적용합니다.
             SurfaceVaryings SurfaceVertex(uint vertex : SV_VertexID)
             {
-                HybridTriangle face = _HybridTriangles[vertex / 3u];
-                float3 position = face.a;
-                float3 normal = face.na;
-                if (vertex % 3u == 1u)
-                {
-                    position = face.b;
-                    normal = face.nb;
-                }
-                else if (vertex % 3u == 2u)
-                {
-                    position = face.c;
-                    normal = face.nc;
-                }
+                float3 position;
+                float3 normal;
+                HybridLoadVertex(vertex, position, normal);
 
                 float4 field = HybridReadField(position);
                 if (_HybridObject.x < 0.5)
@@ -84,6 +84,11 @@ Shader "Hidden/ClouDream/HybridSurface"
                 output.positionCS = mul(UNITY_MATRIX_UNJITTERED_VP, float4(relativePosition, 1));
                 output.position = position;
                 output.normal = normal;
+                output.opticalDepth = 0;
+                if (_HybridSurfaceOptions.x > 0.5)
+                {
+                    output.opticalDepth = HybridOpticalDepth(position);
+                }
                 return output;
             }
 
@@ -104,7 +109,37 @@ Shader "Hidden/ClouDream/HybridSurface"
                 float thickness = max(120, field.y * 0.9);
                 float transmission = exp(-max(0, density) * thickness * 0.009 * _HybridEnvironment.w);
                 float opacity = 1 - transmission;
-                float3 normal = HybridLightingNormal(input.position, normalize(input.normal));
+                if (_HybridMeshDisplay.x > 0.5)
+                {
+                    float3 color = float3(0.12, 0.4, 0.95);
+                    if (_HybridObject.w >= 64)
+                    {
+                        color = float3(0.2, 0.9, 0.35);
+                    }
+                    else if (_HybridObject.w >= 32)
+                    {
+                        color = float3(0.95, 0.75, 0.1);
+                    }
+                    if (_HybridMeshDisplay.y > 0.5)
+                    {
+                        color = lerp(color, float3(1, 0.05, 0.1), 0.6);
+                    }
+                    SurfaceOutput debug;
+                    debug.light = float4(color * opacity, transmission);
+                    debug.depth = float2(distance, thickness);
+                    return debug;
+                }
+                float3 macroNormal = normalize(input.normal);
+                float3 normal = macroNormal;
+                if (_HybridSurfaceOptions.y > 0)
+                {
+                    float3 detail = HybridLightingNormal(input.position, macroNormal);
+                    float3 mixed = lerp(macroNormal, detail, saturate(_HybridSurfaceOptions.y));
+                    if (dot(mixed, mixed) > 0.000001)
+                    {
+                        normal = normalize(mixed);
+                    }
+                }
                 if (_HybridObject.x < 0.5 && _HybridCamera.y < _OceanBounds.x)
                 {
                     // 연속 운해 아래에서는 다른 타일의 상단 뒷면이 하부 위로 겹치지 않습니다.
@@ -112,7 +147,16 @@ Shader "Hidden/ClouDream/HybridSurface"
                     normal = float3(0, -1, 0);
                 }
                 SurfaceOutput output;
-                output.light = float4(HybridShade(input.position, normal, ray, false) * opacity, transmission);
+                float3 shade;
+                if (_HybridSurfaceOptions.x > 0.5)
+                {
+                    shade = HybridShadeWithDepth(input.position, normal, ray, 0, max(0, input.opticalDepth));
+                }
+                else
+                {
+                    shade = HybridShade(input.position, normal, ray, false);
+                }
+                output.light = float4(shade * opacity, transmission);
                 output.depth = float2(distance, thickness);
                 return output;
             }

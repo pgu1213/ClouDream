@@ -10,11 +10,14 @@ float4 _HybridAir;
 float4 _HybridAirColor;
 // x: A 외부 표면 유지, yz: 실제 표면 진입 거리. 운해는 기존 연속성 연결을 보존합니다.
 float4 _HybridExterior;
+// x: 정점에서 거시 광학 깊이를 공유, y: 표면 미세 법선 혼합입니다. 팔레트/rim은 현재 픽셀에서 계산합니다.
+float4 _HybridSurfaceOptions;
+float4 _HybridMeshDisplay;
 
 #include "CloudHybridLighting.hlsl"
 
-// 완전한 선형 premultiplied 계약: RGB는 누적 방사량 L, alpha는 투과율 T입니다.
-float3 HybridShadeWithInteriorWeight(float3 position, float3 normal, float3 ray, float interiorWeight)
+// 태양·밀도·바람의 현재 월드 좌표에서 차폐만 평가합니다. 카메라나 팔레트 색을 캐싱하지 않습니다.
+float HybridOpticalDepth(float3 position)
 {
     float opticalDepth = 0;
     int count = HybridShadowCount();
@@ -28,6 +31,12 @@ float3 HybridShadeWithInteriorWeight(float3 position, float3 normal, float3 ray,
             * segment * 0.009 * _HybridEnvironment.w;
     }
 
+    return opticalDepth;
+}
+
+// 거시 차폐의 평가 빈도와 팔레트·rim의 평가 빈도를 분리합니다. 출력은 방사량이며 T는 호출자가 적용합니다.
+float3 HybridShadeWithDepth(float3 position, float3 normal, float3 ray, float interiorWeight, float opticalDepth)
+{
     float skyVisibility = saturate(1 - opticalDepth * 0.08);
     float3 color;
     if (interiorWeight >= 1)
@@ -51,6 +60,12 @@ float3 HybridShadeWithInteriorWeight(float3 position, float3 normal, float3 ray,
     float air = smoothstep(_HybridAir.x, max(_HybridAir.x + 1, _HybridAir.y),
         length(position - _HybridCamera.xyz)) * _HybridAir.z;
     return lerp(color, _HybridAirColor.rgb, saturate(air));
+}
+
+// 볼륨과 기존 표면은 동일한 직접 차폐 평가를 유지합니다. 새 표면만 정점 공유 경로를 선택합니다.
+float3 HybridShadeWithInteriorWeight(float3 position, float3 normal, float3 ray, float interiorWeight)
+{
+    return HybridShadeWithDepth(position, normal, ray, interiorWeight, HybridOpticalDepth(position));
 }
 
 // 기존 표면·볼륨 조명의 bool 계약은 그대로 유지합니다. 새 진입 경로만 연속 내부 가중치를 제공합니다.

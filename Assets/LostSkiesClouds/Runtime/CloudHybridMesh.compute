@@ -1,26 +1,56 @@
 #pragma kernel BuildField
 #pragma kernel EmitSurface
 #pragma kernel EmitOceanSurface
+#pragma kernel RefineSurface
 #pragma kernel FinishMesh
 #pragma use_dxc dx12
 #pragma only_renderers dx12
 
 #include "CloudHybridShape.hlsl"
+#include "CloudHybridMeshPacking.hlsl"
+#include "CloudHybridIntersection.hlsl"
 
 RWTexture3D<float4> _HybridFieldWrite;
 int _HybridSliceStart, _HybridSliceCount;
 int _HybridTriangleCapacity;
 
-// C#와 동일한 72바이트 계약: 세 정점과 큰 형태 법선. 동적 변위는 그리기 때 적용합니다.
-struct HybridTriangle
-{
-    float3 a, b, c;
-    float3 na, nb, nc;
-};
-
-RWStructuredBuffer<HybridTriangle> _HybridTriangles;
+RWByteAddressBuffer _HybridTriangles;
 RWStructuredBuffer<uint> _HybridCounts; // emitted, overflow
 RWStructuredBuffer<uint> _HybridArgs; // vertex count, instance count, start vertex, start instance
+
+// 보정 경로는 같은 raw 공간에 원래 격자 모서리 ID를 잠시 기록한 뒤 별도 커널에서 실제 정점으로 바꿉니다.
+struct HybridEdgeVertex
+{
+    float3 position;
+    uint first;
+    uint second;
+};
+
+// 64 격자의 양 끝을 포함하는 XYZ를 21비트로 보존합니다. 보정 작업 동안만 사용합니다.
+uint HybridPackGridPoint(float3 position)
+{
+    uint3 coordinate = (uint3)round(saturate((position - HybridRegionMinimum()) / HybridRegionSize()) * _HybridObject.w);
+    return coordinate.x | (coordinate.y << 7) | (coordinate.z << 14);
+}
+
+// 원래 field 텍셀과 동일한 절대 좌표를 복원합니다.
+uint3 HybridUnpackGridPoint(uint packed)
+{
+    return uint3(packed & 127u, (packed >> 7) & 127u, (packed >> 14) & 127u);
+}
+
+// 압축과 기준 경로가 같은 생성 정점을 저장합니다. 동적 변위는 그리기 때만 적용합니다.
+void HybridStoreVertex(uint vertex, float3 position, float3 normal)
+{
+    uint address = HybridVertexAddress(vertex);
+    if (_HybridMeshEncoding != 0)
+    {
+        _HybridTriangles.Store3(address, HybridPackMeshVertex(position, normal));
+        return;
+    }
+    _HybridTriangles.Store3(address, asuint(position));
+    _HybridTriangles.Store3(address + 12u, asuint(normal));
+}
 
 // 생성 작업을 Z slab으로 나눕니다. 모든 경계는 같은 절대 좌표를 평가합니다.
 [numthreads(4, 4, 4)]
@@ -38,32 +68,45 @@ void BuildField(uint3 id : SV_DispatchThreadID)
 }
 
 // 타원체 스칼라는 선형 등가면 보간에만 사용하고 거리 보폭으로 사용하지 않습니다.
-float3 HybridIntersect(float3 a, float3 b, float fa, float fb)
+HybridEdgeVertex HybridIntersect(float3 a, float3 b, float fa, float fb)
 {
-    float difference = fa - fb;
-    float weight = 0.5;
-    if (abs(difference) > 0.000001)
+    HybridEdgeVertex result;
+    result.position = HybridLinearIntersection(a, b, fa, fb);
+    result.first = 0;
+    result.second = 0;
+    if (_HybridRootSteps > 0)
     {
-        weight = saturate(fa / difference);
+        result.first = HybridPackGridPoint(a);
+        result.second = HybridPackGridPoint(b);
     }
+    return result;
+}
 
-    return lerp(a, b, weight);
+// 보정 중인 버퍼는 아직 그리지 않습니다. ready는 RefineSurface와 간접 인수 완료 후에만 설정합니다.
+void HybridStoreEdgeVertex(uint vertex, HybridEdgeVertex edge, float3 normal)
+{
+    if (_HybridRootSteps > 0 && _HybridObject.x > 0.5)
+    {
+        _HybridTriangles.Store2(HybridVertexAddress(vertex), uint2(edge.first, edge.second));
+        return;
+    }
+    HybridStoreVertex(vertex, edge.position, normal);
 }
 
 // 용량을 넘은 쓰기를 막고 오류를 별도 보존합니다. 불완전한 메시로 교체하지 않습니다.
-void HybridEmitTriangle(float3 a, float3 b, float3 c)
+void HybridEmitTriangle(HybridEdgeVertex a, HybridEdgeVertex b, HybridEdgeVertex c)
 {
-    float3 na = HybridNormal(a);
-    float3 nb = HybridNormal(b);
-    float3 nc = HybridNormal(c);
-    if (dot(cross(b - a, c - a), na + nb + nc) < 0)
+    float3 na = HybridNormal(a.position);
+    float3 nb = HybridNormal(b.position);
+    float3 nc = HybridNormal(c.position);
+    if (dot(cross(b.position - a.position, c.position - a.position), na + nb + nc) < 0)
     {
-        float3 swap = b;
+        HybridEdgeVertex swap = b;
         b = c;
         c = swap;
-        swap = nb;
+        float3 normalSwap = nb;
         nb = nc;
-        nc = swap;
+        nc = normalSwap;
     }
 
     uint index;
@@ -74,14 +117,23 @@ void HybridEmitTriangle(float3 a, float3 b, float3 c)
         return;
     }
 
-    HybridTriangle face;
-    face.a = a;
-    face.b = b;
-    face.c = c;
-    face.na = na;
-    face.nb = nb;
-    face.nc = nc;
-    _HybridTriangles[index] = face;
+    HybridStoreEdgeVertex(index * 3u, a, na);
+    HybridStoreEdgeVertex(index * 3u + 1u, b, nb);
+    HybridStoreEdgeVertex(index * 3u + 2u, c, nc);
+}
+
+// 운해는 기존 공유 높이 정점을 그대로 사용하며 임시 모서리 ID가 필요하지 않습니다.
+void HybridEmitOceanTriangle(float3 a, float3 b, float3 c)
+{
+    HybridEdgeVertex first;
+    first.position = a;
+    first.first = 0;
+    first.second = 0;
+    HybridEdgeVertex second = first;
+    second.position = b;
+    HybridEdgeVertex third = first;
+    third.position = c;
+    HybridEmitTriangle(first, second, third);
 }
 
 // 사면체의 0/1/2/3/4 내부 정점 경우를 명시적으로 처리합니다.
@@ -125,10 +177,10 @@ void HybridTetrahedron(float3 p[4], float f[4])
         return;
     }
 
-    float3 a = HybridIntersect(p[inside[0]], p[outside[0]], f[inside[0]], f[outside[0]]);
-    float3 b = HybridIntersect(p[inside[0]], p[outside[1]], f[inside[0]], f[outside[1]]);
-    float3 c = HybridIntersect(p[inside[1]], p[outside[0]], f[inside[1]], f[outside[0]]);
-    float3 d = HybridIntersect(p[inside[1]], p[outside[1]], f[inside[1]], f[outside[1]]);
+    HybridEdgeVertex a = HybridIntersect(p[inside[0]], p[outside[0]], f[inside[0]], f[outside[0]]);
+    HybridEdgeVertex b = HybridIntersect(p[inside[0]], p[outside[1]], f[inside[0]], f[outside[1]]);
+    HybridEdgeVertex c = HybridIntersect(p[inside[1]], p[outside[0]], f[inside[1]], f[outside[0]]);
+    HybridEdgeVertex d = HybridIntersect(p[inside[1]], p[outside[1]], f[inside[1]], f[outside[1]]);
     HybridEmitTriangle(a, b, c);
     HybridEmitTriangle(b, d, c);
 }
@@ -159,7 +211,7 @@ void EmitSurface(uint3 id : SV_DispatchThreadID)
         values[corner] = _HybridField.Load(int4(address, 0)).x;
     }
 
-    [unroll]
+    [loop]
     for (int tetra = 0; tetra < 6; tetra++)
     {
         float3 points[4];
@@ -192,14 +244,33 @@ void EmitOceanSurface(uint3 id : SV_DispatchThreadID)
     float3 b = float3(first.x + step.x, HybridOceanSurfaceHeight(first + float2(step.x, 0)), first.y);
     float3 c = float3(first.x, HybridOceanSurfaceHeight(first + float2(0, step.y)), first.y + step.y);
     float3 d = float3(first.x + step.x, HybridOceanSurfaceHeight(first + step), first.y + step.y);
-    HybridEmitTriangle(a, c, b);
-    HybridEmitTriangle(b, c, d);
+    HybridEmitOceanTriangle(a, c, b);
+    HybridEmitOceanTriangle(b, c, d);
     a.y = _OceanBounds.x;
     b.y = _OceanBounds.x;
     c.y = _OceanBounds.x;
     d.y = _OceanBounds.x;
-    HybridEmitTriangle(a, b, c);
-    HybridEmitTriangle(b, d, c);
+    HybridEmitOceanTriangle(a, b, c);
+    HybridEmitOceanTriangle(b, d, c);
+}
+
+// 각 정점의 원래 교차 구간을 복원한 뒤 한 번만 보정합니다. 사면체 case마다 원식 코드를 복제하지 않습니다.
+[numthreads(64, 1, 1)]
+void RefineSurface(uint3 id : SV_DispatchThreadID)
+{
+    if (_HybridCounts[1] != 0 || id.x >= min(_HybridCounts[0], (uint)_HybridTriangleCapacity) * 3u)
+    {
+        return;
+    }
+    uint2 endpoints = _HybridTriangles.Load2(HybridVertexAddress(id.x));
+    uint3 first = HybridUnpackGridPoint(endpoints.x);
+    uint3 second = HybridUnpackGridPoint(endpoints.y);
+    float3 a = HybridRegionMinimum() + float3(first) / _HybridObject.w * HybridRegionSize();
+    float3 b = HybridRegionMinimum() + float3(second) / _HybridObject.w * HybridRegionSize();
+    float fa = _HybridField.Load(int4(first, 0)).x;
+    float fb = _HybridField.Load(int4(second, 0)).x;
+    float3 position = HybridRefinedIntersection(a, b, fa, fb);
+    HybridStoreVertex(id.x, position, HybridNormal(position));
 }
 
 // GPU 상태를 CPU 동기화 없이 간접 그리기 인수로 변환합니다.

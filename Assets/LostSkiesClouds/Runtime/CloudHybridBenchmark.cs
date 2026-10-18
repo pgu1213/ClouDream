@@ -79,6 +79,8 @@ namespace ClouDream.LostSkies
             public float skyEnvironmentInterval;
             public int skyEnvironmentRequests;
             public int ownSkyAppliedFrames;
+            public CloudMeshDiagnostic[] warmupMeshSnapshot;
+            public CloudMeshDiagnostic[] finalMeshSnapshot;
             public double warmupSeconds;
             public int warmupResidencyMissing;
             public int warmupPending;
@@ -402,9 +404,11 @@ namespace ClouDream.LostSkies
                     || (routing.Hybrid.Ready && routing.Hybrid.ResidencyMissing == 0 && routing.Hybrid.Pending == 0)))
                 {
                     routing.SetComparison(selectedVariant, selectedView);
+                    // 마지막 하부 포즈는 빈 프러스텀일 수 있어, 측정 시작 전에 준비된 실제 메시도 기록합니다.
+                    report.warmupMeshSnapshot = routing.Hybrid.ReadMeshDiagnostics();
                     warmup = false;
-                    phaseStart = now;
-                    previousFrame = now;
+                    phaseStart = Time.realtimeSinceStartupAsDouble;
+                    previousFrame = phaseStart;
                     if (Debug.isDebugBuild)
                     {
                         cloudRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Cloud.ComparisonTotal", 32768,
@@ -530,6 +534,7 @@ namespace ClouDream.LostSkies
         /// <summary>원시 표본을 저장하고 누락된 GPU 값을 0ms로 평균하지 않습니다.</summary>
         private void FinishRun(bool completed, string failure)
         {
+            report.finalMeshSnapshot = routing.Hybrid.ReadMeshDiagnostics();
             report.skyEnvironmentRequests = clock.SkyEnvironmentRequests - skyRequestsStart;
             report.completed = completed;
             report.failure = failure;

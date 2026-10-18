@@ -13,6 +13,19 @@ MonoBehaviour:
   m_Name: CloudAB-4080
   m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LostSkies.CloudHybridQualityProfile
   resolutionScale: 0.5
+  surfaceExterior: 1
+  separateSurfaceResolution: 1
+  ownSkyBackground: 1
+  packedMesh: 1
+  vertexMacroOcclusion: 1
+  lodHysteresis: 1
+  lodHysteresisRatio: 0.1
+  meshLodDebug: 0
+  rootRefinementSteps: 2
+  normalDetailWeight: 0.5
+  surfaceResolutionScale: 0.75
+  entryBlendNear: 60
+  entryBlendFar: 220
   volumeNear: 1000
   volumeFar: 2000
   primarySamples: 48

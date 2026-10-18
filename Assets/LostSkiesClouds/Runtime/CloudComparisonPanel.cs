@@ -9,6 +9,11 @@ namespace ClouDream.LostSkies
     [RequireComponent(typeof(CloudHybridSwitch))]
     public sealed class CloudComparisonPanel : MonoBehaviour
     {
+        [System.Serializable]
+        private sealed class MeshSnapshot
+        {
+            public CloudMeshDiagnostic[] cells;
+        }
         public bool showPanel = true;
 
         public bool showHud = true;
@@ -199,7 +204,46 @@ namespace ClouDream.LostSkies
             clock.budgetSkyEnvironment = GUILayout.Toggle(clock.budgetSkyEnvironment,
                 "Budget HDRP environment lighting refresh (0.5 sec / large changes immediate)");
             quality.ownSkyBackground = GUILayout.Toggle(quality.ownSkyBackground,
-                "Compare existing ArtSky-only background (changes sky palette blend)");
+                "Skip covered native sky (Concept V2 + full ArtSky only)");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Proposal baseline"))
+            {
+                quality.SetOptimizationPreset(false);
+                quality.SetSurfaceGraphicsPreset(false);
+            }
+            if (GUILayout.Button("Proposal optimized"))
+            {
+                quality.SetOptimizationPreset(true);
+                quality.SetSurfaceGraphicsPreset(false);
+                quality.SetSurfacePreset(3);
+                quality.ownSkyBackground = true;
+                clock.budgetSkyEnvironment = true;
+            }
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button("Proposal smooth: refined crossings + macro/detail normals"))
+            {
+                quality.SetOptimizationPreset(true);
+                quality.SetSurfaceGraphicsPreset(true);
+                quality.SetSurfacePreset(3);
+                quality.ownSkyBackground = true;
+                clock.budgetSkyEnvironment = true;
+            }
+            GUILayout.Label("Root refinement " + quality.rootRefinementSteps + " / detail normal " + quality.normalDetailWeight.ToString("0.00"));
+            quality.rootRefinementSteps = Mathf.RoundToInt(GUILayout.HorizontalSlider(quality.rootRefinementSteps, 0f, 2f));
+            quality.normalDetailWeight = GUILayout.HorizontalSlider(quality.normalDetailWeight, 0f, 1f);
+            quality.packedMesh = GUILayout.Toggle(quality.packedMesh, "A packed triangles 36B (baseline 72B)");
+            quality.vertexMacroOcclusion = GUILayout.Toggle(quality.vertexMacroOcclusion, "A shared vertex macro occlusion");
+            quality.lodHysteresis = GUILayout.Toggle(quality.lodHysteresis, "A distance LOD hysteresis");
+            quality.meshLodDebug = GUILayout.Toggle(quality.meshLodDebug, "Actual LOD: green 64 / yellow 32 / blue 16 / red budget downgrade");
+            if (GUILayout.Button("Save actual visible mesh LOD / triangle counts"))
+            {
+                MeshSnapshot snapshot = new MeshSnapshot();
+                snapshot.cells = routing.Hybrid.ReadMeshDiagnostics();
+                Directory.CreateDirectory("Screenshots/CloudProposal");
+                string path = "Screenshots/CloudProposal/Mesh-" + System.DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + ".json";
+                File.WriteAllText(path, JsonUtility.ToJson(snapshot, true));
+                status = path;
+            }
             GUILayout.Label("A surface exterior / independent resolution experiment");
             GUILayout.BeginHorizontal();
             SurfacePresetButton("A legacy 0.5", 0);
@@ -227,6 +271,10 @@ namespace ClouDream.LostSkies
             {
                 quality.SetStabilityPreset(true);
                 quality.SetSurfacePreset(0);
+                quality.SetOptimizationPreset(false);
+                quality.SetSurfaceGraphicsPreset(false);
+                quality.ownSkyBackground = false;
+                clock.budgetSkyEnvironment = false;
                 quality.centralDifferenceNormals = false;
                 quality.blendOverlapLighting = false;
             }
@@ -267,6 +315,7 @@ namespace ClouDream.LostSkies
                     validation = gameObject.AddComponent<CloudOrbitValidation>();
                 }
                 validation.surfaceSuite = false;
+                validation.proposalSuite = false;
                 validation.Begin();
             }
             if (GUILayout.Button("Record A exterior / resolution Orbit comparison"))
@@ -278,6 +327,20 @@ namespace ClouDream.LostSkies
                     validation = gameObject.AddComponent<CloudOrbitValidation>();
                 }
                 validation.surfaceSuite = true;
+                validation.proposalSuite = false;
+                validation.Begin();
+            }
+            if (GUILayout.Button("Record optimized / root / normal / smooth Orbit"))
+            {
+                StopOrbit();
+                CloudOrbitValidation validation = GetComponent<CloudOrbitValidation>();
+                if (validation == null)
+                {
+                    validation = gameObject.AddComponent<CloudOrbitValidation>();
+                }
+                validation.proposalSuite = true;
+                validation.surfaceSuite = false;
+                validation.outputDirectory = "Screenshots/CloudProposal-Orbit";
                 validation.Begin();
             }
             GUILayout.Label("Quality changes use an owned Play copy; source preset is preserved.");

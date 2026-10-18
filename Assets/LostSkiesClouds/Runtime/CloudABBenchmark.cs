@@ -9,6 +9,10 @@ namespace ClouDream.LostSkies
 
         private bool surfaceBenchmark;
 
+        private bool proposalBenchmark;
+
+        private bool graphicsBenchmark;
+
         private string savedSurfaceQuality;
 
         private bool savedSkyBudget;
@@ -32,13 +36,18 @@ namespace ClouDream.LostSkies
         private bool savedOverlap;
 
         /// <summary>표면 실험의 모든 유효 프레임은 1920×1080을 유지해야 합니다.</summary>
-        protected override bool RequiresFhd { get { return surfaceBenchmark; } }
+        protected override bool RequiresFhd { get { return surfaceBenchmark || proposalBenchmark || graphicsBenchmark; } }
 
         /// <summary>128MiB 안에서 준비되지 않는 고해상도 모드를 성능 표본 없이 실패로 남깁니다.</summary>
         protected override double WarmupTimeoutSeconds
         {
             get
             {
+                if (proposalBenchmark || graphicsBenchmark)
+                {
+                    // 새 GPU 프로그램의 초기 준비도 측정 전 워밍업으로 완료합니다. 정상 비행 시간에는 포함하지 않습니다.
+                    return 240;
+                }
                 if (surfaceBenchmark)
                 {
                     return 30;
@@ -51,6 +60,14 @@ namespace ClouDream.LostSkies
         {
             get
             {
+                if (graphicsBenchmark)
+                {
+                    return "-cloudProposalGraphicsBenchmark";
+                }
+                if (proposalBenchmark)
+                {
+                    return "-cloudProposalBenchmark";
+                }
                 if (surfaceBenchmark)
                 {
                     return "-cloudSurfaceBenchmark";
@@ -71,6 +88,10 @@ namespace ClouDream.LostSkies
         {
             get
             {
+                if (proposalBenchmark || graphicsBenchmark)
+                {
+                    return 6 * repeats;
+                }
                 if (surfaceBenchmark)
                 {
                     return 8 * repeats;
@@ -94,7 +115,9 @@ namespace ClouDream.LostSkies
             lightingBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudLightingBenchmark") >= 0;
             motionBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudMotionBenchmark") >= 0;
             surfaceBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudSurfaceBenchmark") >= 0;
-            if (lightingBenchmark || motionBenchmark || surfaceBenchmark)
+            proposalBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudProposalBenchmark") >= 0;
+            graphicsBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudProposalGraphicsBenchmark") >= 0;
+            if (lightingBenchmark || motionBenchmark || surfaceBenchmark || proposalBenchmark || graphicsBenchmark)
             {
                 GetComponent<CloudHybridSwitch>().Connect();
                 savedQuality = GetComponent<CloudHybridSwitch>().Hybrid.quality;
@@ -105,12 +128,9 @@ namespace ClouDream.LostSkies
                 savedSegments = savedQuality.fixedLobeSegments;
                 savedCentral = savedQuality.centralDifferenceNormals;
                 savedOverlap = savedQuality.blendOverlapLighting;
-                if (surfaceBenchmark)
-                {
-                    savedSurfaceQuality = UnityEngine.JsonUtility.ToJson(savedQuality);
-                    savedSkyBudget = GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment;
-                    savedSkyInterval = GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval;
-                }
+                savedSurfaceQuality = UnityEngine.JsonUtility.ToJson(savedQuality);
+                savedSkyBudget = GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment;
+                savedSkyInterval = GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval;
             }
             base.Start();
         }
@@ -119,6 +139,22 @@ namespace ClouDream.LostSkies
         protected override void ConfigureRun(int index, out CloudComparisonVariant variant,
             out CloudComparisonView view, out string mode)
         {
+            if (graphicsBenchmark)
+            {
+                ConfigureGraphicsRun(index, out variant, out view, out mode);
+                return;
+            }
+            if (proposalBenchmark)
+            {
+                ConfigureProposalRun(index, out variant, out view, out mode);
+                return;
+            }
+            if (savedQuality != null)
+            {
+                // 과거 이름의 실험은 새 프로필 기본값과 분리하여 원래 비교 조건을 유지합니다.
+                savedQuality.SetOptimizationPreset(false);
+                savedQuality.SetSurfaceGraphicsPreset(false);
+            }
             if (surfaceBenchmark)
             {
                 int surfaceCase = index % 8;
@@ -215,6 +251,76 @@ namespace ClouDream.LostSkies
                 view = CloudComparisonView.Reference;
                 mode = "Reference";
             }
+        }
+
+        /// <summary>압축·정점 조명·LOD 안정화를 같은 Player의 정순/역순으로 분리합니다. 그래픽 보정은 포함하지 않습니다.</summary>
+        private void ConfigureProposalRun(int index, out CloudComparisonVariant variant,
+            out CloudComparisonView view, out string mode)
+        {
+            int selected = index % 6;
+            if ((index / 6) % 2 == 1)
+            {
+                selected = 5 - selected;
+            }
+            savedQuality.SetStabilityPreset(true);
+            savedQuality.SetSurfacePreset(3);
+            savedQuality.SetOptimizationPreset(false);
+            savedQuality.SetSurfaceGraphicsPreset(false);
+            savedQuality.ownSkyBackground = true;
+            savedQuality.packedMesh = selected >= 1 && selected <= 4;
+            savedQuality.vertexMacroOcclusion = selected >= 2 && selected <= 4;
+            savedQuality.lodHysteresis = selected >= 3 && selected <= 4;
+            if (selected == 4)
+            {
+                savedQuality.SetSurfacePreset(4);
+            }
+            GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment = true;
+            GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval = 0.5f;
+            string[] names = { "Proposal-Baseline72", "Proposal-Packed36", "Proposal-VertexShadow", "Proposal-Optimized75",
+                "Proposal-Optimized100", "Proposal-Off" };
+            mode = names[selected];
+            variant = CloudComparisonVariant.HybridA;
+            view = CloudComparisonView.Full;
+            if (selected == 5)
+            {
+                variant = CloudComparisonVariant.SurfaceB;
+                view = CloudComparisonView.Off;
+            }
+        }
+
+        /// <summary>동일 빌드에서 최적화와 교차점·법선 보강의 개별 효과를 정순/역순으로 비교합니다.</summary>
+        private void ConfigureGraphicsRun(int index, out CloudComparisonVariant variant,
+            out CloudComparisonView view, out string mode)
+        {
+            int selected = index % 6;
+            if ((index / 6) % 2 == 1)
+            {
+                selected = 5 - selected;
+            }
+            savedQuality.SetStabilityPreset(true);
+            savedQuality.SetSurfacePreset(3);
+            savedQuality.SetOptimizationPreset(selected != 0);
+            savedQuality.SetSurfaceGraphicsPreset(false);
+            savedQuality.ownSkyBackground = true;
+            if (selected == 2 || selected == 4 || selected == 5)
+            {
+                savedQuality.rootRefinementSteps = 2;
+            }
+            if (selected == 3 || selected == 4 || selected == 5)
+            {
+                savedQuality.normalDetailWeight = 0.5f;
+            }
+            if (selected == 5)
+            {
+                savedQuality.SetSurfacePreset(4);
+            }
+            GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment = true;
+            GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval = 0.5f;
+            string[] names = { "Graphics-Baseline72", "Graphics-Optimized75", "Graphics-RootOnly75", "Graphics-NormalOnly75",
+                "Graphics-Smooth75", "Graphics-Smooth100" };
+            mode = names[selected];
+            variant = CloudComparisonVariant.HybridA;
+            view = CloudComparisonView.Full;
         }
 
         /// <summary>원본·법선 수정만·전체 안정화를 같은 비행에서 정순/역순으로 분리 측정합니다.</summary>

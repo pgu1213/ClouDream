@@ -23,6 +23,7 @@ foreach ($group in ($reports | Group-Object mode)) {
         mode = $group.Name
         runs = $group.Count
         completed = @($group.Group | Where-Object { -not $_.completed }).Count -eq 0
+        completedRuns = @($group.Group | Where-Object { $_.completed }).Count
         failures = @($group.Group | Where-Object { $_.failure } | ForEach-Object { $_.failure })
         fallbackFrames = ($group.Group | Measure-Object fallbackFrames -Sum).Sum
         wall = Get-Stats @($frames | ForEach-Object { $_.wallMs })
@@ -58,7 +59,7 @@ $result | ForEach-Object {
         '{0,-16} runs={1} completed={2} NO MEASURED FRAMES: {3}' -f $_.mode,$_.runs,$_.completed,($_.failures -join '; ')
         return
     }
-    '{0,-16} runs={1} wall={2:F3}/{3:F3} cloud={4:F3}/{5:F3} fallback={6}' -f $_.mode,$_.runs,$_.wall.mean,$_.wall.p95,$_.cloudGpu.mean,$_.cloudGpu.p95,$_.fallbackFrames
+    '{0,-16} runs={1} wall={2:F3}/{3:F3} cloud={4:F3}/{5:F3} fallback={6} completedRuns={7}' -f $_.mode,$_.runs,$_.wall.mean,$_.wall.p95,$_.cloudGpu.mean,$_.cloudGpu.p95,$_.fallbackFrames,$_.completedRuns
 }
 
 

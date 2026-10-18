@@ -53,6 +53,16 @@ namespace ClouDream.LostSkies
 
         private CloudComparisonVariant activeVariant;
 
+        /// <summary>검증 도구와 비교 패널이 같은 실제 표시 LOD 정보를 조회합니다.</summary>
+        public CloudMeshDiagnostic[] ReadMeshDiagnostics()
+        {
+            if (renderer == null)
+            {
+                return Array.Empty<CloudMeshDiagnostic>();
+            }
+            return renderer.ReadMeshDiagnostics();
+        }
+
         /// <summary>실제 준비 상태·자원·프로필 계약이 모두 유효할 때만 원래 가시 하늘을 생략할 수 있습니다.</summary>
         public bool CanOwnSkyBackground
         {
@@ -72,6 +82,23 @@ namespace ClouDream.LostSkies
                 return string.IsNullOrEmpty(LostSkiesCloudRenderer.GetGraphicsApiUnsupportedReason())
                     && CloudHybridFrame.TryReadGeometry(source, out ocean, out sky, out style);
             }
+        }
+
+        /// <summary>OwnSky는 현재 Concept V2가 이미 배경을 완전히 덮는 카메라에서만 중복 계산을 생략합니다.</summary>
+        public bool CanOwnSkyForCamera(Camera camera)
+        {
+            if (camera == null || !CanOwnSkyBackground || source.styleProfile == null
+                || source.styleProfile.method != CloudStyleProfile.ShapeMethod.ConceptV2)
+            {
+                return false;
+            }
+            Vector3 position = camera.transform.position;
+            if (source.worldOrigin != null)
+            {
+                position += source.worldOrigin.SamplingOffset;
+            }
+            CloudEnvironment environment = source.ResolveEnvironment(position);
+            return environment.lighting.active && environment.lighting.skyBlend >= 0.99999f;
         }
 
         public CloudHybridQualityProfile quality;

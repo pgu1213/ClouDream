@@ -59,7 +59,8 @@ namespace ClouDream.LostSkies
         private bool CanRenderBackground(Camera camera, HDAdditionalCameraData data)
         {
             CustomPassVolume volume = routing.GetComponent<CustomPassVolume>();
-            if (volume == null || !volume.isActiveAndEnabled || !routing.Hybrid.enabled)
+            if (volume == null || !volume.isActiveAndEnabled || !routing.Hybrid.enabled
+                || !routing.Hybrid.CanOwnSkyForCamera(camera))
             {
                 return false;
             }

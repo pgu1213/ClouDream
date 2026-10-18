@@ -22,10 +22,10 @@ namespace ClouDream.LostSkies
         public bool autoAdvance = true;
         [Min(1f)] public float playbackSeconds = 180f;
 
-        // 비교 UI/벤치마크만 소유하는 런타임 실험입니다. 저장된 씬과 원본 VolumeProfile은 변경하지 않습니다.
-        [System.NonSerialized] public bool budgetSkyEnvironment;
+        // 씬별 초기 정책입니다. UI/벤치마크는 Play 인스턴스만 바꾸며 원본 VolumeProfile은 복제해 보호합니다.
+        public bool budgetSkyEnvironment;
 
-        [System.NonSerialized] public float skyEnvironmentInterval = 0.5f;
+        [Min(0.05f)] public float skyEnvironmentInterval = 0.5f;
 
         public int SkyEnvironmentRequests { get; private set; }
 
@@ -400,7 +400,6 @@ namespace ClouDream.LostSkies
         /// <summary>컴포넌트가 꺼질 때 하늘 복제본을 해제하고 태양과 달의 원래 값을 복원합니다.</summary>
         private void OnDisable()
         {
-            budgetSkyEnvironment = false;
             skyBudgetApplied = false;
             skySamplingCamera = null;
             ReleaseSky();

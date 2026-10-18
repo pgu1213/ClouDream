@@ -1,0 +1,9 @@
+{
+    "samples": 65536,
+    "maximumPositionError": 0.21236193180084229,
+    "positionErrorLimit": 0.33768701553344727,
+    "minimumNormalDot": 0.9999997019767761,
+    "maximumBoundaryError": 0.0,
+    "finite": true,
+    "passed": true
+}

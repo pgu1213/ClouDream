@@ -124,6 +124,38 @@ namespace ClouDream.LostSkies
 
         public override bool Ready { get; protected set; }
 
+        private int diagnosticCameraId;
+
+        /// <summary>요청 시에만 DTO를 만들며 정상 비행 프레임에는 CPU 배열·readback을 추가하지 않습니다.</summary>
+        public override CloudMeshDiagnostic[] ReadMeshDiagnostics()
+        {
+            List<CloudMeshDiagnostic> result = new List<CloudMeshDiagnostic>();
+            foreach (CloudHybridMeshCache.Entry entry in cache.Visible)
+            {
+                CloudMeshDiagnostic sample = new CloudMeshDiagnostic();
+                sample.cell = entry.key;
+                sample.cameraId = diagnosticCameraId;
+                sample.rootRefinementSteps = entry.rootSteps;
+                sample.requestedGrid = entry.requestedGrid;
+                sample.plannedGrid = entry.plannedGrid;
+                sample.displayedGrid = entry.grid;
+                sample.memoryDowngraded = entry.plannedGrid < entry.requestedGrid;
+                sample.proxy = entry.isProxy;
+                sample.countsAvailable = entry.countsReceived;
+                sample.triangleCount = entry.triangleCount;
+                sample.triangleCapacity = entry.capacity;
+                sample.triangleStride = 72;
+                if (entry.packed)
+                {
+                    sample.triangleStride = 36;
+                }
+                sample.bytes = entry.Bytes;
+                sample.surfaceBoundsDistance = Vector3.Distance(frame.cameraPosition, entry.bounds.ClosestPoint(frame.cameraPosition));
+                result.Add(sample);
+            }
+            return result.ToArray();
+        }
+
         public override string Status { get; protected set; } = "Warming up";
 
         public override int DrawnObjects { get; protected set; }
@@ -170,6 +202,7 @@ namespace ClouDream.LostSkies
         public override bool Prepare(CustomPassContext context, LostSkiesCloudPass source, CloudHybridQualityProfile quality)
         {
             Camera camera = context.hdCamera.camera;
+            diagnosticCameraId = camera.GetEntityId().GetHashCode();
             Ready = false;
             if (!frame.Update(source, camera))
             {
@@ -251,6 +284,17 @@ namespace ClouDream.LostSkies
                 }
 
                 entry.Bind(properties);
+                float debug = 0f;
+                if (quality.meshLodDebug)
+                {
+                    debug = 1f;
+                }
+                float downgraded = 0f;
+                if (entry.plannedGrid < entry.requestedGrid)
+                {
+                    downgraded = 1f;
+                }
+                properties.SetVector("_HybridMeshDisplay", new Vector4(debug, downgraded, 0f, 0f));
                 Rect rectangle = ScreenBounds(camera, entry.bounds, frame.origin, targets.width, targets.height);
                 if (rectangle.width <= 0f || rectangle.height <= 0f)
                 {

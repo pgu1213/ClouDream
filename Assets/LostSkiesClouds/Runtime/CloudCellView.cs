@@ -8,6 +8,8 @@ namespace ClouDream.LostSkies
     {
         private readonly CloudResidencyPrediction prediction = new CloudResidencyPrediction();
 
+        private readonly Plane[] planes = new Plane[6];
+
         public readonly List<CloudHybridMeshCache.Candidate> candidates = new List<CloudHybridMeshCache.Candidate>();
 
         /// <summary>같은 높이·수평 배치와 예측 영역에서 표시 후보를 고릅니다.</summary>
@@ -15,7 +17,7 @@ namespace ClouDream.LostSkies
         {
             candidates.Clear();
             prediction.Update(frame.cameraPosition, camera.transform.forward);
-            Plane[] planes = GeometryUtility.CalculateFrustumPlanes(camera);
+            GeometryUtility.CalculateFrustumPlanes(camera, planes);
             CollectKind(0, 8192f, frame.ocean.bounds.x, frame.ocean.bounds.x + frame.ocean.bounds.y * 0.48f
                 + frame.style.shape.y + Mathf.Max(3200f, frame.style.shape.x * 0.22f) * 0.54f
                 + frame.style.shape.z + frame.style.detail.y + 800f, frame, quality, planes);

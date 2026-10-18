@@ -17,6 +17,43 @@ namespace ClouDream.LostSkies
         // 기존 ArtSky로 가시 배경을 전부 그리는 별도 비교입니다. 원래 물리 하늘은 환경 조명에 남습니다.
         public bool ownSkyBackground;
 
+        [Header("A 메모리·표면 연산 최적화")]
+        public bool packedMesh;
+
+        public bool vertexMacroOcclusion;
+
+        public bool lodHysteresis;
+
+        [Range(0f, 0.25f)] public float lodHysteresisRatio = 0.1f;
+
+        public bool meshLodDebug;
+
+        [Header("A 표면 형상·법선 비교")]
+        [Range(0, 2)] public int rootRefinementSteps;
+
+        [Range(0f, 1f)] public float normalDetailWeight = 1f;
+
+        /// <summary>삼각형 수와 팔레트를 보존하고 교차점 정확도와 넓은 법선만 보강합니다.</summary>
+        public void SetSurfaceGraphicsPreset(bool enabled)
+        {
+            rootRefinementSteps = 0;
+            normalDetailWeight = 1f;
+            if (enabled)
+            {
+                rootRefinementSteps = 2;
+                normalDetailWeight = 0.5f;
+            }
+        }
+
+        /// <summary>기하 보정과 팔레트는 바꾸지 않고 A의 메모리·반복 연산 최적화만 비교합니다.</summary>
+        public void SetOptimizationPreset(bool enabled)
+        {
+            packedMesh = enabled;
+            vertexMacroOcclusion = enabled;
+            lodHysteresis = enabled;
+            meshLodDebug = false;
+        }
+
         [Range(0.5f, 1f)] public float surfaceResolutionScale = 0.75f;
 
         [Min(10f)] public float entryBlendNear = 60f;
@@ -133,6 +170,9 @@ namespace ClouDream.LostSkies
         /// <summary>불완전한 외부 입력에서도 전환과 LOD 범위를 유효하게 유지합니다.</summary>
         public void Sanitize()
         {
+            rootRefinementSteps = Mathf.Clamp(rootRefinementSteps, 0, 2);
+            normalDetailWeight = Mathf.Clamp01(normalDetailWeight);
+            lodHysteresisRatio = Mathf.Clamp(lodHysteresisRatio, 0f, 0.25f);
             resolutionScale = Mathf.Clamp(resolutionScale, 0.25f, 1f);
             surfaceResolutionScale = Mathf.Clamp(surfaceResolutionScale, 0.5f, 1f);
             entryBlendNear = Mathf.Max(10f, entryBlendNear);

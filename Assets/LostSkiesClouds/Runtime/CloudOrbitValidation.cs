@@ -26,6 +26,8 @@ namespace ClouDream.LostSkies
 
         public bool surfaceSuite;
 
+        public bool proposalSuite;
+
         public string outputDirectory = "Screenshots/CloudOrbit";
 
         public bool Running { get; private set; }
@@ -63,6 +65,7 @@ namespace ClouDream.LostSkies
         public sealed class Result
         {
             public string mode;
+            public string quality;
             public int frames;
             public int matched;
             public int rejected;
@@ -96,6 +99,8 @@ namespace ClouDream.LostSkies
             public int width;
             public int height;
             public float degrees;
+            public float timeOfDay;
+            public float simulationTime;
             public List<Result> results = new List<Result>();
         }
 
@@ -208,22 +213,35 @@ namespace ClouDream.LostSkies
                 report.width = width;
                 report.height = height;
                 report.degrees = degrees;
+                report.timeOfDay = clock.TimeOfDay;
+                report.simulationTime = routing.Reference.GetSimulationTime();
+                if (proposalSuite)
+                {
+                    report.meaning = "Rendered A optimization / root-only / normal-only / combined diagnostic. Same frozen environment and path. Reprojection rejections are not proven artifacts; metrics do not establish artistic acceptance.";
+                }
                 int variants = 2;
                 int stages = 2;
+                int views = 2;
                 if (surfaceSuite)
                 {
                     variants = 1;
                     stages = 3;
                 }
+                if (proposalSuite)
+                {
+                    variants = 1;
+                    stages = 4;
+                    views = 1;
+                }
                 for (int variant = 0; variant < variants; variant++)
                 {
                     for (int current = 0; current < stages; current++)
                     {
-                        for (int full = 0; full < 2; full++)
+                        for (int full = 0; full < views; full++)
                         {
                             CloudComparisonVariant selected = (CloudComparisonVariant)variant;
                             CloudComparisonView view = CloudComparisonView.SurfaceOnly;
-                            if (full == 1)
+                            if (full == 1 || proposalSuite)
                             {
                                 view = CloudComparisonView.Full;
                             }
@@ -231,6 +249,8 @@ namespace ClouDream.LostSkies
                             routing.Hybrid.quality.centralDifferenceNormals = current == 1;
                             routing.Hybrid.quality.blendOverlapLighting = current == 1;
                             routing.Hybrid.quality.SetSurfacePreset(0);
+                            routing.Hybrid.quality.SetOptimizationPreset(false);
+                            routing.Hybrid.quality.SetSurfaceGraphicsPreset(false);
                             string surfaceLabel = "Legacy50";
                             if (surfaceSuite)
                             {
@@ -246,6 +266,26 @@ namespace ClouDream.LostSkies
                                     routing.Hybrid.quality.SetSurfacePreset(3);
                                     surfaceLabel = "Exterior75";
                                 }
+                            }
+                            if (proposalSuite)
+                            {
+                                CloudHybridQualityProfile quality = routing.Hybrid.quality;
+                                quality.SetStabilityPreset(true);
+                                quality.SetSurfacePreset(3);
+                                quality.SetOptimizationPreset(true);
+                                quality.rootRefinementSteps = 0;
+                                quality.normalDetailWeight = 1f;
+                                quality.ownSkyBackground = true;
+                                if (current == 1 || current == 3)
+                                {
+                                    quality.rootRefinementSteps = 2;
+                                }
+                                if (current == 2 || current == 3)
+                                {
+                                    quality.normalDetailWeight = 0.5f;
+                                }
+                                string[] labels = { "Optimized75", "RootOnly75", "NormalOnly75", "Smooth75" };
+                                surfaceLabel = labels[current];
                             }
                             // 먼저 전체 궤도를 준비합니다. 준비 누락은 결과에 기록하여 조명 오차와 섞지 않습니다.
                             for (int stop = 0; stop <= 4; stop++)
@@ -268,7 +308,7 @@ namespace ClouDream.LostSkies
                             {
                                 label = selected + "-" + view + "-Current";
                             }
-                            if (surfaceSuite)
+                            if (surfaceSuite || proposalSuite)
                             {
                                 label = "A-" + surfaceLabel + "-" + view;
                             }
@@ -276,6 +316,7 @@ namespace ClouDream.LostSkies
                             Directory.CreateDirectory(modeFolder);
                             Result result = new Result();
                             result.mode = label;
+                            result.quality = JsonUtility.ToJson(routing.Hybrid.quality);
                             List<float> baseChanges = new List<float>();
                             List<float> finalChanges = new List<float>();
                             List<float> strictChanges = new List<float>();

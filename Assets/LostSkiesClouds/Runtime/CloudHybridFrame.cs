@@ -148,6 +148,12 @@ namespace ClouDream.LostSkies
                 exterior.x = 1f;
             }
             properties.SetVector("_HybridExterior", exterior);
+            Vector4 surfaceOptions = new Vector4(0f, quality.normalDetailWeight, 0f, 0f);
+            if (quality.vertexMacroOcclusion)
+            {
+                surfaceOptions.x = 1f;
+            }
+            properties.SetVector("_HybridSurfaceOptions", surfaceOptions);
             properties.SetFloat("_SkyDensityMultiplier", 1f);
             properties.SetVector("_HybridLightDirection", lighting.GetKeyDirection());
             properties.SetColor("_HybridShadow", lighting.cloudShadowColor.linear);
@@ -163,10 +169,6 @@ namespace ClouDream.LostSkies
             properties.SetColor("_HybridAirColor", lighting.skyHorizonColor.linear);
             properties.SetFloat("_HybridBrightness", environment.brightness);
             properties.SetFloat("_HybridSkyBlend", lighting.skyBlend);
-            if (quality.ownSkyBackground)
-            {
-                properties.SetFloat("_HybridSkyBlend", 1f);
-            }
             properties.SetColor("_HybridSkyTop", lighting.skyTopColor.linear);
             properties.SetColor("_HybridSkyHorizon", lighting.skyHorizonColor.linear);
             properties.SetColor("_HybridSkyLower", lighting.skyLowerColor.linear);

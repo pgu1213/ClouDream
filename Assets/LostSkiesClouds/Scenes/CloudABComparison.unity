@@ -1047,6 +1047,8 @@ MonoBehaviour:
   timeOfDay: 12
   autoAdvance: 1
   playbackSeconds: 180
+  budgetSkyEnvironment: 1
+  skyEnvironmentInterval: 0.5
 --- !u!114 &1318634161
 MonoBehaviour:
   m_ObjectHideFlags: 0

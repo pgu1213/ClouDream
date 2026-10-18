@@ -1,0 +1,9 @@
+{
+  "source": "Screenshots/CloudProposal-Orbit/20261018-130806",
+  "timeOfDay": 12.0,
+  "timeWindSunFrozen": true,
+  "completedModes": 4,
+  "framesPerMode": 121,
+  "partialNightCaptureExcluded": "Screenshots/CloudProposal-Orbit/20261018-130558",
+  "metadataNote": "The recorder inherited a historical 9cc baseline sentence in Report.meaning. The actual modes and quality JSON identify the four proposal experiments. This context preserves the original measured report; future recorder reports now contain the correct proposal description and capture time."
+}

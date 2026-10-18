@@ -21,6 +21,15 @@ MonoBehaviour:
   lodHysteresis: 1
   lodHysteresisRatio: 0.1
   meshLodDebug: 0
+  screenSpaceLod: 1
+  indirectRefinement: 1
+  adaptiveSubdivision: 0
+  curvatureFilteredNormals: 0
+  geometryErrorPixels: 1
+  adaptiveCells: 2
+  screenHighDetailCells: 3
+  screenDetailedCells: 12
+  adaptiveTrianglesPerFrame: 512
   rootRefinementSteps: 2
   normalDetailWeight: 0.5
   surfaceResolutionScale: 0.75

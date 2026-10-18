@@ -26,6 +26,9 @@ foreach ($group in ($reports | Group-Object mode)) {
         completedRuns = @($group.Group | Where-Object { $_.completed }).Count
         failures = @($group.Group | Where-Object { $_.failure } | ForEach-Object { $_.failure })
         fallbackFrames = ($group.Group | Measure-Object fallbackFrames -Sum).Sum
+        adaptiveOverflowFrames = @($frames | Where-Object { $_.adaptiveOverflows -gt 0 }).Count
+        geometryTelemetryAvailable = $frames.Count -gt 0 -and @($frames | Where-Object { $null -ne $_.PSObject.Properties['adaptiveOverflows'] }).Count -eq $frames.Count
+        maximumPending = ($frames | Where-Object { $null -ne $_.PSObject.Properties['pending'] } | ForEach-Object { $_.pending } | Measure-Object -Maximum).Maximum
         wall = Get-Stats @($frames | ForEach-Object { $_.wallMs })
         frameGpu = Get-Stats @($gpuFrames | ForEach-Object { $_.frameGpuMs })
         frameGpuMissing = $frames.Count - $gpuFrames.Count

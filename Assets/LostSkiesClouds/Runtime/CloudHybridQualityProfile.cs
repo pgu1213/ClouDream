@@ -28,6 +28,34 @@ namespace ClouDream.LostSkies
 
         public bool meshLodDebug;
 
+        [Header("화면 오차 / 제한된 원본 필드 세분화")]
+        public bool screenSpaceLod;
+
+        public bool indirectRefinement;
+
+        public bool adaptiveSubdivision;
+
+        public bool curvatureFilteredNormals;
+
+        [Range(0.5f, 4f)] public float geometryErrorPixels = 1f;
+
+        [Range(1, 4)] public int adaptiveCells = 2;
+
+        [Range(1, 8)] public int screenHighDetailCells = 3;
+
+        [Range(4, 32)] public int screenDetailedCells = 12;
+
+        [Range(128, 2048)] public int adaptiveTrianglesPerFrame = 512;
+
+        /// <summary>기존 Smooth75를 비교 기준으로 보존하고 새 기하 실험을 단계별 선택합니다.</summary>
+        public void SetGeometryPreset(int stage)
+        {
+            screenSpaceLod = stage >= 1;
+            indirectRefinement = stage >= 2;
+            adaptiveSubdivision = stage >= 3;
+            curvatureFilteredNormals = stage >= 4;
+        }
+
         [Header("A 표면 형상·법선 비교")]
         [Range(0, 2)] public int rootRefinementSteps;
 
@@ -48,6 +76,7 @@ namespace ClouDream.LostSkies
         /// <summary>기하 보정과 팔레트는 바꾸지 않고 A의 메모리·반복 연산 최적화만 비교합니다.</summary>
         public void SetOptimizationPreset(bool enabled)
         {
+            SetGeometryPreset(0);
             packedMesh = enabled;
             vertexMacroOcclusion = enabled;
             lodHysteresis = enabled;
@@ -170,6 +199,11 @@ namespace ClouDream.LostSkies
         /// <summary>불완전한 외부 입력에서도 전환과 LOD 범위를 유효하게 유지합니다.</summary>
         public void Sanitize()
         {
+            geometryErrorPixels = Mathf.Clamp(geometryErrorPixels, 0.5f, 4f);
+            adaptiveCells = Mathf.Clamp(adaptiveCells, 1, 4);
+            screenHighDetailCells = Mathf.Clamp(screenHighDetailCells, 1, 8);
+            screenDetailedCells = Mathf.Clamp(screenDetailedCells, screenHighDetailCells, 32);
+            adaptiveTrianglesPerFrame = Mathf.Clamp(adaptiveTrianglesPerFrame, 128, 2048);
             rootRefinementSteps = Mathf.Clamp(rootRefinementSteps, 0, 2);
             normalDetailWeight = Mathf.Clamp01(normalDetailWeight);
             lodHysteresisRatio = Mathf.Clamp(lodHysteresisRatio, 0f, 0.25f);

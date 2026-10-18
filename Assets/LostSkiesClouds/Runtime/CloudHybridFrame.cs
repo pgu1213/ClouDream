@@ -149,6 +149,10 @@ namespace ClouDream.LostSkies
             }
             properties.SetVector("_HybridExterior", exterior);
             Vector4 surfaceOptions = new Vector4(0f, quality.normalDetailWeight, 0f, 0f);
+            if (quality.curvatureFilteredNormals)
+            {
+                surfaceOptions.z = 1f;
+            }
             if (quality.vertexMacroOcclusion)
             {
                 surfaceOptions.x = 1f;

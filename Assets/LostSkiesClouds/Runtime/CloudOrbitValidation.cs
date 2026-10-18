@@ -28,6 +28,8 @@ namespace ClouDream.LostSkies
 
         public bool proposalSuite;
 
+        public bool geometrySuite;
+
         public string outputDirectory = "Screenshots/CloudOrbit";
 
         public bool Running { get; private set; }
@@ -219,6 +221,10 @@ namespace ClouDream.LostSkies
                 {
                     report.meaning = "Rendered A optimization / root-only / normal-only / combined diagnostic. Same frozen environment and path. Reprojection rejections are not proven artifacts; metrics do not establish artistic acceptance.";
                 }
+                if (geometrySuite)
+                {
+                    report.meaning = "Rendered Smooth75 / screen LOD / field-constrained adaptive / filtered diagnostic. Same frozen environment. One-level refinement has no guaranteed subpixel silhouette bound.";
+                }
                 int variants = 2;
                 int stages = 2;
                 int views = 2;
@@ -227,7 +233,7 @@ namespace ClouDream.LostSkies
                     variants = 1;
                     stages = 3;
                 }
-                if (proposalSuite)
+                if (proposalSuite || geometrySuite)
                 {
                     variants = 1;
                     stages = 4;
@@ -241,7 +247,7 @@ namespace ClouDream.LostSkies
                         {
                             CloudComparisonVariant selected = (CloudComparisonVariant)variant;
                             CloudComparisonView view = CloudComparisonView.SurfaceOnly;
-                            if (full == 1 || proposalSuite)
+                            if (full == 1 || proposalSuite || geometrySuite)
                             {
                                 view = CloudComparisonView.Full;
                             }
@@ -287,12 +293,31 @@ namespace ClouDream.LostSkies
                                 string[] labels = { "Optimized75", "RootOnly75", "NormalOnly75", "Smooth75" };
                                 surfaceLabel = labels[current];
                             }
+                            if (geometrySuite)
+                            {
+                                CloudHybridQualityProfile quality = routing.Hybrid.quality;
+                                quality.SetStabilityPreset(true);
+                                quality.SetSurfacePreset(3);
+                                quality.SetOptimizationPreset(true);
+                                quality.SetSurfaceGraphicsPreset(true);
+                                int[] stagesByMode = { 0, 1, 3, 4 };
+                                quality.SetGeometryPreset(stagesByMode[current]);
+                                quality.geometryErrorPixels = 1f;
+                                quality.ownSkyBackground = true;
+                                string[] labels = { "GeometrySmooth75", "ScreenLod", "Adaptive1px", "Filtered1px" };
+                                surfaceLabel = labels[current];
+                            }
                             // 먼저 전체 궤도를 준비합니다. 준비 누락은 결과에 기록하여 조명 오차와 섞지 않습니다.
                             for (int stop = 0; stop <= 4; stop++)
                             {
                                 Status = "Prewarm " + selected + " / " + (stop + 1) + "/5";
                                 Pose(stop / 4f);
-                                for (int warm = 0; warm < 180; warm++)
+                                int maximumWarm = 180;
+                                if (geometrySuite)
+                                {
+                                    maximumWarm = 600;
+                                }
+                                for (int warm = 0; warm < maximumWarm; warm++)
                                 {
                                     camera.Render();
                                     yield return null;
@@ -308,7 +333,7 @@ namespace ClouDream.LostSkies
                             {
                                 label = selected + "-" + view + "-Current";
                             }
-                            if (surfaceSuite || proposalSuite)
+                            if (surfaceSuite || proposalSuite || geometrySuite)
                             {
                                 label = "A-" + surfaceLabel + "-" + view;
                             }

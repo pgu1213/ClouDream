@@ -1,0 +1,37 @@
+{
+  "meaning": "Paired raw-run provenance and performance verification. This does not establish subpixel silhouette quality, artistic acceptance, or all flight conditions.",
+  "selectedMode": "Geometry-Indirect",
+  "runCounts": {
+    "Development": 21,
+    "Release": 21
+  },
+  "completedAndSamePerModeQuality": true,
+  "sameRuntimeSource": true,
+  "runtimeSourceSha256": "36b15d7ead30f0cb05ced6ae6b49aa10a12043c608002e2569441d1f95398457",
+  "allFramesFhd": true,
+  "noReferenceOrProxyFrames": true,
+  "noObservedVisibleAdaptiveOverflow": true,
+  "logicalOwnedMemoryPassed": true,
+  "maximumMeasuredOwnedBytes": 134216960.0,
+  "maximumWarmupCompletionOwnedBytes": 112026368.0,
+  "selectedCloudGpuVerified": true,
+  "selectedCloudGpu": {
+    "samples": 12215,
+    "mean": 1.331688652967669,
+    "p95": 1.995776,
+    "p99": 2.439168,
+    "maximum": 3.494912
+  },
+  "selectedReleaseWall": {
+    "samples": 12932,
+    "mean": 2.784012039490171,
+    "p95": 4.16540002822876,
+    "p99": 5.1921000480651855,
+    "maximum": 29.350099563598633
+  },
+  "officialBudgetPassed": true,
+  "experimentGpuBudgetPassed": true,
+  "releaseStretch417Passed": true,
+  "performanceVerificationPassed": true,
+  "subpixelSilhouetteAcceptance": "Not achieved; consult Contours.json and actual images."
+}

@@ -1,0 +1,10 @@
+{
+    "createdUtc": "2026-10-18T10:39:08.0245163Z",
+    "unityVersion": "6000.6.2f1",
+    "scene": "Assets/LostSkiesClouds/Scenes/CloudABComparison.unity",
+    "sceneHash": "273aaa30208d2d9edc89cb80a5083ee2",
+    "runtimeSourceSha256": "36b15d7ead30f0cb05ced6ae6b49aa10a12043c608002e2569441d1f95398457",
+    "quality": "{\"resolutionScale\":0.5,\"surfaceExterior\":true,\"separateSurfaceResolution\":true,\"ownSkyBackground\":true,\"packedMesh\":true,\"vertexMacroOcclusion\":true,\"lodHysteresis\":true,\"lodHysteresisRatio\":0.10000000149011612,\"meshLodDebug\":false,\"screenSpaceLod\":true,\"indirectRefinement\":true,\"adaptiveSubdivision\":false,\"curvatureFilteredNormals\":false,\"geometryErrorPixels\":1.0,\"adaptiveCells\":2,\"screenHighDetailCells\":3,\"screenDetailedCells\":12,\"adaptiveTrianglesPerFrame\":512,\"rootRefinementSteps\":2,\"normalDetailWeight\":0.5,\"surfaceResolutionScale\":0.75,\"entryBlendNear\":60.0,\"entryBlendFar\":220.0,\"volumeNear\":1000.0,\"volumeFar\":2000.0,\"primarySamples\":48,\"lightSamples\":2,\"worldSpaceVolumeLighting\":true,\"displacementAwareNormals\":true,\"macroLighting\":true,\"lobeSilhouetteDither\":false,\"fixedLobeSegments\":true,\"centralDifferenceNormals\":false,\"blendOverlapLighting\":true,\"nearGrid\":64,\"middleGrid\":32,\"farGrid\":16,\"middleDistance\":6000.0,\"farDistance\":24000.0,\"viewDistance\":42000.0,\"prefetchDistance\":8000.0,\"predictionRear\":4000.0,\"predictionSide\":6000.0,\"predictionForward\":12000.0,\"predictionSeconds\":2.0,\"memoryMiB\":128,\"buildSlicesPerFrame\":12,\"buildsInFlight\":3,\"maximumCells\":512,\"frameP95\":6.944444179534912,\"cloudMean\":2.0,\"cloudP95\":3.0}",
+    "development": false,
+    "variantPolicy": "Dedicated reference: compact targets, distance density+lighting, other experimental variants stripped. Hybrid uses its independent kernels."
+}

@@ -27,6 +27,40 @@ namespace ClouDream.LostSkies
 
             public int rootSteps;
 
+            public bool adaptive;
+
+            public int workStart;
+
+            public float errorPixels;
+
+            public float projectedPixels;
+
+            public float estimatedError;
+
+            public float priority;
+
+            public Vector3 buildCamera;
+
+            public Vector3 buildForward;
+
+            public Vector3 buildWind;
+
+            public float buildFocal;
+
+            public double buildTime;
+
+            public Bounds occupiedBounds;
+
+            public bool hasOccupiedBounds;
+
+            public uint refinedTriangleCount;
+
+            public bool refinementOverflow;
+
+            public float maximumEdgeError;
+
+            public ComputeBuffer adaptiveTriangles;
+
             public RenderTexture field;
 
             public ComputeBuffer triangles;
@@ -56,12 +90,13 @@ namespace ClouDream.LostSkies
             public long Bytes { get; private set; }
 
             /// <summary>동일한 미터 격자를 밀도 조회와 등가면 생성에서 공유합니다.</summary>
-            public Entry(Vector3Int cell, Bounds region, int resolution, bool proxy = false, bool packedMesh = false)
+            public Entry(Vector3Int cell, Bounds region, int resolution, bool proxy = false, bool packedMesh = false, bool subdivide = false)
             {
                 key = cell;
                 bounds = region;
                 grid = resolution;
                 packed = packedMesh;
+                adaptive = subdivide;
                 requestedGrid = resolution;
                 plannedGrid = resolution;
                 isProxy = proxy;
@@ -91,11 +126,23 @@ namespace ClouDream.LostSkies
                     stride = 36;
                 }
                 triangles = new ComputeBuffer(capacity * stride / 4, 4, ComputeBufferType.Raw);
-                counts = new ComputeBuffer(2, sizeof(uint));
-                arguments = new ComputeBuffer(8, sizeof(uint), ComputeBufferType.IndirectArguments);
-                counts.SetData(new uint[2]);
-                arguments.SetData(new uint[] { 0, 1, 0, 0, 0, 0, 0, 0 });
-                Bytes = (long)side * side * side * 8 + (long)capacity * stride + 40;
+                if (adaptive)
+                {
+                    adaptiveTriangles = new ComputeBuffer(capacity * stride / 4, 4, ComputeBufferType.Raw);
+                }
+                counts = new ComputeBuffer(12, sizeof(uint));
+                arguments = new ComputeBuffer(18, sizeof(uint), ComputeBufferType.IndirectArguments);
+                uint[] initialCounts = new uint[12];
+                initialCounts[2] = uint.MaxValue;
+                initialCounts[3] = uint.MaxValue;
+                initialCounts[4] = uint.MaxValue;
+                counts.SetData(initialCounts);
+                arguments.SetData(new uint[18]);
+                Bytes = (long)side * side * side * 8 + (long)capacity * stride + 120;
+                if (adaptive)
+                {
+                    Bytes += (long)capacity * stride;
+                }
             }
 
             /// <summary>버퍼 완성과 오버플로를 비동기 확인하며 파괴 이후 콜백은 무시합니다.</summary>
@@ -116,7 +163,28 @@ namespace ClouDream.LostSkies
                 var data = request.GetData<uint>();
                 triangleCount = data[0];
                 failed = data[1] != 0 || triangleCount > capacity;
+                refinedTriangleCount = data[8];
+                refinementOverflow = data[9] != 0;
+                maximumEdgeError = BitConverter.ToSingle(BitConverter.GetBytes(data[10]), 0);
+                if (!failed && triangleCount > 0)
+                {
+                    Vector3 minimum = new Vector3(DecodeOrdered(data[2]), DecodeOrdered(data[3]), DecodeOrdered(data[4]));
+                    Vector3 maximum = new Vector3(DecodeOrdered(data[5]), DecodeOrdered(data[6]), DecodeOrdered(data[7]));
+                    occupiedBounds = new Bounds((minimum + maximum) * 0.5f, maximum - minimum);
+                    hasOccupiedBounds = true;
+                }
                 // Readback is telemetry; GPU argument completion already made the cell drawable.
+            }
+
+            /// <summary>GPU의 ordered float 메타데이터를 절대 미터로 복원합니다.</summary>
+            private static float DecodeOrdered(uint value)
+            {
+                uint bits = value ^ 0x80000000u;
+                if ((value & 0x80000000u) == 0)
+                {
+                    bits = ~value;
+                }
+                return BitConverter.ToSingle(BitConverter.GetBytes(bits), 0);
             }
 
             /// <summary>생성 및 그리기에서 동일한 개별 셀 좌표를 바인딩합니다.</summary>
@@ -133,6 +201,17 @@ namespace ClouDream.LostSkies
                 }
                 commands.SetComputeIntParam(shader, "_HybridMeshEncoding", encoding);
                 commands.SetComputeIntParam(shader, "_HybridRootSteps", rootSteps);
+                int enabled = 0;
+                if (adaptive)
+                {
+                    enabled = 1;
+                    commands.SetComputeBufferParam(shader, kernel, "_HybridAdaptiveTriangles", adaptiveTriangles);
+                }
+                commands.SetComputeIntParam(shader, "_HybridAdaptiveEnabled", enabled);
+                commands.SetComputeVectorParam(shader, "_AdaptiveCamera", buildCamera);
+                commands.SetComputeVectorParam(shader, "_AdaptiveForward", new Vector4(buildForward.x, buildForward.y, buildForward.z, buildFocal));
+                commands.SetComputeVectorParam(shader, "_HybridWind", buildWind);
+                commands.SetComputeVectorParam(shader, "_HybridEnvironment", new Vector4(1f, 1f, 0f, 1f));
                 commands.SetComputeTextureParam(shader, kernel, "_HybridFieldWrite", field);
                 commands.SetComputeTextureParam(shader, kernel, "_HybridField", field);
                 commands.SetComputeBufferParam(shader, kernel, "_HybridTriangles", triangles);
@@ -173,10 +252,12 @@ namespace ClouDream.LostSkies
                 disposed = true;
                 CloudRenderTargets.Release(field);
                 triangles?.Dispose();
+                adaptiveTriangles?.Dispose();
                 counts?.Dispose();
                 arguments?.Dispose();
                 field = null;
                 triangles = null;
+                adaptiveTriangles = null;
                 counts = null;
                 arguments = null;
             }
@@ -191,10 +272,12 @@ namespace ClouDream.LostSkies
 
                 CloudRenderTargets.Release(field);
                 triangles.Dispose();
+                adaptiveTriangles?.Dispose();
                 counts.Dispose();
                 arguments.Dispose();
                 field = null;
                 triangles = null;
+                adaptiveTriangles = null;
                 counts = null;
                 arguments = null;
                 Bytes = 0;
@@ -214,6 +297,16 @@ namespace ClouDream.LostSkies
             public int requestedGrid;
 
             public bool visible;
+
+            public bool adaptive;
+
+            public float projectedPixels;
+
+            public float estimatedError;
+
+            public float priority;
+
+            public float screenFraction;
         }
 
         private readonly Dictionary<Vector3Int, Entry> entries = new Dictionary<Vector3Int, Entry>();
@@ -232,11 +325,18 @@ namespace ClouDream.LostSkies
 
         private readonly Dictionary<Vector3Int, int> distanceLods = new Dictionary<Vector3Int, int>();
 
+        private readonly Dictionary<Vector3Int, int> screenLods = new Dictionary<Vector3Int, int>();
+
+        // 계획 경계는 첫 점유 결과에서 고정합니다. LOD마다 다른 AABB로 우선순위가 왕복하는 것을 막습니다.
+        private readonly Dictionary<Vector3Int, Bounds> planningBounds = new Dictionary<Vector3Int, Bounds>();
+
         private readonly HashSet<Vector3Int> currentCells = new HashSet<Vector3Int>();
 
         private readonly Dictionary<Vector3Int, float> candidateDistances = new Dictionary<Vector3Int, float>();
 
         private readonly BackToFront visibleOrder = new BackToFront(Vector3.zero);
+
+        private readonly ImportanceOrder importanceOrder = new ImportanceOrder();
 
         private bool packedMesh;
 
@@ -281,6 +381,12 @@ namespace ClouDream.LostSkies
 
         private int refineKernel;
 
+        private int workKernel;
+
+        private int adaptiveKernel;
+
+        private int occupiedKernel;
+
         private int finishKernel;
 
         private int oceanKernel;
@@ -293,6 +399,9 @@ namespace ClouDream.LostSkies
             fieldKernel = shader.FindKernel("BuildField");
             meshKernel = shader.FindKernel("EmitSurface");
             refineKernel = shader.FindKernel("RefineSurface");
+            workKernel = shader.FindKernel("BuildWorkArgs");
+            adaptiveKernel = shader.FindKernel("AdaptiveSurface");
+            occupiedKernel = shader.FindKernel("BuildOccupiedBounds");
             finishKernel = shader.FindKernel("FinishMesh");
             oceanKernel = shader.FindKernel("EmitOceanSurface");
         }
@@ -312,7 +421,14 @@ namespace ClouDream.LostSkies
             CompleteJobs();
             CollectCandidates(frame, quality, camera);
             long budget = (long)quality.memoryMiB * 1048576 - targetBytes;
-            PlanGrids(Math.Max(0, budget * 3 / 4));
+            if (quality.screenSpaceLod)
+            {
+                PlanScreenGrids(Math.Max(0, budget * 3 / 4), quality);
+            }
+            else
+            {
+                PlanGrids(Math.Max(0, budget * 3 / 4));
+            }
             Trim(budget, quality.maximumCells);
             if (allowBuild)
             {
@@ -326,7 +442,15 @@ namespace ClouDream.LostSkies
                             break;
                         }
                         bool exists = entries.TryGetValue(candidate.key, out Entry existing);
-                        if (exists && (existing.grid == candidate.grid || (existing.countsReceived && existing.triangleCount == 0)))
+                        bool refresh = false;
+                        if (exists && existing.adaptive && Time.realtimeSinceStartupAsDouble - existing.buildTime > 2f)
+                        {
+                            float movement = Mathf.Max(800f, candidate.distance * 0.35f);
+                            refresh = Vector3.Distance(frame.cameraPosition, existing.buildCamera) > movement;
+                        }
+                        if (exists && ((existing.grid == candidate.grid && existing.adaptive == candidate.adaptive
+                            && (!existing.adaptive || Mathf.Approximately(existing.errorPixels, quality.geometryErrorPixels)) && !refresh)
+                            || (existing.countsReceived && existing.triangleCount == 0)))
                         {
                             continue;
                         }
@@ -344,12 +468,19 @@ namespace ClouDream.LostSkies
                         {
                             grid = Mathf.Min(candidate.grid, existing.grid * 2);
                         }
-                        long expected = ExpectedBytes(grid, candidate.key.z);
+                        bool subdivide = candidate.adaptive && grid >= 32;
+                        long expected = ExpectedBytes(grid, candidate.key.z, subdivide);
                         if (Bytes + expected > budget)
                         {
                             continue;
                         }
-                        Entry entry = new Entry(candidate.key, candidate.bounds, grid, false, packedMesh);
+                        Entry entry = new Entry(candidate.key, candidate.bounds, grid, false, packedMesh, subdivide);
+                        entry.errorPixels = quality.geometryErrorPixels;
+                        entry.buildCamera = frame.cameraPosition;
+                        entry.buildForward = camera.transform.forward;
+                        entry.buildWind = frame.wind;
+                        entry.buildFocal = camera.pixelHeight / (2f * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f));
+                        entry.buildTime = Time.realtimeSinceStartupAsDouble;
                         entry.rootSteps = rootSteps;
                         if (candidate.key.z == 0)
                         {
@@ -375,6 +506,9 @@ namespace ClouDream.LostSkies
                 {
                     entry.requestedGrid = candidate.requestedGrid;
                     entry.plannedGrid = candidate.grid;
+                    entry.projectedPixels = candidate.projectedPixels;
+                    entry.estimatedError = candidate.estimatedError;
+                    entry.priority = candidate.priority;
                     entry.lastUsed = Time.frameCount;
                     if (candidate.visible)
                     {
@@ -456,17 +590,52 @@ namespace ClouDream.LostSkies
         {
             int remaining = quality.buildSlicesPerFrame;
             int jobsLeft = pending.Count;
+            bool adaptiveWorked = false;
             foreach (Entry entry in pending)
             {
                 int allowance = Mathf.Max(1, remaining / Mathf.Max(1, jobsLeft));
                 jobsLeft--;
+                if (remaining > 0 && entry.stage == 3 && entry.adaptive && !adaptiveWorked)
+                {
+                    frame.BindGeneration(commands, shader, workKernel, noise);
+                    entry.Bind(commands, shader, workKernel);
+                    commands.SetComputeVectorParam(shader, "_AdaptiveSettings", new Vector4(entry.errorPixels, entry.workStart, quality.adaptiveTrianglesPerFrame, 0f));
+                    commands.DispatchCompute(shader, workKernel, 1, 1, 1);
+                    frame.BindGeneration(commands, shader, adaptiveKernel, noise);
+                    entry.Bind(commands, shader, adaptiveKernel);
+                    commands.DispatchCompute(shader, adaptiveKernel, entry.arguments, 44u);
+                    entry.workStart += quality.adaptiveTrianglesPerFrame;
+                    adaptiveWorked = true;
+                    remaining--;
+                    if (entry.workStart >= entry.capacity)
+                    {
+                        entry.stage = 4;
+                        FinishEntry(commands, shader, entry);
+                    }
+                    continue;
+                }
                 if (remaining > 0 && entry.stage == 2 && entry.rootSteps > 0 && entry.key.z > 0)
                 {
+                    if (quality.indirectRefinement || entry.adaptive)
+                    {
+                        entry.Bind(commands, shader, workKernel);
+                        commands.DispatchCompute(shader, workKernel, 1, 1, 1);
+                    }
                     frame.BindGeneration(commands, shader, refineKernel, noise);
                     entry.Bind(commands, shader, refineKernel);
-                    commands.DispatchCompute(shader, refineKernel, (entry.capacity * 3 + 63) / 64, 1, 1);
+                    if (quality.indirectRefinement || entry.adaptive)
+                    {
+                        commands.DispatchCompute(shader, refineKernel, entry.arguments, 32u);
+                    }
+                    else
+                    {
+                        commands.DispatchCompute(shader, refineKernel, (entry.capacity * 3 + 63) / 64, 1, 1);
+                    }
                     entry.stage = 3;
-                    FinishEntry(commands, shader, entry);
+                    if (!entry.adaptive)
+                    {
+                        FinishEntry(commands, shader, entry);
+                    }
                     remaining--;
                     continue;
                 }
@@ -508,7 +677,14 @@ namespace ClouDream.LostSkies
                     entry.stage++;
                     if (entry.stage == 2 && entry.rootSteps == 0)
                     {
-                        FinishEntry(commands, shader, entry);
+                        if (entry.adaptive)
+                        {
+                            entry.stage = 3;
+                        }
+                        else
+                        {
+                            FinishEntry(commands, shader, entry);
+                        }
                     }
                 }
             }
@@ -517,6 +693,8 @@ namespace ClouDream.LostSkies
         /// <summary>모든 정점 쓰기 이후에만 간접 인수를 발행합니다. readback은 여전히 계측용이며 ready의 조건이 아닙니다.</summary>
         private void FinishEntry(CommandBuffer commands, ComputeShader shader, Entry entry)
         {
+            entry.Bind(commands, shader, occupiedKernel);
+            commands.DispatchCompute(shader, occupiedKernel, 1, 1, 1);
             entry.Bind(commands, shader, finishKernel);
             commands.DispatchCompute(shader, finishKernel, 1, 1, 1);
             entry.ready = true;
@@ -532,6 +710,37 @@ namespace ClouDream.LostSkies
             for (int i = 0; i < candidates.Count; i++)
             {
                 Candidate candidate = candidates[i];
+                Entry known;
+                entries.TryGetValue(candidate.key, out known);
+                Bounds priorityBounds = candidate.bounds;
+                Bounds measured;
+                bool measuredBounds = planningBounds.TryGetValue(candidate.key, out measured);
+                if (!measuredBounds && known != null && known.hasOccupiedBounds)
+                {
+                    measured = known.occupiedBounds;
+                    planningBounds[candidate.key] = measured;
+                    measuredBounds = true;
+                }
+                if (measuredBounds)
+                {
+                    float padding = frame.style.shape.z + frame.style.detail.y + 200f;
+                    priorityBounds = new Bounds(measured.center, measured.size + Vector3.one * padding * 2f);
+                    candidate.projectedPixels = cellView.ProjectedPixels(priorityBounds, frame.origin);
+                }
+                float surfaceDistance = Vector3.Distance(frame.cameraPosition, priorityBounds.ClosestPoint(frame.cameraPosition));
+                float focal = camera.pixelHeight / (2f * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f));
+                // 구역 대각선/grid²은 곡률을 가정한 계획용 근사입니다. 실제 메시의 픽셀 오차 측정이 아닙니다.
+                candidate.estimatedError = candidate.bounds.size.magnitude * focal / Mathf.Max(250f, surfaceDistance);
+                candidate.priority = candidate.projectedPixels / (1f + surfaceDistance / 6000f);
+                candidate.screenFraction = candidate.projectedPixels / Mathf.Max(1, camera.pixelWidth * camera.pixelHeight);
+                if (known != null && known.grid >= 64)
+                {
+                    candidate.priority *= 1.1f;
+                }
+                if (!candidate.visible)
+                {
+                    candidate.priority = 0f;
+                }
                 int previous;
                 if (quality.lodHysteresis && distanceLods.TryGetValue(candidate.key, out previous))
                 {
@@ -567,6 +776,117 @@ namespace ClouDream.LostSkies
             foreach (Vector3Int key in removal)
             {
                 distanceLods.Remove(key);
+                screenLods.Remove(key);
+            }
+            if (quality.screenSpaceLod)
+            {
+                candidates.Sort(importanceOrder);
+            }
+        }
+
+        /// <summary>확정 빈 셀은 0바이트, 나머지는 실제 할당 상한으로 계획합니다. 미지 셀을 빈 셀로 추측하지 않습니다.</summary>
+        private long PlannedBytes(Candidate candidate, int grid, bool adaptive)
+        {
+            Entry known;
+            if (entries.TryGetValue(candidate.key, out known) && known.countsReceived && known.triangleCount == 0)
+            {
+                return 0;
+            }
+            return ExpectedBytes(grid, candidate.key.z, adaptive);
+        }
+
+        /// <summary>모든 셀의 최소 상주를 먼저 확보하고 보이는 큰 구름에 제한된 높은 LOD/세분화 예산을 배분합니다.</summary>
+        private void PlanScreenGrids(long budget, CloudHybridQualityProfile quality)
+        {
+            long used = 0;
+            for (int index = 0; index < candidates.Count; index++)
+            {
+                Candidate candidate = candidates[index];
+                candidate.grid = 16;
+                candidate.adaptive = false;
+                int desired = 16;
+                if (candidate.visible && candidate.projectedPixels > 64f)
+                {
+                    while (desired < quality.nearGrid && candidate.estimatedError / (desired * desired) > quality.geometryErrorPixels)
+                    {
+                        desired *= 2;
+                    }
+                }
+                candidate.requestedGrid = desired;
+                int previous;
+                if (candidate.visible && screenLods.TryGetValue(candidate.key, out previous))
+                {
+                    if (previous == 64 && candidate.estimatedError / 1024f > quality.geometryErrorPixels * 0.8f)
+                    {
+                        desired = 64;
+                    }
+                    else if (previous == 16 && candidate.estimatedError / 256f < quality.geometryErrorPixels * 1.2f)
+                    {
+                        desired = 16;
+                    }
+                    else if (previous == 32 && candidate.estimatedError / 256f > quality.geometryErrorPixels * 0.8f
+                        && candidate.estimatedError / 1024f < quality.geometryErrorPixels * 1.2f)
+                    {
+                        desired = 32;
+                    }
+                }
+                candidate.requestedGrid = desired;
+                screenLods[candidate.key] = desired;
+                used += PlannedBytes(candidate, 16, false);
+                candidates[index] = candidate;
+            }
+            int high = 0;
+            int subdivided = 0;
+            int detailed = 0;
+            for (int index = 0; index < candidates.Count; index++)
+            {
+                Candidate candidate = candidates[index];
+                long current = PlannedBytes(candidate, 16, false);
+                if (current == 0)
+                {
+                    continue;
+                }
+                for (int grid = 32; grid <= candidate.requestedGrid; grid *= 2)
+                {
+                    // 연속 운해의 높이장 타일이 상층 구름의 정밀도 슬롯을 전부 차지하지 않게 합니다.
+                    // 운해도 동일 바이트 상한을 따르지만 3D 구름 슬롯과는 독립적으로 계획합니다.
+                    if (candidate.key.z != 0 && grid == 32 && detailed >= quality.screenDetailedCells)
+                    {
+                        break;
+                    }
+                    if (candidate.key.z != 0 && grid == 64 && high >= quality.screenHighDetailCells)
+                    {
+                        break;
+                    }
+                    long next = PlannedBytes(candidate, grid, false);
+                    if (used - current + next > budget)
+                    {
+                        break;
+                    }
+                    used += next - current;
+                    current = next;
+                    candidate.grid = grid;
+                    if (candidate.key.z != 0 && grid == 32)
+                    {
+                        detailed++;
+                    }
+                    if (candidate.key.z != 0 && grid == 64)
+                    {
+                        high++;
+                    }
+                }
+                if (quality.adaptiveSubdivision && candidate.key.z == 1 && candidate.grid >= 32
+                    && candidate.screenFraction > 0.03f && subdivided < quality.adaptiveCells)
+                {
+                    long refined = PlannedBytes(candidate, candidate.grid, true);
+                    if (used - current + refined <= budget)
+                    {
+                        used += refined - current;
+                        candidate.adaptive = true;
+                        subdivided++;
+                    }
+                }
+                candidates[index] = candidate;
             }
         }
 
@@ -630,6 +950,7 @@ namespace ClouDream.LostSkies
                 Bytes -= entry.Bytes;
                 entry.Dispose();
                 entries.Remove(key);
+                planningBounds.Remove(key);
             }
 
             // 해상도나 두 번째 카메라가 예산을 줄이면 먼 자료를 해제하고 준비 중 기존 경로로 복귀합니다.
@@ -660,6 +981,7 @@ namespace ClouDream.LostSkies
 
                 Bytes -= selected.Bytes;
                 entries.Remove(selected.key);
+                planningBounds.Remove(selected.key);
                 selected.Dispose();
             }
 
@@ -673,7 +995,7 @@ namespace ClouDream.LostSkies
         }
 
         /// <summary>할당 전에 교체 중인 이전 자료를 포함한 상한을 검사합니다.</summary>
-        private long ExpectedBytes(int grid, int kind)
+        private long ExpectedBytes(int grid, int kind, bool adaptive = false)
         {
             long side = grid + 1;
             int trianglesPerColumn = 24;
@@ -687,7 +1009,12 @@ namespace ClouDream.LostSkies
             {
                 stride = 36;
             }
-            return side * side * side * 8 + (long)grid * grid * trianglesPerColumn * stride + 40;
+            long mesh = (long)grid * grid * trianglesPerColumn * stride;
+            if (adaptive)
+            {
+                mesh *= 2;
+            }
+            return side * side * side * 8 + mesh + 120;
         }
 
         /// <summary>형태 변경과 패스 종료가 같은 소유 자원 해제 경로를 사용합니다.</summary>
@@ -709,6 +1036,8 @@ namespace ClouDream.LostSkies
             pending.Clear();
             Visible.Clear();
             distanceLods.Clear();
+            screenLods.Clear();
+            planningBounds.Clear();
             currentCells.Clear();
             candidateDistances.Clear();
             Bytes = 0;
@@ -741,6 +1070,33 @@ namespace ClouDream.LostSkies
             public int Compare(Entry first, Entry second)
             {
                 return (second.bounds.center - camera).sqrMagnitude.CompareTo((first.bounds.center - camera).sqrMagnitude);
+            }
+        }
+
+        /// <summary>투영된 경계 중요도를 우선하고 동점은 절대 셀 ID로 고정합니다.</summary>
+        private sealed class ImportanceOrder : IComparer<Candidate>
+        {
+            /// <summary>화면 밖 예측 셀은 저해상도로 유지하며 표시 셀을 먼저 준비합니다.</summary>
+            public int Compare(Candidate first, Candidate second)
+            {
+                int result = second.priority.CompareTo(first.priority);
+                if (result == 0)
+                {
+                    result = first.distance.CompareTo(second.distance);
+                }
+                if (result == 0)
+                {
+                    result = first.key.z.CompareTo(second.key.z);
+                }
+                if (result == 0)
+                {
+                    result = first.key.x.CompareTo(second.key.x);
+                }
+                if (result == 0)
+                {
+                    result = first.key.y.CompareTo(second.key.y);
+                }
+                return result;
             }
         }
     }

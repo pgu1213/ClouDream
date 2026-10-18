@@ -316,6 +316,7 @@ namespace ClouDream.LostSkies
                 }
                 validation.surfaceSuite = false;
                 validation.proposalSuite = false;
+                validation.geometrySuite = false;
                 validation.Begin();
             }
             if (GUILayout.Button("Record A exterior / resolution Orbit comparison"))
@@ -328,6 +329,7 @@ namespace ClouDream.LostSkies
                 }
                 validation.surfaceSuite = true;
                 validation.proposalSuite = false;
+                validation.geometrySuite = false;
                 validation.Begin();
             }
             if (GUILayout.Button("Record optimized / root / normal / smooth Orbit"))
@@ -340,10 +342,40 @@ namespace ClouDream.LostSkies
                 }
                 validation.proposalSuite = true;
                 validation.surfaceSuite = false;
+                validation.geometrySuite = false;
                 validation.outputDirectory = "Screenshots/CloudProposal-Orbit";
                 validation.Begin();
             }
             GUILayout.Label("Quality changes use an owned Play copy; source preset is preserved.");
+            GUILayout.Label("Geometry experiments / Smooth75 baseline");
+            quality.screenSpaceLod = GUILayout.Toggle(quality.screenSpaceLod, "Screen-importance LOD budget");
+            quality.indirectRefinement = GUILayout.Toggle(quality.indirectRefinement, "Actual-count indirect refinement dispatch");
+            if (GUILayout.Button("Record Smooth75 / screen LOD / adaptive / filtered Orbit"))
+            {
+                StopOrbit();
+                CloudOrbitValidation validation = GetComponent<CloudOrbitValidation>();
+                if (validation == null)
+                {
+                    validation = gameObject.AddComponent<CloudOrbitValidation>();
+                }
+                validation.geometrySuite = true;
+                validation.proposalSuite = false;
+                validation.surfaceSuite = false;
+                validation.outputDirectory = "Screenshots/CloudGeometry-Orbit";
+                validation.Begin();
+            }
+            GUILayout.BeginHorizontal();
+            GeometryPresetButton("Smooth75", 0);
+            GeometryPresetButton("Screen LOD", 1);
+            GeometryPresetButton("Indirect", 2);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GeometryPresetButton("Adaptive", 3);
+            GeometryPresetButton("Filtered", 4);
+            GUILayout.EndHorizontal();
+            quality.geometryErrorPixels = GUILayout.HorizontalSlider(quality.geometryErrorPixels, 0.5f, 2f);
+            GUILayout.Label("Geometry threshold " + quality.geometryErrorPixels.ToString("0.00") + " full-resolution px (one subdivision level)");
+            quality.curvatureFilteredNormals = GUILayout.Toggle(quality.curvatureFilteredNormals, "World-space macro/detail disagreement filter");
             GUILayout.Label(status);
             if (GUILayout.Button("Fly / close controls (F6)"))
             {
@@ -351,6 +383,23 @@ namespace ClouDream.LostSkies
             }
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        /// <summary>같은 Smooth75에서 새 계획/생성/세분화/필터링만 단계적으로 선택합니다.</summary>
+        private void GeometryPresetButton(string label, int stage)
+        {
+            if (GUILayout.Button(label))
+            {
+                CloudHybridQualityProfile quality = routing.Hybrid.quality;
+                quality.SetStabilityPreset(true);
+                quality.SetSurfacePreset(3);
+                quality.SetOptimizationPreset(true);
+                quality.SetSurfaceGraphicsPreset(true);
+                quality.SetGeometryPreset(stage);
+                quality.ownSkyBackground = true;
+                clock.budgetSkyEnvironment = true;
+                routing.SetComparison(CloudComparisonVariant.HybridA, CloudComparisonView.Full);
+            }
         }
 
         /// <summary>A 비교만 전환하고 독립된 조명 실험 상태는 유지합니다.</summary>

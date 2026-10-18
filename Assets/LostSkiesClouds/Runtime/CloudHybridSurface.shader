@@ -134,7 +134,13 @@ Shader "Hidden/ClouDream/HybridSurface"
                 if (_HybridSurfaceOptions.y > 0)
                 {
                     float3 detail = HybridLightingNormal(input.position, macroNormal);
-                    float3 mixed = lerp(macroNormal, detail, saturate(_HybridSurfaceOptions.y));
+                    float detailWeight = saturate(_HybridSurfaceOptions.y);
+                    if (_HybridSurfaceOptions.z > 0.5)
+                    {
+                        // 화면 시선 대신 거시/미세 방향 불일치를 사용해 거친 고주파 명암을 억제합니다.
+                        detailWeight *= smoothstep(0.3, 0.95, dot(macroNormal, detail));
+                    }
+                    float3 mixed = lerp(macroNormal, detail, detailWeight);
                     if (dot(mixed, mixed) > 0.000001)
                     {
                         normal = normalize(mixed);

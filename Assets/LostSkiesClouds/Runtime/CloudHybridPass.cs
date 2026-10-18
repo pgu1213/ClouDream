@@ -63,6 +63,16 @@ namespace ClouDream.LostSkies
             return renderer.ReadMeshDiagnostics();
         }
 
+        /// <summary>명시적 오프라인 요청에만 실제 표시 메시를 GPU에서 읽어 원식 투영 오차를 표집합니다.</summary>
+        public CloudGeometryProbe ProbeGeometry(Vector3Int cell)
+        {
+            if (renderer == null)
+            {
+                throw new InvalidOperationException("Prepare the renderer before probing geometry.");
+            }
+            return renderer.ProbeGeometry(cell);
+        }
+
         /// <summary>실제 준비 상태·자원·프로필 계약이 모두 유효할 때만 원래 가시 하늘을 생략할 수 있습니다.</summary>
         public bool CanOwnSkyBackground
         {
@@ -117,6 +127,19 @@ namespace ClouDream.LostSkies
         public string Status { get; private set; } = "Reference active";
 
         public bool Ready { get { return renderer != null && renderer.Ready; } }
+
+        /// <summary>세분화 용량 초과에 따른 셀별 원본 메시 복귀를 계측합니다.</summary>
+        public int AdaptiveOverflows
+        {
+            get
+            {
+                if (renderer == null)
+                {
+                    return 0;
+                }
+                return renderer.AdaptiveOverflows;
+            }
+        }
 
         public int ResidencyMissing
         {

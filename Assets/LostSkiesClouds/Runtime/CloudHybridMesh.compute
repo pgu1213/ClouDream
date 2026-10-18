@@ -3,6 +3,10 @@
 #pragma kernel EmitOceanSurface
 #pragma kernel RefineSurface
 #pragma kernel FinishMesh
+#pragma kernel BuildWorkArgs
+#pragma kernel AdaptiveSurface
+#pragma kernel ProbeGeometry
+#pragma kernel BuildOccupiedBounds
 #pragma use_dxc dx12
 #pragma only_renderers dx12
 
@@ -15,8 +19,37 @@ int _HybridSliceStart, _HybridSliceCount;
 int _HybridTriangleCapacity;
 
 RWByteAddressBuffer _HybridTriangles;
-RWStructuredBuffer<uint> _HybridCounts; // emitted, overflow
+// base count/overflow, ordered-float AABB min XYZ/max XYZ, adaptive count/overflow, max projected error, reserved.
+RWStructuredBuffer<uint> _HybridCounts;
 RWStructuredBuffer<uint> _HybridArgs; // vertex count, instance count, start vertex, start instance
+RWByteAddressBuffer _HybridAdaptiveTriangles;
+RWStructuredBuffer<float4> _GeometryProbeResults;
+int _GeometryProbeCount, _GeometryProbeStride, _GeometrySourceTriangles;
+float4 _GeometryViewport, _GeometryRight, _GeometryUp;
+#include "CloudHybridAdaptive.hlsl"
+
+// 부호가 있는 절대 좌표도 uint min/max 원자 연산 순서와 일치하게 변환합니다.
+uint HybridOrderedFloat(float value)
+{
+    uint bits = asuint(value);
+    if ((bits & 0x80000000u) != 0)
+    {
+        return ~bits;
+    }
+    return bits ^ 0x80000000u;
+}
+
+// 점유 경계는 비동기 메타데이터입니다. 셀의 그리기 준비 여부를 CPU readback에 의존시키지 않습니다.
+void HybridTrackBounds(float3 position)
+{
+    [unroll]
+    for (int axis = 0; axis < 3; axis++)
+    {
+        uint coordinate = HybridOrderedFloat(position[axis]);
+        InterlockedMin(_HybridCounts[2 + axis], coordinate);
+        InterlockedMax(_HybridCounts[5 + axis], coordinate);
+    }
+}
 
 // 보정 경로는 같은 raw 공간에 원래 격자 모서리 ID를 잠시 기록한 뒤 별도 커널에서 실제 정점으로 바꿉니다.
 struct HybridEdgeVertex
@@ -270,7 +303,221 @@ void RefineSurface(uint3 id : SV_DispatchThreadID)
     float fa = _HybridField.Load(int4(first, 0)).x;
     float fb = _HybridField.Load(int4(second, 0)).x;
     float3 position = HybridRefinedIntersection(a, b, fa, fb);
-    HybridStoreVertex(id.x, position, HybridNormal(position));
+    float3 normal = HybridNormal(position);
+    HybridStoreVertex(id.x, position, normal);
+}
+
+// 실제 생성량으로 root 보정과 현재 세분화 청크의 indirect dispatch 인수를 GPU에서 작성합니다.
+[numthreads(1, 1, 1)]
+void BuildWorkArgs(uint3 id : SV_DispatchThreadID)
+{
+    uint count = min(_HybridCounts[0], (uint)_HybridTriangleCapacity);
+    if (_HybridCounts[1] != 0)
+    {
+        count = 0;
+    }
+    _HybridArgs[8] = (count * 3u + 63u) / 64u;
+    _HybridArgs[9] = 1;
+    _HybridArgs[10] = 1;
+    uint work = 0;
+    if (count > (uint)_AdaptiveSettings.y)
+    {
+        work = min(count - (uint)_AdaptiveSettings.y, (uint)_AdaptiveSettings.z);
+    }
+    _HybridArgs[11] = (work + 63u) / 64u;
+    _HybridArgs[12] = 1;
+    _HybridArgs[13] = 1;
+}
+
+// 원래 압축 계약을 읽어 동일 모서리의 위치·법선을 얻습니다.
+void AdaptiveLoad(uint vertex, out float3 position, out float3 normal)
+{
+    uint address = HybridVertexAddress(vertex);
+    if (_HybridMeshEncoding != 0)
+    {
+        HybridUnpackMeshVertex(_HybridTriangles.Load3(address), position, normal);
+        return;
+    }
+    position = asfloat(_HybridTriangles.Load3(address));
+    normal = asfloat(_HybridTriangles.Load3(address + 12u));
+}
+
+// 레지스터에서 먼저 줄인 뒤 64개 스레드만 AABB를 갱신합니다. 모든 정점의 같은 원자 주소 경쟁을 피합니다.
+[numthreads(64,1,1)]
+void BuildOccupiedBounds(uint3 id : SV_DispatchThreadID)
+{
+    uint count = min(_HybridCounts[0], (uint)_HybridTriangleCapacity) * 3u;
+    if (_HybridCounts[1] != 0 || id.x >= count)
+    {
+        return;
+    }
+    float3 low = 1e30;
+    float3 high = -1e30;
+    [loop]
+    for (uint vertex = id.x; vertex < count; vertex += 64u)
+    {
+        float3 position, normal;
+        AdaptiveLoad(vertex,position,normal);
+        low = min(low,position);
+        high = max(high,position);
+    }
+    HybridTrackBounds(low);
+    HybridTrackBounds(high);
+}
+
+// 출력은 별도 유계 버퍼입니다. 초과 시 전체 셀을 기본 메시로 그려 부분 분할의 균열을 방지합니다.
+void AdaptiveStore(uint vertex, float3 position, float3 normal)
+{
+    uint address = HybridVertexAddress(vertex);
+    if (_HybridMeshEncoding != 0)
+    {
+        _HybridAdaptiveTriangles.Store3(address, HybridPackMeshVertex(position, normal));
+        return;
+    }
+    _HybridAdaptiveTriangles.Store3(address, asuint(position));
+    _HybridAdaptiveTriangles.Store3(address + 12u, asuint(normal));
+}
+
+// 한 삼각형 전체를 예약하고 용량을 넘는 쓰기는 수행하지 않습니다.
+void AdaptiveTriangle(float3 a, float3 b, float3 c, float3 na, float3 nb, float3 nc)
+{
+    uint index;
+    InterlockedAdd(_HybridCounts[8], 1u, index);
+    if (index >= (uint)_HybridTriangleCapacity)
+    {
+        InterlockedOr(_HybridCounts[9], 1u);
+        return;
+    }
+    AdaptiveStore(index * 3u, a, na);
+    AdaptiveStore(index * 3u + 1u, b, nb);
+    AdaptiveStore(index * 3u + 2u, c, nc);
+}
+
+// 모서리 결정은 양쪽 삼각형에서 같습니다. 내부 중심 fan은 이웃 모서리를 바꾸지 않습니다.
+[numthreads(64, 1, 1)]
+void AdaptiveSurface(uint3 id : SV_DispatchThreadID)
+{
+    uint triangleIndex = id.x + (uint)_AdaptiveSettings.y;
+    if (id.x >= (uint)_AdaptiveSettings.z || triangleIndex >= min(_HybridCounts[0], (uint)_HybridTriangleCapacity))
+    {
+        return;
+    }
+    float3 p[3], n[3], m[3], mn[3];
+    bool split[3];
+    uint splits = 0;
+    [unroll]
+    for (int vertex = 0; vertex < 3; vertex++)
+    {
+        AdaptiveLoad(triangleIndex * 3u + vertex, p[vertex], n[vertex]);
+    }
+    [loop]
+    for (int edge = 0; edge < 3; edge++)
+    {
+        int next = (edge + 1) % 3;
+        m[edge] = AdaptiveEdgePoint(p[edge], p[next], n[edge], n[next], mn[edge]);
+        float error = AdaptiveEdgeError(p[edge], p[next], n[edge], n[next], m[edge], mn[edge]);
+        InterlockedMax(_HybridCounts[10], asuint(min(100000, error)));
+        float facing = abs(dot(mn[edge], normalize(m[edge] - _AdaptiveCamera.xyz)));
+        float threshold = _AdaptiveSettings.x * lerp(0.5, 1, smoothstep(0.15, 0.5, facing));
+        split[edge] = error > threshold;
+        if (split[edge])
+        {
+            splits++;
+        }
+    }
+    float3 center = (p[0] + p[1] + p[2]) / 3;
+    float3 cn = n[0] + n[1] + n[2];
+    if (dot(cn,cn) < 0.000001)
+    {
+        cn = float3(0,1,0);
+    }
+    cn = normalize(cn);
+    // 중심 보정도 동일 부호 구간 함수로 제한합니다. 가상의 짧은 대칭 모서리가 PN 후보를 중심에 둡니다.
+    float extent = max(length(p[1]-p[0]), length(p[2]-p[0])) * 0.4;
+    float3 corrected = AdaptiveEdgePoint(center - cn * extent, center + cn * extent, cn, cn, cn);
+    bool centerSplit = AdaptivePixelDifference(center, corrected) > _AdaptiveSettings.x;
+    if (splits == 0 && !centerSplit)
+    {
+        AdaptiveTriangle(p[0],p[1],p[2],n[0],n[1],n[2]);
+        return;
+    }
+    if (splits == 0)
+    {
+        AdaptiveTriangle(p[0],p[1],corrected,n[0],n[1],cn);
+        AdaptiveTriangle(p[1],p[2],corrected,n[1],n[2],cn);
+        AdaptiveTriangle(p[2],p[0],corrected,n[2],n[0],cn);
+        return;
+    }
+    if (splits == 3)
+    {
+        AdaptiveTriangle(p[0],m[0],m[2],n[0],mn[0],mn[2]);
+        AdaptiveTriangle(m[0],p[1],m[1],mn[0],n[1],mn[1]);
+        AdaptiveTriangle(m[2],m[1],p[2],mn[2],mn[1],n[2]);
+        AdaptiveTriangle(m[0],m[1],m[2],mn[0],mn[1],mn[2]);
+        return;
+    }
+    // 한 모서리 분할은 두 면, 두 모서리 분할은 세 면의 green 패턴으로 연결합니다.
+    int anchor = 0;
+    [unroll]
+    for (int index = 0; index < 3; index++)
+    {
+        if ((splits == 1 && split[index]) || (splits == 2 && split[index] && split[(index+1)%3]))
+        {
+            anchor = index;
+        }
+    }
+    int next = (anchor+1)%3;
+    int last = (anchor+2)%3;
+    if (splits == 1)
+    {
+        AdaptiveTriangle(p[anchor],m[anchor],p[last],n[anchor],mn[anchor],n[last]);
+        AdaptiveTriangle(m[anchor],p[next],p[last],mn[anchor],n[next],n[last]);
+    }
+    else
+    {
+        AdaptiveTriangle(m[anchor],p[next],m[next],mn[anchor],n[next],mn[next]);
+        AdaptiveTriangle(p[anchor],m[anchor],p[last],n[anchor],mn[anchor],n[last]);
+        AdaptiveTriangle(m[anchor],m[next],p[last],mn[anchor],mn[next],n[last]);
+    }
+}
+
+// 명시적 오프라인 진단입니다. 현재 원본/세분화 메시의 보이는 방향 모서리를 같은 원식에 대조합니다.
+[numthreads(64,1,1)]
+void ProbeGeometry(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= (uint)_GeometryProbeCount)
+    {
+        return;
+    }
+    _GeometryProbeResults[id.x] = 0;
+    uint index = id.x * (uint)_GeometryProbeStride;
+    if (index >= (uint)_GeometrySourceTriangles)
+    {
+        return;
+    }
+    uint edge = id.x % 3u;
+    float3 a, b, na, nb;
+    AdaptiveLoad(index*3u+edge,a,na);
+    AdaptiveLoad(index*3u+(edge+1u)%3u,b,nb);
+    float3 center = (a+b)*0.5;
+    float3 delta = center - _AdaptiveCamera.xyz;
+    float depth = dot(delta,_AdaptiveForward.xyz);
+    if (depth <= 100 || dot(na+nb,delta) > 0
+        || abs(dot(delta,_GeometryRight.xyz)*_AdaptiveForward.w/depth) > _GeometryViewport.x*0.5
+        || abs(dot(delta,_GeometryUp.xyz)*_AdaptiveForward.w/depth) > _GeometryViewport.y*0.5)
+    {
+        return;
+    }
+    float3 normal, reversedNormal;
+    float3 corrected = AdaptiveEdgePoint(a,b,na,nb,normal);
+    float3 reversed = AdaptiveEdgePoint(b,a,nb,na,reversedNormal);
+    float error = AdaptiveEdgeError(a,b,na,nb,corrected,normal);
+    float valid = 1;
+    if (!all(isfinite(corrected)) || !isfinite(error) || !all(isfinite(normal)))
+    {
+        valid = -1;
+    }
+    _GeometryProbeResults[id.x] = float4(error,abs(HybridBaseField(corrected).x),length(corrected-reversed),valid);
 }
 
 // GPU 상태를 CPU 동기화 없이 간접 그리기 인수로 변환합니다.
@@ -287,6 +534,15 @@ void FinishMesh(uint3 id : SV_DispatchThreadID)
     _HybridArgs[1] = 1;
     _HybridArgs[2] = 0;
     _HybridArgs[3] = 0;
+    _HybridArgs[14] = 0;
+    _HybridArgs[15] = 1;
+    _HybridArgs[16] = 0;
+    _HybridArgs[17] = 0;
+    if (_HybridAdaptiveEnabled != 0 && _HybridCounts[9] == 0 && _HybridCounts[1] == 0)
+    {
+        _HybridArgs[0] = 0;
+        _HybridArgs[14] = min(_HybridCounts[8], (uint)_HybridTriangleCapacity) * 3u;
+    }
     uint proxyVertices = 216;
     uint proxyInstances = 14;
     if (_HybridObject.x < 0.5)

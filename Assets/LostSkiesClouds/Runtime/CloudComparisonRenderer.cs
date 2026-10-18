@@ -38,6 +38,12 @@ namespace ClouDream.LostSkies
             return Array.Empty<CloudMeshDiagnostic>();
         }
 
+        /// <summary>GPU 간접 메시가 없는 표현은 기하 오차 표집을 제공하지 않습니다.</summary>
+        public virtual CloudGeometryProbe ProbeGeometry(Vector3Int cell)
+        {
+            throw new NotSupportedException("This representation has no indirect mesh geometry probe.");
+        }
+
         /// <summary>두 번째 진단 렌더에서만 rim·공기 원근을 제외합니다. 기본 기록은 최종 표현을 유지합니다.</summary>
         protected void BindDiagnostics(MaterialPropertyBlock properties)
         {
@@ -64,6 +70,9 @@ namespace ClouDream.LostSkies
         public abstract int ResidencyMissing { get; }
 
         public abstract int Pending { get; }
+
+        /// <summary>원본 메시로 안전 복귀한 세분화 초과 셀 수를 별도로 보고합니다.</summary>
+        public virtual int AdaptiveOverflows { get { return 0; } }
 
         public abstract int DrawnObjects { get; protected set; }
 

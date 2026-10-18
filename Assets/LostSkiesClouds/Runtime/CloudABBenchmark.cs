@@ -13,6 +13,8 @@ namespace ClouDream.LostSkies
 
         private bool graphicsBenchmark;
 
+        private bool geometryBenchmark;
+
         private string savedSurfaceQuality;
 
         private bool savedSkyBudget;
@@ -36,14 +38,14 @@ namespace ClouDream.LostSkies
         private bool savedOverlap;
 
         /// <summary>표면 실험의 모든 유효 프레임은 1920×1080을 유지해야 합니다.</summary>
-        protected override bool RequiresFhd { get { return surfaceBenchmark || proposalBenchmark || graphicsBenchmark; } }
+        protected override bool RequiresFhd { get { return surfaceBenchmark || proposalBenchmark || graphicsBenchmark || geometryBenchmark; } }
 
         /// <summary>128MiB 안에서 준비되지 않는 고해상도 모드를 성능 표본 없이 실패로 남깁니다.</summary>
         protected override double WarmupTimeoutSeconds
         {
             get
             {
-                if (proposalBenchmark || graphicsBenchmark)
+                if (proposalBenchmark || graphicsBenchmark || geometryBenchmark)
                 {
                     // 새 GPU 프로그램의 초기 준비도 측정 전 워밍업으로 완료합니다. 정상 비행 시간에는 포함하지 않습니다.
                     return 240;
@@ -60,6 +62,10 @@ namespace ClouDream.LostSkies
         {
             get
             {
+                if (geometryBenchmark)
+                {
+                    return "-cloudGeometryBenchmark";
+                }
                 if (graphicsBenchmark)
                 {
                     return "-cloudProposalGraphicsBenchmark";
@@ -88,6 +94,10 @@ namespace ClouDream.LostSkies
         {
             get
             {
+                if (geometryBenchmark)
+                {
+                    return 7 * repeats;
+                }
                 if (proposalBenchmark || graphicsBenchmark)
                 {
                     return 6 * repeats;
@@ -117,7 +127,8 @@ namespace ClouDream.LostSkies
             surfaceBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudSurfaceBenchmark") >= 0;
             proposalBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudProposalBenchmark") >= 0;
             graphicsBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudProposalGraphicsBenchmark") >= 0;
-            if (lightingBenchmark || motionBenchmark || surfaceBenchmark || proposalBenchmark || graphicsBenchmark)
+            geometryBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudGeometryBenchmark") >= 0;
+            if (lightingBenchmark || motionBenchmark || surfaceBenchmark || proposalBenchmark || graphicsBenchmark || geometryBenchmark)
             {
                 GetComponent<CloudHybridSwitch>().Connect();
                 savedQuality = GetComponent<CloudHybridSwitch>().Hybrid.quality;
@@ -139,6 +150,11 @@ namespace ClouDream.LostSkies
         protected override void ConfigureRun(int index, out CloudComparisonVariant variant,
             out CloudComparisonView view, out string mode)
         {
+            if (geometryBenchmark)
+            {
+                ConfigureGeometryRun(index, out variant, out view, out mode);
+                return;
+            }
             if (graphicsBenchmark)
             {
                 ConfigureGraphicsRun(index, out variant, out view, out mode);
@@ -251,6 +267,44 @@ namespace ClouDream.LostSkies
                 view = CloudComparisonView.Reference;
                 mode = "Reference";
             }
+        }
+
+        /// <summary>같은 바이너리에서 계획/실제 수 dispatch/분할 임계값/법선 필터를 정순·역순으로 분리합니다.</summary>
+        private void ConfigureGeometryRun(int index, out CloudComparisonVariant variant, out CloudComparisonView view, out string mode)
+        {
+            // 각 반복은 같은 빈 캐시에서 출발합니다. 직전 모드의 상주 메시로 준비 시간을 숨기지 않습니다.
+            GetComponent<CloudHybridSwitch>().Hybrid.ReleaseRenderer();
+            int selected = index % 7;
+            if ((index / 7) % 2 == 1)
+            {
+                selected = 6 - selected;
+            }
+            savedQuality.SetStabilityPreset(true);
+            savedQuality.SetSurfacePreset(3);
+            savedQuality.SetOptimizationPreset(true);
+            savedQuality.SetSurfaceGraphicsPreset(true);
+            savedQuality.SetGeometryPreset(UnityEngine.Mathf.Min(4, selected));
+            savedQuality.geometryErrorPixels = 1f;
+            if (selected == 3)
+            {
+                savedQuality.geometryErrorPixels = 2f;
+            }
+            if (selected == 4)
+            {
+                savedQuality.curvatureFilteredNormals = false;
+            }
+            if (selected == 6)
+            {
+                savedQuality.geometryErrorPixels = 0.5f;
+            }
+            savedQuality.ownSkyBackground = true;
+            GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment = true;
+            GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval = 0.5f;
+            string[] names = { "Geometry-Smooth75", "Geometry-ScreenLod", "Geometry-Indirect", "Geometry-Adaptive2px",
+                "Geometry-Adaptive1px", "Geometry-Filtered1px", "Geometry-FilteredHalfPx" };
+            mode = names[selected];
+            variant = CloudComparisonVariant.HybridA;
+            view = CloudComparisonView.Full;
         }
 
         /// <summary>압축·정점 조명·LOD 안정화를 같은 Player의 정순/역순으로 분리합니다. 그래픽 보정은 포함하지 않습니다.</summary>

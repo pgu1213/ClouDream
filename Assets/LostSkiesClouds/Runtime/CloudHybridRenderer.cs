@@ -126,6 +126,21 @@ namespace ClouDream.LostSkies
 
         private int diagnosticCameraId;
 
+        private Camera diagnosticCamera;
+
+        /// <summary>선택된 실제 표시 셀만 분석하며 normal flight의 생성/렌더 경로에 readback을 추가하지 않습니다.</summary>
+        public override CloudGeometryProbe ProbeGeometry(Vector3Int cell)
+        {
+            foreach (CloudHybridMeshCache.Entry entry in cache.Visible)
+            {
+                if (entry.key == cell)
+                {
+                    return CloudGeometryProbe.Run(entry, frame, diagnosticCamera, generator, noise);
+                }
+            }
+            throw new InvalidOperationException("The requested cloud cell is outside the current visible set.");
+        }
+
         /// <summary>요청 시에만 DTO를 만들며 정상 비행 프레임에는 CPU 배열·readback을 추가하지 않습니다.</summary>
         public override CloudMeshDiagnostic[] ReadMeshDiagnostics()
         {
@@ -136,6 +151,13 @@ namespace ClouDream.LostSkies
                 sample.cell = entry.key;
                 sample.cameraId = diagnosticCameraId;
                 sample.rootRefinementSteps = entry.rootSteps;
+                sample.adaptive = entry.adaptive;
+                sample.baseTriangles = entry.triangleCount;
+                sample.refinedTriangles = entry.refinedTriangleCount;
+                sample.refinementOverflow = entry.refinementOverflow;
+                sample.projectedBoundsPixels = entry.projectedPixels;
+                sample.estimatedChordErrorPixels = entry.estimatedError / (entry.grid * entry.grid);
+                sample.maximumSampledEdgeErrorPixels = entry.maximumEdgeError;
                 sample.requestedGrid = entry.requestedGrid;
                 sample.plannedGrid = entry.plannedGrid;
                 sample.displayedGrid = entry.grid;
@@ -143,6 +165,10 @@ namespace ClouDream.LostSkies
                 sample.proxy = entry.isProxy;
                 sample.countsAvailable = entry.countsReceived;
                 sample.triangleCount = entry.triangleCount;
+                if (entry.adaptive && !entry.refinementOverflow)
+                {
+                    sample.triangleCount = entry.refinedTriangleCount;
+                }
                 sample.triangleCapacity = entry.capacity;
                 sample.triangleStride = 72;
                 if (entry.packed)
@@ -179,6 +205,23 @@ namespace ClouDream.LostSkies
 
         public override int Pending { get { return cache.PendingCount; } }
 
+        /// <summary>비동기 메타데이터가 도착한 상주 셀의 세분화 용량 초과를 숨기지 않습니다.</summary>
+        public override int AdaptiveOverflows
+        {
+            get
+            {
+                int count = 0;
+                foreach (CloudHybridMeshCache.Entry entry in cache.Visible)
+                {
+                    if (entry.adaptive && entry.refinementOverflow)
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        }
+
         /// <summary>GPU가 실제 생성한 세 종류 메시의 수를 전달합니다.</summary>
         public override int[] PopulationCounts()
         {
@@ -203,6 +246,7 @@ namespace ClouDream.LostSkies
         {
             Camera camera = context.hdCamera.camera;
             diagnosticCameraId = camera.GetEntityId().GetHashCode();
+            diagnosticCamera = camera;
             Ready = false;
             if (!frame.Update(source, camera))
             {
@@ -326,6 +370,13 @@ namespace ClouDream.LostSkies
                     {
                         context.cmd.DrawProceduralIndirect(Matrix4x4.identity, surface, 0,
                             MeshTopology.Triangles, entry.arguments, 0, properties);
+                        if (entry.adaptive)
+                        {
+                            properties.SetBuffer("_HybridTriangles", entry.adaptiveTriangles);
+                            context.cmd.DrawProceduralIndirect(Matrix4x4.identity, surface, 0,
+                                MeshTopology.Triangles, entry.arguments, 56, properties);
+                            properties.SetBuffer("_HybridTriangles", entry.triangles);
+                        }
                         context.cmd.DrawProceduralIndirect(Matrix4x4.identity, proxy, 0,
                             MeshTopology.Triangles, entry.arguments, 16, properties);
                     }

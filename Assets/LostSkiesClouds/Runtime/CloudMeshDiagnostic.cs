@@ -13,6 +13,20 @@ namespace ClouDream.LostSkies
 
         public int rootRefinementSteps;
 
+        public bool adaptive;
+
+        public uint baseTriangles;
+
+        public uint refinedTriangles;
+
+        public bool refinementOverflow;
+
+        public float projectedBoundsPixels;
+
+        public float estimatedChordErrorPixels;
+
+        public float maximumSampledEdgeErrorPixels;
+
         public int requestedGrid;
 
         public int plannedGrid;

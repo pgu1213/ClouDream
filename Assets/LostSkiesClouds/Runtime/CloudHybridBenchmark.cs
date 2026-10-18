@@ -35,6 +35,9 @@ namespace ClouDream.LostSkies
             public int renderWidth;
             public int renderHeight;
             public int missing;
+            public int pending;
+            public int builds;
+            public int adaptiveOverflows;
             public long bytes;
         }
 
@@ -73,6 +76,7 @@ namespace ClouDream.LostSkies
             public bool completed;
             public string failure;
             public int fallbackFrames;
+            public int adaptiveOverflowFrames;
             public int focusedFrames;
             public int unfocusedFrames;
             public bool skyEnvironmentBudget;
@@ -486,6 +490,13 @@ namespace ClouDream.LostSkies
                 report.unfocusedFrames++;
             }
             sample.missing = routing.Hybrid.Missing;
+            sample.pending = routing.Hybrid.Pending;
+            sample.builds = routing.Hybrid.Builds;
+            sample.adaptiveOverflows = routing.Hybrid.AdaptiveOverflows;
+            if (sample.adaptiveOverflows > 0)
+            {
+                report.adaptiveOverflowFrames++;
+            }
             sample.bytes = routing.Hybrid.Bytes;
             if (routing.useHybrid && !sample.actualHybrid)
             {

@@ -424,6 +424,19 @@ namespace ClouDream.LostSkies
             }
         }
 
+        /// <summary>같은 포즈 Reference 비교에서만 실제 투과율 RT를 읽습니다. 정상 렌더링은 이 속성을 사용하지 않습니다.</summary>
+        public RenderTexture LastTransmittance
+        {
+            get
+            {
+                if (clouds == null || OutputWidth <= 0)
+                {
+                    return null;
+                }
+                return clouds.transmittance;
+            }
+        }
+
         public int OutputHeight
         {
             get

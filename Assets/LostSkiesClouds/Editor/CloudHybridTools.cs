@@ -317,7 +317,7 @@ namespace ClouDream.LostSkies.Editor
         }
 
         /// <summary>파일명과 원문 바이트를 정렬해 실제 런타임 소스의 재현 키를 기록합니다.</summary>
-        private static string RuntimeHash()
+        internal static string RuntimeHash()
         {
             string[] files = Directory.GetFiles("Assets/LostSkiesClouds/Runtime", "*.*");
             Array.Sort(files, StringComparer.Ordinal);

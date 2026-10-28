@@ -11,6 +11,9 @@ float4 _ConceptLighting;
 // Detail: 굴곡 텍스처 주기(m), 미세 변위(m), 지역 흐름 방향(rad), 능선 비중.
 float4 _ConceptDetail;
 
+// 명시적 캡처 전용 전역: 0 전체, 1 지정 상층 셀(yz), 2 운해. 도구가 원래 값을 반드시 복원합니다.
+float4 _CloudReviewSelection;
+
 // 법선 결과 캐시 생성/정확 fallback은 다른 형태·높이 근사 캐시를 재사용하지 않습니다.
 #if defined(CLOUD_EXACT_NORMAL_PRODUCER)
 // 생성 커널은 정확 생산만 컴파일하여 불필요한 캐시 분기 분석을 없앱니다.
@@ -378,6 +381,24 @@ float ConceptDensity(float3 position, bool useDetail)
     float lower = ConceptResolveDensity(ocean, billow, fine, useDetail);
     float upper = ConceptResolveDensity(sky, billow, fine, useDetail);
     float thin = ConceptResolveDensity(ribbon, billow, fine, useDetail);
+    if (_CloudReviewSelection.x > 0.5)
+    {
+        if (_CloudReviewSelection.x < 1.5)
+        {
+            lower = 0;
+            thin = 0;
+            int2 cell = (int2)floor(position.xz / max(4000, _SkyPlacement.x));
+            if (any(cell != (int2)_CloudReviewSelection.yz))
+            {
+                upper = 0;
+            }
+        }
+        else
+        {
+            upper = 0;
+            thin = 0;
+        }
+    }
     return 1 - (1 - lower) * (1 - upper) * (1 - thin);
 }
 

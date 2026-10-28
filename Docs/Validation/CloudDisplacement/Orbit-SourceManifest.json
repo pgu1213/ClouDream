@@ -1,0 +1,9 @@
+{
+  "runtimeSourceSha256": "3a39bdb2f4c53f49b903b67e3b97e2a5bd4e96f569f1f4e284db8976e7aa69b9",
+  "reportSha256": "f0bbc50233101b8d001097e2afa7b335ff7489de8ec64e63189389c4c9f787d7",
+  "association": "The original Orbit recorder does not embed a source hash. This sidecar associates its output with the unchanged runtime byte hash, which also matches the adjacent frozen static captures and both benchmark manifests. It is not an original capture-time embedded field.",
+  "width": 1280,
+  "height": 720,
+  "modes": 4,
+  "framesPerMode": 61
+}

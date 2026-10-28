@@ -613,6 +613,8 @@ namespace ClouDream.LostSkies
             Restore();
             if (quitWhenFinished)
             {
+                // 측정 상태를 복원한 뒤 창이 비활성이어도 종료 요청을 처리할 수 있게 합니다.
+                Application.runInBackground = true;
                 Application.Quit(0);
             }
         }

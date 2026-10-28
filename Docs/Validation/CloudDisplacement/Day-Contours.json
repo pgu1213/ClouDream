@@ -1,0 +1,1080 @@
+{
+  "meaning": "Hero/Ocean are independently rendered full-frame masks; other poses use the upper half of the full scene. Bidirectional nearest contour distances of physical T are pooled by contour pixels within each recorded ROI. Artificial ROI edges are excluded. Reference half resolution and 8-bit T limit subpixel claims. No image registration or shape alignment.",
+  "completed": true,
+  "flipReference": false,
+  "flipHybrid": false,
+  "reconstruction": "Bilinear T at recorded camera resolution, then threshold",
+  "results": [
+    {
+      "mode": "Hero-A-Baseline",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1636,
+      "currentContourPixels": 1635,
+      "measured": true,
+      "meanPixels": 7.5617356300354,
+      "p95Pixels": 17.804492950439453,
+      "maximumPixels": 26.07680892944336,
+      "maskIoU": 0.9633860759493671
+    },
+    {
+      "mode": "Hero-A-Baseline",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1649,
+      "currentContourPixels": 1641,
+      "measured": true,
+      "meanPixels": 7.39362907409668,
+      "p95Pixels": 19.313207626342773,
+      "maximumPixels": 24.83948516845703,
+      "maskIoU": 0.9641173121177214
+    },
+    {
+      "mode": "Hero-A-Baseline",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1647,
+      "currentContourPixels": 1629,
+      "measured": true,
+      "meanPixels": 7.3441948890686035,
+      "p95Pixels": 20.51828384399414,
+      "maximumPixels": 25.179357528686523,
+      "maskIoU": 0.9645205293306016
+    },
+    {
+      "mode": "Hero-B-Adaptive1",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1636,
+      "currentContourPixels": 1700,
+      "measured": true,
+      "meanPixels": 7.446427345275879,
+      "p95Pixels": 20.248456954956055,
+      "maximumPixels": 29.20616340637207,
+      "maskIoU": 0.9633678255200118
+    },
+    {
+      "mode": "Hero-B-Adaptive1",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1649,
+      "currentContourPixels": 1697,
+      "measured": true,
+      "meanPixels": 7.286269187927246,
+      "p95Pixels": 19.92485809326172,
+      "maximumPixels": 27.80287742614746,
+      "maskIoU": 0.9641171977987487
+    },
+    {
+      "mode": "Hero-B-Adaptive1",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1647,
+      "currentContourPixels": 1679,
+      "measured": true,
+      "meanPixels": 7.235494136810303,
+      "p95Pixels": 19.72308349609375,
+      "maximumPixels": 26.4007568359375,
+      "maskIoU": 0.9645039778677379
+    },
+    {
+      "mode": "Hero-C-Corrected",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1636,
+      "currentContourPixels": 1637,
+      "measured": true,
+      "meanPixels": 2.492281913757324,
+      "p95Pixels": 7.6157732009887695,
+      "maximumPixels": 17.464248657226562,
+      "maskIoU": 0.9875904361052318
+    },
+    {
+      "mode": "Hero-C-Corrected",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1649,
+      "currentContourPixels": 1615,
+      "measured": true,
+      "meanPixels": 2.7861173152923584,
+      "p95Pixels": 8.485280990600586,
+      "maximumPixels": 15.81138801574707,
+      "maskIoU": 0.9861180353567535
+    },
+    {
+      "mode": "Hero-C-Corrected",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1647,
+      "currentContourPixels": 1624,
+      "measured": true,
+      "meanPixels": 3.374579429626465,
+      "p95Pixels": 9.219544410705566,
+      "maximumPixels": 14.422204971313477,
+      "maskIoU": 0.9831846350397854
+    },
+    {
+      "mode": "Hero-D-CorrectedTwoStage",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1636,
+      "currentContourPixels": 1670,
+      "measured": true,
+      "meanPixels": 2.0242249965667725,
+      "p95Pixels": 6.7082037925720215,
+      "maximumPixels": 19.646883010864258,
+      "maskIoU": 0.9898930179427021
+    },
+    {
+      "mode": "Hero-D-CorrectedTwoStage",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1649,
+      "currentContourPixels": 1675,
+      "measured": true,
+      "meanPixels": 1.5139256715774536,
+      "p95Pixels": 5.0,
+      "maximumPixels": 18.357559204101562,
+      "maskIoU": 0.9925928096964917
+    },
+    {
+      "mode": "Hero-D-CorrectedTwoStage",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1647,
+      "currentContourPixels": 1692,
+      "measured": true,
+      "meanPixels": 1.9524800777435303,
+      "p95Pixels": 5.0,
+      "maximumPixels": 17.0880069732666,
+      "maskIoU": 0.9903337608241741
+    },
+    {
+      "mode": "Hero-E-ThicknessLight",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1636,
+      "currentContourPixels": 1637,
+      "measured": true,
+      "meanPixels": 2.492281913757324,
+      "p95Pixels": 7.6157732009887695,
+      "maximumPixels": 17.464248657226562,
+      "maskIoU": 0.9875904361052318
+    },
+    {
+      "mode": "Hero-E-ThicknessLight",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1649,
+      "currentContourPixels": 1615,
+      "measured": true,
+      "meanPixels": 2.7861173152923584,
+      "p95Pixels": 8.485280990600586,
+      "maximumPixels": 15.81138801574707,
+      "maskIoU": 0.9861180353567535
+    },
+    {
+      "mode": "Hero-E-ThicknessLight",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1647,
+      "currentContourPixels": 1624,
+      "measured": true,
+      "meanPixels": 3.374579429626465,
+      "p95Pixels": 9.219544410705566,
+      "maximumPixels": 14.422204971313477,
+      "maskIoU": 0.9831846350397854
+    },
+    {
+      "mode": "Hero-F-ConceptArt",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1636,
+      "currentContourPixels": 1637,
+      "measured": true,
+      "meanPixels": 2.492281913757324,
+      "p95Pixels": 7.6157732009887695,
+      "maximumPixels": 17.464248657226562,
+      "maskIoU": 0.9875904361052318
+    },
+    {
+      "mode": "Hero-F-ConceptArt",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1649,
+      "currentContourPixels": 1615,
+      "measured": true,
+      "meanPixels": 2.7861173152923584,
+      "p95Pixels": 8.485280990600586,
+      "maximumPixels": 15.81138801574707,
+      "maskIoU": 0.9861180353567535
+    },
+    {
+      "mode": "Hero-F-ConceptArt",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1647,
+      "currentContourPixels": 1624,
+      "measured": true,
+      "meanPixels": 3.374579429626465,
+      "p95Pixels": 9.219544410705566,
+      "maximumPixels": 14.422204971313477,
+      "maskIoU": 0.9831846350397854
+    },
+    {
+      "mode": "Hero-G-Combined",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1636,
+      "currentContourPixels": 1670,
+      "measured": true,
+      "meanPixels": 2.0242249965667725,
+      "p95Pixels": 6.7082037925720215,
+      "maximumPixels": 19.646883010864258,
+      "maskIoU": 0.9898930179427021
+    },
+    {
+      "mode": "Hero-G-Combined",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1649,
+      "currentContourPixels": 1675,
+      "measured": true,
+      "meanPixels": 1.5139256715774536,
+      "p95Pixels": 5.0,
+      "maximumPixels": 18.357559204101562,
+      "maskIoU": 0.9925928096964917
+    },
+    {
+      "mode": "Hero-G-Combined",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1647,
+      "currentContourPixels": 1692,
+      "measured": true,
+      "meanPixels": 1.9524800777435303,
+      "p95Pixels": 5.0,
+      "maximumPixels": 17.0880069732666,
+      "maskIoU": 0.9903337608241741
+    },
+    {
+      "mode": "Ocean-A-Baseline",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1329,
+      "currentContourPixels": 1355,
+      "measured": true,
+      "meanPixels": 10.832917213439941,
+      "p95Pixels": 21.587032318115234,
+      "maximumPixels": 30.08321762084961,
+      "maskIoU": 0.9569816979844473
+    },
+    {
+      "mode": "Ocean-A-Baseline",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1413,
+      "currentContourPixels": 1359,
+      "measured": true,
+      "meanPixels": 10.28100872039795,
+      "p95Pixels": 21.0,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9586752522674624
+    },
+    {
+      "mode": "Ocean-A-Baseline",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1344,
+      "currentContourPixels": 1347,
+      "measured": true,
+      "meanPixels": 10.276860237121582,
+      "p95Pixels": 21.02379608154297,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9591543536950117
+    },
+    {
+      "mode": "Ocean-B-Adaptive1",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1329,
+      "currentContourPixels": 1355,
+      "measured": true,
+      "meanPixels": 10.832917213439941,
+      "p95Pixels": 21.587032318115234,
+      "maximumPixels": 30.08321762084961,
+      "maskIoU": 0.9569816979844473
+    },
+    {
+      "mode": "Ocean-B-Adaptive1",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1413,
+      "currentContourPixels": 1359,
+      "measured": true,
+      "meanPixels": 10.28100872039795,
+      "p95Pixels": 21.0,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9586752522674624
+    },
+    {
+      "mode": "Ocean-B-Adaptive1",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1344,
+      "currentContourPixels": 1347,
+      "measured": true,
+      "meanPixels": 10.276860237121582,
+      "p95Pixels": 21.02379608154297,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9591543536950117
+    },
+    {
+      "mode": "Ocean-C-Corrected",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1329,
+      "currentContourPixels": 1355,
+      "measured": true,
+      "meanPixels": 10.832917213439941,
+      "p95Pixels": 21.587032318115234,
+      "maximumPixels": 30.08321762084961,
+      "maskIoU": 0.9569816979844473
+    },
+    {
+      "mode": "Ocean-C-Corrected",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1413,
+      "currentContourPixels": 1359,
+      "measured": true,
+      "meanPixels": 10.28100872039795,
+      "p95Pixels": 21.0,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9586752522674624
+    },
+    {
+      "mode": "Ocean-C-Corrected",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1344,
+      "currentContourPixels": 1347,
+      "measured": true,
+      "meanPixels": 10.276860237121582,
+      "p95Pixels": 21.02379608154297,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9591543536950117
+    },
+    {
+      "mode": "Ocean-D-CorrectedTwoStage",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1329,
+      "currentContourPixels": 1355,
+      "measured": true,
+      "meanPixels": 10.832917213439941,
+      "p95Pixels": 21.587032318115234,
+      "maximumPixels": 30.08321762084961,
+      "maskIoU": 0.9569816979844473
+    },
+    {
+      "mode": "Ocean-D-CorrectedTwoStage",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1413,
+      "currentContourPixels": 1359,
+      "measured": true,
+      "meanPixels": 10.28100872039795,
+      "p95Pixels": 21.0,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9586752522674624
+    },
+    {
+      "mode": "Ocean-D-CorrectedTwoStage",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1344,
+      "currentContourPixels": 1347,
+      "measured": true,
+      "meanPixels": 10.276860237121582,
+      "p95Pixels": 21.02379608154297,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9591543536950117
+    },
+    {
+      "mode": "Ocean-E-ThicknessLight",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1329,
+      "currentContourPixels": 1355,
+      "measured": true,
+      "meanPixels": 10.832917213439941,
+      "p95Pixels": 21.587032318115234,
+      "maximumPixels": 30.08321762084961,
+      "maskIoU": 0.9569816979844473
+    },
+    {
+      "mode": "Ocean-E-ThicknessLight",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1413,
+      "currentContourPixels": 1359,
+      "measured": true,
+      "meanPixels": 10.28100872039795,
+      "p95Pixels": 21.0,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9586752522674624
+    },
+    {
+      "mode": "Ocean-E-ThicknessLight",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1344,
+      "currentContourPixels": 1347,
+      "measured": true,
+      "meanPixels": 10.276860237121582,
+      "p95Pixels": 21.02379608154297,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9591543536950117
+    },
+    {
+      "mode": "Ocean-F-ConceptArt",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1329,
+      "currentContourPixels": 1355,
+      "measured": true,
+      "meanPixels": 10.832917213439941,
+      "p95Pixels": 21.587032318115234,
+      "maximumPixels": 30.08321762084961,
+      "maskIoU": 0.9569816979844473
+    },
+    {
+      "mode": "Ocean-F-ConceptArt",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1413,
+      "currentContourPixels": 1359,
+      "measured": true,
+      "meanPixels": 10.28100872039795,
+      "p95Pixels": 21.0,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9586752522674624
+    },
+    {
+      "mode": "Ocean-F-ConceptArt",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1344,
+      "currentContourPixels": 1347,
+      "measured": true,
+      "meanPixels": 10.276860237121582,
+      "p95Pixels": 21.02379608154297,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9591543536950117
+    },
+    {
+      "mode": "Ocean-G-Combined",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1329,
+      "currentContourPixels": 1355,
+      "measured": true,
+      "meanPixels": 10.832917213439941,
+      "p95Pixels": 21.587032318115234,
+      "maximumPixels": 30.08321762084961,
+      "maskIoU": 0.9569816979844473
+    },
+    {
+      "mode": "Ocean-G-Combined",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1413,
+      "currentContourPixels": 1359,
+      "measured": true,
+      "meanPixels": 10.28100872039795,
+      "p95Pixels": 21.0,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9586752522674624
+    },
+    {
+      "mode": "Ocean-G-Combined",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "referenceContourPixels": 1344,
+      "currentContourPixels": 1347,
+      "measured": true,
+      "meanPixels": 10.276860237121582,
+      "p95Pixels": 21.02379608154297,
+      "maximumPixels": 29.120439529418945,
+      "maskIoU": 0.9591543536950117
+    },
+    {
+      "mode": "All-A-Baseline",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1365,
+      "currentContourPixels": 1349,
+      "measured": true,
+      "meanPixels": 5.086792469024658,
+      "p95Pixels": 16.76305389404297,
+      "maximumPixels": 23.0,
+      "maskIoU": 0.9639373171789931
+    },
+    {
+      "mode": "All-A-Baseline",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1424,
+      "currentContourPixels": 1370,
+      "measured": true,
+      "meanPixels": 5.211000919342041,
+      "p95Pixels": 17.0,
+      "maximumPixels": 24.020824432373047,
+      "maskIoU": 0.9625814881225414
+    },
+    {
+      "mode": "All-A-Baseline",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1391,
+      "currentContourPixels": 1355,
+      "measured": true,
+      "meanPixels": 5.415678977966309,
+      "p95Pixels": 18.248287200927734,
+      "maximumPixels": 25.179357528686523,
+      "maskIoU": 0.9619165694954626
+    },
+    {
+      "mode": "All-B-Adaptive1",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1365,
+      "currentContourPixels": 1389,
+      "measured": true,
+      "meanPixels": 5.063059329986572,
+      "p95Pixels": 19.313207626342773,
+      "maximumPixels": 29.20616340637207,
+      "maskIoU": 0.9637110833213238
+    },
+    {
+      "mode": "All-B-Adaptive1",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1424,
+      "currentContourPixels": 1391,
+      "measured": true,
+      "meanPixels": 5.215053081512451,
+      "p95Pixels": 19.10497283935547,
+      "maximumPixels": 27.80287742614746,
+      "maskIoU": 0.9622108455704149
+    },
+    {
+      "mode": "All-B-Adaptive1",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1391,
+      "currentContourPixels": 1396,
+      "measured": true,
+      "meanPixels": 5.454304218292236,
+      "p95Pixels": 19.0,
+      "maximumPixels": 26.4007568359375,
+      "maskIoU": 0.961275333572091
+    },
+    {
+      "mode": "All-C-Corrected",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1365,
+      "currentContourPixels": 1342,
+      "measured": true,
+      "meanPixels": 2.090535879135132,
+      "p95Pixels": 6.4031243324279785,
+      "maximumPixels": 10.0,
+      "maskIoU": 0.9846474835120124
+    },
+    {
+      "mode": "All-C-Corrected",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1424,
+      "currentContourPixels": 1326,
+      "measured": true,
+      "meanPixels": 2.452587604522705,
+      "p95Pixels": 7.8102498054504395,
+      "maximumPixels": 12.083045959472656,
+      "maskIoU": 0.9817825835864834
+    },
+    {
+      "mode": "All-C-Corrected",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1391,
+      "currentContourPixels": 1345,
+      "measured": true,
+      "meanPixels": 2.926549196243286,
+      "p95Pixels": 9.219544410705566,
+      "maximumPixels": 13.601470947265625,
+      "maskIoU": 0.9786540282591558
+    },
+    {
+      "mode": "All-D-CorrectedTwoStage",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1365,
+      "currentContourPixels": 1377,
+      "measured": true,
+      "meanPixels": 1.3662275075912476,
+      "p95Pixels": 4.0,
+      "maximumPixels": 10.0,
+      "maskIoU": 0.9900131803343742
+    },
+    {
+      "mode": "All-D-CorrectedTwoStage",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1424,
+      "currentContourPixels": 1371,
+      "measured": true,
+      "meanPixels": 1.4293241500854492,
+      "p95Pixels": 4.0,
+      "maximumPixels": 11.313708305358887,
+      "maskIoU": 0.9894806017790504
+    },
+    {
+      "mode": "All-D-CorrectedTwoStage",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1391,
+      "currentContourPixels": 1387,
+      "measured": true,
+      "meanPixels": 1.8100582361221313,
+      "p95Pixels": 4.4721360206604,
+      "maximumPixels": 12.0,
+      "maskIoU": 0.9868968541254618
+    },
+    {
+      "mode": "All-E-ThicknessLight",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1365,
+      "currentContourPixels": 1342,
+      "measured": true,
+      "meanPixels": 2.090535879135132,
+      "p95Pixels": 6.4031243324279785,
+      "maximumPixels": 10.0,
+      "maskIoU": 0.9846474835120124
+    },
+    {
+      "mode": "All-E-ThicknessLight",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1424,
+      "currentContourPixels": 1326,
+      "measured": true,
+      "meanPixels": 2.452587604522705,
+      "p95Pixels": 7.8102498054504395,
+      "maximumPixels": 12.083045959472656,
+      "maskIoU": 0.9817825835864834
+    },
+    {
+      "mode": "All-E-ThicknessLight",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1391,
+      "currentContourPixels": 1345,
+      "measured": true,
+      "meanPixels": 2.926549196243286,
+      "p95Pixels": 9.219544410705566,
+      "maximumPixels": 13.601470947265625,
+      "maskIoU": 0.9786540282591558
+    },
+    {
+      "mode": "All-F-ConceptArt",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1365,
+      "currentContourPixels": 1342,
+      "measured": true,
+      "meanPixels": 2.090535879135132,
+      "p95Pixels": 6.4031243324279785,
+      "maximumPixels": 10.0,
+      "maskIoU": 0.9846474835120124
+    },
+    {
+      "mode": "All-F-ConceptArt",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1424,
+      "currentContourPixels": 1326,
+      "measured": true,
+      "meanPixels": 2.452587604522705,
+      "p95Pixels": 7.8102498054504395,
+      "maximumPixels": 12.083045959472656,
+      "maskIoU": 0.9817825835864834
+    },
+    {
+      "mode": "All-F-ConceptArt",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1391,
+      "currentContourPixels": 1345,
+      "measured": true,
+      "meanPixels": 2.926549196243286,
+      "p95Pixels": 9.219544410705566,
+      "maximumPixels": 13.601470947265625,
+      "maskIoU": 0.9786540282591558
+    },
+    {
+      "mode": "All-G-Combined",
+      "thresholdT": 0.25,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1365,
+      "currentContourPixels": 1377,
+      "measured": true,
+      "meanPixels": 1.3662275075912476,
+      "p95Pixels": 4.0,
+      "maximumPixels": 10.0,
+      "maskIoU": 0.9900131803343742
+    },
+    {
+      "mode": "All-G-Combined",
+      "thresholdT": 0.5,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1424,
+      "currentContourPixels": 1371,
+      "measured": true,
+      "meanPixels": 1.4293241500854492,
+      "p95Pixels": 4.0,
+      "maximumPixels": 11.313708305358887,
+      "maskIoU": 0.9894806017790504
+    },
+    {
+      "mode": "All-G-Combined",
+      "thresholdT": 0.75,
+      "roi": [
+        0,
+        0,
+        1280,
+        360
+      ],
+      "referenceContourPixels": 1391,
+      "currentContourPixels": 1387,
+      "measured": true,
+      "meanPixels": 1.8100582361221313,
+      "p95Pixels": 4.4721360206604,
+      "maximumPixels": 12.0,
+      "maskIoU": 0.9868968541254618
+    }
+  ]
+}

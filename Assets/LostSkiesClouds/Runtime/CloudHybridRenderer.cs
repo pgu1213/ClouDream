@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -141,6 +141,19 @@ namespace ClouDream.LostSkies
             throw new InvalidOperationException("The requested cloud cell is outside the current visible set.");
         }
 
+        /// <summary>현재 운해 도메인에서 16→32와 32→64를 임시 생성해 실제 부모 삼각형과 대조합니다.</summary>
+        public override CloudOceanMorphProbe ProbeOceanMorph(Vector3Int cell)
+        {
+            foreach (CloudHybridMeshCache.Entry entry in cache.Visible)
+            {
+                if (entry.key == cell && cell.z == 0 && !entry.isProxy)
+                {
+                    return CloudOceanMorphProbe.Run(entry, frame, generator, noise);
+                }
+            }
+            throw new InvalidOperationException("A resident visible ocean tile is required.");
+        }
+
         /// <summary>요청 시에만 DTO를 만들며 정상 비행 프레임에는 CPU 배열·readback을 추가하지 않습니다.</summary>
         public override CloudMeshDiagnostic[] ReadMeshDiagnostics()
         {
@@ -151,6 +164,7 @@ namespace ClouDream.LostSkies
                 sample.cell = entry.key;
                 sample.cameraId = diagnosticCameraId;
                 sample.rootRefinementSteps = entry.rootSteps;
+                sample.materialCacheReady = entry.materialField != null && entry.materialUpdated >= 0;
                 sample.adaptive = entry.adaptive;
                 sample.baseTriangles = entry.triangleCount;
                 sample.refinedTriangles = entry.refinedTriangleCount;
@@ -161,6 +175,13 @@ namespace ClouDream.LostSkies
                 sample.requestedGrid = entry.requestedGrid;
                 sample.plannedGrid = entry.plannedGrid;
                 sample.displayedGrid = entry.grid;
+                sample.adoptedTargetGrid = entry.adoptedTargetGrid;
+                sample.presentationVersion = entry.presentationVersion;
+                sample.oceanTransition = entry.oceanParent != null;
+                sample.transitionTargetGrid = entry.transitionTargetGrid;
+                sample.oceanFineWeight = entry.oceanFineWeight;
+                sample.discardedJobs = cache.DiscardedJobs;
+                sample.emergencyTransitionReleases = cache.EmergencyTransitionReleases;
                 sample.memoryDowngraded = entry.plannedGrid < entry.requestedGrid;
                 sample.proxy = entry.isProxy;
                 sample.countsAvailable = entry.countsReceived;
@@ -203,7 +224,7 @@ namespace ClouDream.LostSkies
 
         public override int ResidencyMissing { get { return cache.ResidencyMissing; } }
 
-        public override int Pending { get { return cache.PendingCount; } }
+        public override int Pending { get { return cache.PendingCount + cache.MaterialPending; } }
 
         /// <summary>비동기 메타데이터가 도착한 상주 셀의 세분화 용량 초과를 숨기지 않습니다.</summary>
         public override int AdaptiveOverflows
@@ -271,6 +292,7 @@ namespace ClouDream.LostSkies
                 if (View != CloudComparisonView.Off)
                 {
                     cache.Prepare(context.cmd, generator, frame, quality, camera, noise, TargetBytes(), View == CloudComparisonView.Full);
+                    cache.UpdateMaterial(context.cmd, generator, frame, quality, noise, TargetBytes(), diagnosticCameraId);
                 }
             }
 
@@ -316,6 +338,7 @@ namespace ClouDream.LostSkies
             context.cmd.ClearRenderTarget(false, true, new Color(0f, 0f, 0f, 1f));
             DrawnObjects = 0;
             VolumeObjects = 0;
+            Vector4 selection = Shader.GetGlobalVector("_CloudReviewSelection");
             foreach (CloudHybridMeshCache.Entry entry in cache.Visible)
             {
                 if (View == CloudComparisonView.Off)
@@ -328,6 +351,17 @@ namespace ClouDream.LostSkies
                 }
 
                 entry.Bind(properties);
+                if (selection.x > 0.5f)
+                {
+                    if (selection.x < 1.5f && (entry.key.z != 1 || entry.key.x != (int)selection.y || entry.key.y != (int)selection.z))
+                    {
+                        continue;
+                    }
+                    if (selection.x >= 1.5f && entry.key.z != 0)
+                    {
+                        continue;
+                    }
+                }
                 float debug = 0f;
                 if (quality.meshLodDebug)
                 {

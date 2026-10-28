@@ -1,0 +1,9 @@
+{
+  "currentRuntimeSourceSha256": "f19e323886e4305869aa4082eebdea4378129ccb4e1e2504da44ba32b82f7642",
+  "reconstructedHashWithOnlyPriorValidationFile": "6f62b0b473d86109eab0430309ca6ffa14d3be426ce54daecb4a1e6ad5e63171",
+  "capturedRuntimeSourceSha256": "6f62b0b473d86109eab0430309ca6ffa14d3be426ce54daecb4a1e6ad5e63171",
+  "changedSinceCapture": [
+    "CloudLobeGpuValidation.cs (explicit parent texture binding in diagnostics only)"
+  ],
+  "renderSourcesUnchanged": true
+}

@@ -1,4 +1,4 @@
-namespace ClouDream.LostSkies
+﻿namespace ClouDream.LostSkies
 {
     /// <summary>공통 비행·GPU 측정을 재사용하며 OFF와 A/B 비용 분리 단계를 선택합니다.</summary>
     public sealed class CloudABBenchmark : CloudHybridBenchmark
@@ -14,6 +14,10 @@ namespace ClouDream.LostSkies
         private bool graphicsBenchmark;
 
         private bool geometryBenchmark;
+
+        private bool displacementBenchmark;
+
+        private bool oceanStabilityBenchmark;
 
         private string savedSurfaceQuality;
 
@@ -62,6 +66,14 @@ namespace ClouDream.LostSkies
         {
             get
             {
+                if (oceanStabilityBenchmark)
+                {
+                    return "-cloudOceanStabilityBenchmark";
+                }
+                if (displacementBenchmark)
+                {
+                    return "-cloudDisplacementBenchmark";
+                }
                 if (geometryBenchmark)
                 {
                     return "-cloudGeometryBenchmark";
@@ -94,6 +106,14 @@ namespace ClouDream.LostSkies
         {
             get
             {
+                if (oceanStabilityBenchmark)
+                {
+                    return 4 * repeats;
+                }
+                if (displacementBenchmark)
+                {
+                    return 7 * repeats;
+                }
                 if (geometryBenchmark)
                 {
                     return 7 * repeats;
@@ -127,7 +147,11 @@ namespace ClouDream.LostSkies
             surfaceBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudSurfaceBenchmark") >= 0;
             proposalBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudProposalBenchmark") >= 0;
             graphicsBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudProposalGraphicsBenchmark") >= 0;
+            displacementBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudDisplacementBenchmark") >= 0;
             geometryBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudGeometryBenchmark") >= 0;
+            oceanStabilityBenchmark = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cloudOceanStabilityBenchmark") >= 0;
+            geometryBenchmark |= displacementBenchmark;
+            geometryBenchmark |= oceanStabilityBenchmark;
             if (lightingBenchmark || motionBenchmark || surfaceBenchmark || proposalBenchmark || graphicsBenchmark || geometryBenchmark)
             {
                 GetComponent<CloudHybridSwitch>().Connect();
@@ -274,6 +298,16 @@ namespace ClouDream.LostSkies
         {
             // 각 반복은 같은 빈 캐시에서 출발합니다. 직전 모드의 상주 메시로 준비 시간을 숨기지 않습니다.
             GetComponent<CloudHybridSwitch>().Hybrid.ReleaseRenderer();
+            if (oceanStabilityBenchmark)
+            {
+                ConfigureOceanStabilityRun(index, out variant, out view, out mode);
+                return;
+            }
+            if (displacementBenchmark)
+            {
+                ConfigureDisplacementRun(index, out variant, out view, out mode);
+                return;
+            }
             int selected = index % 7;
             if ((index / 7) % 2 == 1)
             {
@@ -302,6 +336,71 @@ namespace ClouDream.LostSkies
             GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval = 0.5f;
             string[] names = { "Geometry-Smooth75", "Geometry-ScreenLod", "Geometry-Indirect", "Geometry-Adaptive2px",
                 "Geometry-Adaptive1px", "Geometry-Filtered1px", "Geometry-FilteredHalfPx" };
+            mode = names[selected];
+            variant = CloudComparisonVariant.HybridA;
+            view = CloudComparisonView.Full;
+        }
+
+        /// <summary>동일 빌드에서 기존/안정화 A와 G를 세 번 교차 실행합니다. 캡처나 진단 GPU 버퍼는 켜지 않습니다.</summary>
+        private void ConfigureOceanStabilityRun(int index, out CloudComparisonVariant variant,
+            out CloudComparisonView view, out string mode)
+        {
+            int selected = index % 4;
+            if ((index / 4) % 2 == 1)
+            {
+                selected = 3 - selected;
+            }
+            savedQuality.SetStabilityPreset(true);
+            savedQuality.SetSurfacePreset(3);
+            savedQuality.SetOptimizationPreset(true);
+            savedQuality.SetSurfaceGraphicsPreset(true);
+            savedQuality.SetDisplacementStudy(0);
+            if (selected >= 2)
+            {
+                savedQuality.SetDisplacementStudy(3);
+                savedQuality.volumeInspiredSurface = true;
+                savedQuality.conceptArtPalette = true;
+            }
+            savedQuality.stableMeshStreaming = selected % 2 == 1;
+            savedQuality.oceanLodMorph = savedQuality.stableMeshStreaming;
+            savedQuality.useStreamingTimeOverride = false;
+            savedQuality.ownSkyBackground = true;
+            GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment = true;
+            GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval = 0.5f;
+            string[] names = { "Ocean-A-Before", "Ocean-A-Stable", "Ocean-G-Before", "Ocean-G-Stable" };
+            mode = names[selected];
+            variant = CloudComparisonVariant.HybridA;
+            view = CloudComparisonView.Full;
+        }
+
+        /// <summary>동일 바이너리에서 A/B/C/D와 두께 조명/컨셉 색을 3회 교차 비교합니다.</summary>
+        private void ConfigureDisplacementRun(int index, out CloudComparisonVariant variant, out CloudComparisonView view, out string mode)
+        {
+            int selected = index % 7;
+            if ((index / 7) % 2 == 1)
+            {
+                selected = 6 - selected;
+            }
+            savedQuality.SetStabilityPreset(true);
+            savedQuality.SetSurfacePreset(3);
+            savedQuality.SetOptimizationPreset(true);
+            savedQuality.SetSurfaceGraphicsPreset(true);
+            savedQuality.SetDisplacementStudy(UnityEngine.Mathf.Min(selected, 3));
+            if (selected >= 4)
+            {
+                int geometry = 2;
+                if (selected == 6)
+                {
+                    geometry = 3;
+                }
+                savedQuality.SetDisplacementStudy(geometry);
+                savedQuality.volumeInspiredSurface = true;
+                savedQuality.conceptArtPalette = selected >= 5;
+            }
+            savedQuality.ownSkyBackground = true;
+            GetComponent<CloudTimeOfDayController>().budgetSkyEnvironment = true;
+            GetComponent<CloudTimeOfDayController>().skyEnvironmentInterval = 0.5f;
+            string[] names = { "Displacement-A", "Displacement-B", "Displacement-C", "Displacement-D", "Displacement-E-Light", "Displacement-F-Art", "Displacement-G-Combined" };
             mode = names[selected];
             variant = CloudComparisonVariant.HybridA;
             view = CloudComparisonView.Full;

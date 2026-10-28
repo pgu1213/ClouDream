@@ -73,6 +73,16 @@ namespace ClouDream.LostSkies
             return renderer.ProbeGeometry(cell);
         }
 
+        /// <summary>명시적 진단에서만 동기 읽기를 허용해 운해의 두 격자 끝점과 경계를 비교합니다.</summary>
+        public CloudOceanMorphProbe ProbeOceanMorph(Vector3Int cell)
+        {
+            if (renderer == null)
+            {
+                throw new InvalidOperationException("Prepare the renderer before probing ocean morph.");
+            }
+            return renderer.ProbeOceanMorph(cell);
+        }
+
         /// <summary>실제 준비 상태·자원·프로필 계약이 모두 유효할 때만 원래 가시 하늘을 생략할 수 있습니다.</summary>
         public bool CanOwnSkyBackground
         {

@@ -23,6 +23,12 @@ namespace ClouDream.LostSkies
 
         public int shapeHash;
 
+        public bool correctDisplacement;
+
+        private bool paletteBindingInitialized;
+
+        private bool previousConceptPalette;
+
         /// <summary>카메라 배경 소유권과 실제 렌더가 같은 프로필 지원 계약을 검사합니다.</summary>
         public static bool TryReadGeometry(LostSkiesCloudPass source, out CloudHybridGeometry ocean,
             out CloudHybridGeometry sky, out CloudHybridGeometry style)
@@ -83,14 +89,44 @@ namespace ClouDream.LostSkies
             commands.SetComputeFloatParam(shader, "_SkyDensityMultiplier", 1f);
         }
 
-        /// <summary>공유 환경의 팔레트를 선형 RGB로 변환하고 카메라별 자료만 바인딩합니다.</summary>
-        public void BindRendering(MaterialPropertyBlock properties, Camera camera,
-            CloudHybridQualityProfile quality, Texture noise, int width, int height)
+        /// <summary>거시 조명 캐시는 현재 환경의 방향·밀도·바람만 받습니다. 시간대 색과 노출은 포함하지 않습니다.</summary>
+        public void BindMaterial(CommandBuffer commands, ComputeShader shader, CloudHybridQualityProfile quality)
         {
             CloudLightingState lighting = environment.lighting;
             if (!lighting.active)
             {
                 lighting = CloudLightingState.ConceptDay();
+            }
+            commands.SetComputeVectorParam(shader, "_HybridLightDirection", lighting.GetKeyDirection());
+            commands.SetComputeVectorParam(shader, "_HybridLightSettings", new Vector4(lighting.GetKeyStrength(), quality.lightSamples, lighting.silverLining, lighting.ambientIntensity));
+            commands.SetComputeVectorParam(shader, "_HybridStability", new Vector4(1f, 1f, 1f, 0f));
+            commands.SetComputeVectorParam(shader, "_HybridWind", wind);
+            commands.SetComputeVectorParam(shader, "_HybridEnvironment", new Vector4(Mathf.Max(0f, environment.densityMultiplier),
+                Mathf.Max(0f, environment.skyDensityMultiplier), environment.coverageOffset, Mathf.Max(0.25f, style.edge.w)));
+            commands.SetComputeFloatParam(shader, "_HybridAnalytic", 0f);
+        }
+
+        /// <summary>공유 환경의 팔레트를 선형 RGB로 변환하고 카메라별 자료만 바인딩합니다.</summary>
+        public void BindRendering(MaterialPropertyBlock properties, Camera camera,
+            CloudHybridQualityProfile quality, Texture noise, int width, int height)
+        {
+            if (!paletteBindingInitialized || previousConceptPalette != quality.conceptArtPalette)
+            {
+                // MPB는 같은 ID의 Color→Vector 전환에서도 기존 색 변환 표식을 유지하므로 모드 전환 때 초기화합니다.
+                // 두 렌더러 모두 셀/진단 자료를 이 공통 바인딩 이후에 다시 설정합니다.
+                properties.Clear();
+                paletteBindingInitialized = true;
+                previousConceptPalette = quality.conceptArtPalette;
+            }
+            correctDisplacement = quality.correctDisplacedVertices;
+            CloudLightingState lighting = environment.lighting;
+            if (!lighting.active)
+            {
+                lighting = CloudLightingState.ConceptDay();
+            }
+            if (quality.conceptArtPalette)
+            {
+                lighting = CloudConceptArtPalette.Apply(lighting);
             }
 
             float tangent = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
@@ -158,11 +194,28 @@ namespace ClouDream.LostSkies
                 surfaceOptions.x = 1f;
             }
             properties.SetVector("_HybridSurfaceOptions", surfaceOptions);
+            Vector4 deformation = Vector4.zero;
+            if (quality.correctDisplacedVertices)
+            {
+                deformation.x = 1f;
+            }
+            properties.SetVector("_HybridDeformation", deformation);
+            Vector4 materialOptions = Vector4.zero;
+            if (quality.volumeInspiredSurface)
+            {
+                materialOptions.x = 1f;
+            }
+            if (quality.conceptArtPalette)
+            {
+                materialOptions.y = 1f;
+            }
+            properties.SetVector("_HybridMaterialOptions", materialOptions);
             properties.SetFloat("_SkyDensityMultiplier", 1f);
             properties.SetVector("_HybridLightDirection", lighting.GetKeyDirection());
-            properties.SetColor("_HybridShadow", lighting.cloudShadowColor.linear);
-            properties.SetColor("_HybridMid", lighting.cloudMidColor.linear);
-            properties.SetColor("_HybridHighlight", lighting.cloudLightColor.linear);
+            bool legacyColorBinding = !quality.conceptArtPalette;
+            BindLinearColor(properties, "_HybridShadow", lighting.cloudShadowColor.linear, legacyColorBinding);
+            BindLinearColor(properties, "_HybridMid", lighting.cloudMidColor.linear, legacyColorBinding);
+            BindLinearColor(properties, "_HybridHighlight", lighting.cloudLightColor.linear, legacyColorBinding);
             properties.SetVector("_HybridLightSettings", new Vector4(lighting.GetKeyStrength(),
                 quality.lightSamples, lighting.silverLining, lighting.ambientIntensity));
             properties.SetVector("_HybridAmbientSky", new Vector4(0f, 0f, 0f, lighting.ambientIntensity));
@@ -170,12 +223,12 @@ namespace ClouDream.LostSkies
             properties.SetVector("_HybridSunColor", new Vector4(0f, 0f, 0f, lighting.GetKeyStrength()));
             properties.SetVector("_HybridAir", new Vector4(lighting.aerialStart, lighting.aerialEnd,
                 lighting.aerialStrength * style.lighting.w, 0f));
-            properties.SetColor("_HybridAirColor", lighting.skyHorizonColor.linear);
+            BindLinearColor(properties, "_HybridAirColor", lighting.skyHorizonColor.linear, legacyColorBinding);
             properties.SetFloat("_HybridBrightness", environment.brightness);
             properties.SetFloat("_HybridSkyBlend", lighting.skyBlend);
-            properties.SetColor("_HybridSkyTop", lighting.skyTopColor.linear);
-            properties.SetColor("_HybridSkyHorizon", lighting.skyHorizonColor.linear);
-            properties.SetColor("_HybridSkyLower", lighting.skyLowerColor.linear);
+            BindLinearColor(properties, "_HybridSkyTop", lighting.skyTopColor.linear, legacyColorBinding);
+            BindLinearColor(properties, "_HybridSkyHorizon", lighting.skyHorizonColor.linear, legacyColorBinding);
+            BindLinearColor(properties, "_HybridSkyLower", lighting.skyLowerColor.linear, legacyColorBinding);
             properties.SetVector("_ArtSkyTop", lighting.skyTopColor.linear);
             properties.SetVector("_ArtSkyHorizon", lighting.skyHorizonColor.linear);
             properties.SetVector("_ArtSkyLower", lighting.skyLowerColor.linear);
@@ -188,6 +241,18 @@ namespace ClouDream.LostSkies
             properties.SetVector("_ArtGlow", new Vector4(glow.r, glow.g, glow.b, lighting.skyGlowStrength));
             properties.SetVector("_ArtAir", new Vector4(lighting.aerialStart, lighting.aerialEnd,
                 lighting.aerialStrength * style.lighting.w, lighting.skyGlowPower));
+        }
+
+        /// <summary>컨셉 후보의 선형 RGB는 Vector로 보냅니다. SetColor의 자동 sRGB 변환을 중복 적용하지 않습니다.</summary>
+        private static void BindLinearColor(MaterialPropertyBlock properties, string name, Color linearColor, bool legacy)
+        {
+            if (legacy)
+            {
+                // A~E는 기존 비교 출력을 재현합니다. F/G에서 색 전달과 새 램프를 함께 검증합니다.
+                properties.SetColor(name, linearColor);
+                return;
+            }
+            properties.SetVector(name, linearColor);
         }
     }
 }

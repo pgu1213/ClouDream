@@ -28,6 +28,35 @@ namespace ClouDream.LostSkies
 
         public bool meshLodDebug;
 
+        [Header("표시 LOD 안정화 / 운해 곡면 전환")]
+        public bool stableMeshStreaming = true;
+
+        public bool oceanLodMorph = true;
+
+        [Range(0.1f, 2f)] public float lodPlanSettleSeconds = 0.35f;
+
+        [Range(0.2f, 3f)] public float lodMinimumResidenceSeconds = 0.8f;
+
+        [Range(0.1f, 2f)] public float oceanMorphSeconds = 0.4f;
+
+        // 오프라인 동적 검증만 사용합니다. 파일 저장 대기 시간을 구름 전환 시간으로 오인하지 않습니다.
+        [System.NonSerialized] public bool useStreamingTimeOverride;
+
+        [System.NonSerialized] public double streamingTimeOverride;
+
+        /// <summary>정상 비행은 실시간, 명시적인 오프라인 캡처는 고정 표본 시각을 사용합니다.</summary>
+        public double StreamingTime
+        {
+            get
+            {
+                if (useStreamingTimeOverride)
+                {
+                    return streamingTimeOverride;
+                }
+                return Time.realtimeSinceStartupAsDouble;
+            }
+        }
+
         [Header("화면 오차 / 제한된 원본 필드 세분화")]
         public bool screenSpaceLod;
 
@@ -36,6 +65,31 @@ namespace ClouDream.LostSkies
         public bool adaptiveSubdivision;
 
         public bool curvatureFilteredNormals;
+
+        [Header("변위 등가면 / A·B·C·D 비교")]
+        public bool correctDisplacedVertices;
+
+        [Range(1, 2)] public int adaptiveLevels = 1;
+
+        public bool volumeInspiredSurface;
+
+        public bool conceptArtPalette;
+
+        /// <summary>성능 기준 A, 기존 분할 B, 변위 보정 C, 보정과 2단계 분할 D를 독립 비교합니다.</summary>
+        public void SetDisplacementStudy(int mode)
+        {
+            SetGeometryPreset(2);
+            correctDisplacedVertices = mode >= 2;
+            adaptiveSubdivision = mode == 1 || mode == 3;
+            adaptiveLevels = 1;
+            if (mode == 3)
+            {
+                adaptiveLevels = 2;
+            }
+            geometryErrorPixels = 1f;
+            volumeInspiredSurface = false;
+            conceptArtPalette = false;
+        }
 
         [Range(0.5f, 4f)] public float geometryErrorPixels = 1f;
 
@@ -50,6 +104,10 @@ namespace ClouDream.LostSkies
         /// <summary>기존 Smooth75를 비교 기준으로 보존하고 새 기하 실험을 단계별 선택합니다.</summary>
         public void SetGeometryPreset(int stage)
         {
+            correctDisplacedVertices = false;
+            adaptiveLevels = 1;
+            volumeInspiredSurface = false;
+            conceptArtPalette = false;
             screenSpaceLod = stage >= 1;
             indirectRefinement = stage >= 2;
             adaptiveSubdivision = stage >= 3;
@@ -199,6 +257,10 @@ namespace ClouDream.LostSkies
         /// <summary>불완전한 외부 입력에서도 전환과 LOD 범위를 유효하게 유지합니다.</summary>
         public void Sanitize()
         {
+            lodPlanSettleSeconds = Mathf.Clamp(lodPlanSettleSeconds, 0.1f, 2f);
+            lodMinimumResidenceSeconds = Mathf.Clamp(lodMinimumResidenceSeconds, lodPlanSettleSeconds, 3f);
+            oceanMorphSeconds = Mathf.Clamp(oceanMorphSeconds, 0.1f, lodMinimumResidenceSeconds);
+            adaptiveLevels = Mathf.Clamp(adaptiveLevels, 1, 2);
             geometryErrorPixels = Mathf.Clamp(geometryErrorPixels, 0.5f, 4f);
             adaptiveCells = Mathf.Clamp(adaptiveCells, 1, 4);
             screenHighDetailCells = Mathf.Clamp(screenHighDetailCells, 1, 8);

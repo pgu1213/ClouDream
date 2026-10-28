@@ -15,6 +15,8 @@ namespace ClouDream.LostSkies
 
         public bool adaptive;
 
+        public bool materialCacheReady;
+
         public uint baseTriangles;
 
         public uint refinedTriangles;
@@ -32,6 +34,20 @@ namespace ClouDream.LostSkies
         public int plannedGrid;
 
         public int displayedGrid;
+
+        public int adoptedTargetGrid;
+
+        public int presentationVersion;
+
+        public bool oceanTransition;
+
+        public int transitionTargetGrid;
+
+        public float oceanFineWeight;
+
+        public int discardedJobs;
+
+        public int emergencyTransitionReleases;
 
         public bool memoryDowngraded;
 

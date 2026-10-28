@@ -1,0 +1,2743 @@
+{
+    "meaning": "Frozen time/wind/sun. A/G forward and reverse orbit pairs at identical poses. This tests rendered path dependence; it is not adjacent-frame world-point reprojection or performance evidence.",
+    "runtimeSourceSha256": "3a39bdb2f4c53f49b903b67e3b97e2a5bd4e96f569f1f4e284db8976e7aa69b9",
+    "completed": true,
+    "failure": "",
+    "width": 800,
+    "height": 450,
+    "poses": 31,
+    "qualities": [
+        "{\"resolutionScale\":0.5,\"surfaceExterior\":true,\"separateSurfaceResolution\":true,\"ownSkyBackground\":true,\"packedMesh\":true,\"vertexMacroOcclusion\":true,\"lodHysteresis\":true,\"lodHysteresisRatio\":0.10000000149011612,\"meshLodDebug\":false,\"screenSpaceLod\":true,\"indirectRefinement\":true,\"adaptiveSubdivision\":false,\"curvatureFilteredNormals\":false,\"correctDisplacedVertices\":false,\"adaptiveLevels\":1,\"volumeInspiredSurface\":false,\"conceptArtPalette\":false,\"geometryErrorPixels\":1.0,\"adaptiveCells\":2,\"screenHighDetailCells\":3,\"screenDetailedCells\":12,\"adaptiveTrianglesPerFrame\":512,\"rootRefinementSteps\":2,\"normalDetailWeight\":0.5,\"surfaceResolutionScale\":0.75,\"entryBlendNear\":60.0,\"entryBlendFar\":220.0,\"volumeNear\":1000.0,\"volumeFar\":2000.0,\"primarySamples\":48,\"lightSamples\":2,\"worldSpaceVolumeLighting\":true,\"displacementAwareNormals\":true,\"macroLighting\":true,\"lobeSilhouetteDither\":false,\"fixedLobeSegments\":true,\"centralDifferenceNormals\":false,\"blendOverlapLighting\":true,\"nearGrid\":64,\"middleGrid\":32,\"farGrid\":16,\"middleDistance\":6000.0,\"farDistance\":24000.0,\"viewDistance\":42000.0,\"prefetchDistance\":8000.0,\"predictionRear\":4000.0,\"predictionSide\":6000.0,\"predictionForward\":12000.0,\"predictionSeconds\":2.0,\"memoryMiB\":128,\"buildSlicesPerFrame\":12,\"buildsInFlight\":3,\"maximumCells\":512,\"frameP95\":6.944444179534912,\"cloudMean\":2.0,\"cloudP95\":3.0}",
+        "{\"resolutionScale\":0.5,\"surfaceExterior\":true,\"separateSurfaceResolution\":true,\"ownSkyBackground\":true,\"packedMesh\":true,\"vertexMacroOcclusion\":true,\"lodHysteresis\":true,\"lodHysteresisRatio\":0.10000000149011612,\"meshLodDebug\":false,\"screenSpaceLod\":true,\"indirectRefinement\":true,\"adaptiveSubdivision\":true,\"curvatureFilteredNormals\":false,\"correctDisplacedVertices\":true,\"adaptiveLevels\":2,\"volumeInspiredSurface\":true,\"conceptArtPalette\":true,\"geometryErrorPixels\":1.0,\"adaptiveCells\":2,\"screenHighDetailCells\":3,\"screenDetailedCells\":12,\"adaptiveTrianglesPerFrame\":512,\"rootRefinementSteps\":2,\"normalDetailWeight\":0.5,\"surfaceResolutionScale\":0.75,\"entryBlendNear\":60.0,\"entryBlendFar\":220.0,\"volumeNear\":1000.0,\"volumeFar\":2000.0,\"primarySamples\":48,\"lightSamples\":2,\"worldSpaceVolumeLighting\":true,\"displacementAwareNormals\":true,\"macroLighting\":true,\"lobeSilhouetteDither\":false,\"fixedLobeSegments\":true,\"centralDifferenceNormals\":false,\"blendOverlapLighting\":true,\"nearGrid\":64,\"middleGrid\":32,\"farGrid\":16,\"middleDistance\":6000.0,\"farDistance\":24000.0,\"viewDistance\":42000.0,\"prefetchDistance\":8000.0,\"predictionRear\":4000.0,\"predictionSide\":6000.0,\"predictionForward\":12000.0,\"predictionSeconds\":2.0,\"memoryMiB\":128,\"buildSlicesPerFrame\":12,\"buildsInFlight\":3,\"maximumCells\":512,\"frameP95\":6.944444179534912,\"cloudMean\":2.0,\"cloudP95\":3.0}"
+    ],
+    "shots": [
+        {
+            "mode": "A",
+            "frame": 0,
+            "pose": 0,
+            "image": "A-000.png",
+            "transmission": "A-000-T.png",
+            "position": {
+                "x": 1081.68994140625,
+                "y": 6500.0,
+                "z": -9072.791015625
+            },
+            "rotation": {
+                "x": -0.004245512653142214,
+                "y": 0.3987448215484619,
+                "z": 0.0018460014835000038,
+                "w": 0.917050302028656
+            },
+            "missing": 0,
+            "pending": 0,
+            "bytes": 66785408,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 1,
+            "pose": 1,
+            "image": "A-001.png",
+            "transmission": "A-001-T.png",
+            "position": {
+                "x": 834.4111328125,
+                "y": 6500.0,
+                "z": -8788.330078125
+            },
+            "rotation": {
+                "x": -0.004178500734269619,
+                "y": 0.43050655722618103,
+                "z": 0.0019930428825318813,
+                "w": 0.9025756120681763
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 2,
+            "pose": 2,
+            "image": "A-002.png",
+            "transmission": "A-002-T.png",
+            "position": {
+                "x": 607.5791015625,
+                "y": 6500.0,
+                "z": -8487.3125
+            },
+            "rotation": {
+                "x": -0.004106399603188038,
+                "y": 0.46174365282058716,
+                "z": 0.00213765655644238,
+                "w": 0.8870013356208801
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 3,
+            "pose": 3,
+            "image": "A-003.png",
+            "transmission": "A-003-T.png",
+            "position": {
+                "x": 402.29638671875,
+                "y": 6500.0,
+                "z": -8171.205078125
+            },
+            "rotation": {
+                "x": -0.00402929587289691,
+                "y": 0.49241840839385986,
+                "z": 0.00227966601960361,
+                "w": 0.8703463673591614
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 4,
+            "pose": 4,
+            "image": "A-004.png",
+            "transmission": "A-004-T.png",
+            "position": {
+                "x": 219.564453125,
+                "y": 6500.0,
+                "z": -7841.5478515625
+            },
+            "rotation": {
+                "x": -0.003947281278669834,
+                "y": 0.5224931240081787,
+                "z": 0.0024188978131860495,
+                "w": 0.8526310324668884
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 5,
+            "pose": 5,
+            "image": "A-005.png",
+            "transmission": "A-005-T.png",
+            "position": {
+                "x": 60.27392578125,
+                "y": 6500.0,
+                "z": -7499.947265625
+            },
+            "rotation": {
+                "x": -0.003860458731651306,
+                "y": 0.5519311428070068,
+                "z": 0.002555181970819831,
+                "w": 0.8338768482208252
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 6,
+            "pose": 6,
+            "image": "A-006.png",
+            "transmission": "A-006-T.png",
+            "position": {
+                "x": -74.80029296875,
+                "y": 6500.0,
+                "z": -7148.06787109375
+            },
+            "rotation": {
+                "x": -0.0037689325399696827,
+                "y": 0.5806968212127686,
+                "z": 0.0026883536484092474,
+                "w": 0.814106822013855
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 7,
+            "pose": 7,
+            "image": "A-007.png",
+            "transmission": "A-007-T.png",
+            "position": {
+                "x": -184.99951171875,
+                "y": 6500.0,
+                "z": -6787.623046875
+            },
+            "rotation": {
+                "x": -0.003672814229503274,
+                "y": 0.6087549328804016,
+                "z": 0.0028182496316730976,
+                "w": 0.7933448553085327
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 8,
+            "pose": 8,
+            "image": "A-008.png",
+            "transmission": "A-008-T.png",
+            "position": {
+                "x": -269.787109375,
+                "y": 6500.0,
+                "z": -6420.3681640625
+            },
+            "rotation": {
+                "x": -0.003572220914065838,
+                "y": 0.6360713839530945,
+                "z": 0.002944712294265628,
+                "w": 0.7716163396835327
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 9,
+            "pose": 9,
+            "image": "A-009.png",
+            "transmission": "A-009-T.png",
+            "position": {
+                "x": -328.7490234375,
+                "y": 6500.0,
+                "z": -6048.09423828125
+            },
+            "rotation": {
+                "x": -0.003467275993898511,
+                "y": 0.6626129746437073,
+                "z": 0.003067587036639452,
+                "w": 0.7489476799964905
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67382912,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 10,
+            "pose": 10,
+            "image": "A-010.png",
+            "transmission": "A-010-T.png",
+            "position": {
+                "x": -361.59912109375,
+                "y": 6500.0,
+                "z": -5672.6142578125
+            },
+            "rotation": {
+                "x": -0.003358107525855303,
+                "y": 0.6883472204208374,
+                "z": 0.0031867248471826315,
+                "w": 0.7253666520118713
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67643520,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 11,
+            "pose": 11,
+            "image": "A-011.png",
+            "transmission": "A-011-T.png",
+            "position": {
+                "x": -368.177734375,
+                "y": 6500.0,
+                "z": -5295.75732421875
+            },
+            "rotation": {
+                "x": -0.0032448461279273033,
+                "y": 0.7132428288459778,
+                "z": 0.0033019795082509518,
+                "w": 0.7009017467498779
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67796096,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 12,
+            "pose": 12,
+            "image": "A-012.png",
+            "transmission": "A-012-T.png",
+            "position": {
+                "x": -348.45166015625,
+                "y": 6500.0,
+                "z": -4919.35888671875
+            },
+            "rotation": {
+                "x": -0.0031276317313313484,
+                "y": 0.7372694611549377,
+                "z": 0.003413211088627577,
+                "w": 0.6755829453468323
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67535488,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 13,
+            "pose": 13,
+            "image": "A-013.png",
+            "transmission": "A-013-T.png",
+            "position": {
+                "x": -302.51708984375,
+                "y": 6500.0,
+                "z": -4545.25390625
+            },
+            "rotation": {
+                "x": -0.0030066075269132853,
+                "y": 0.7603978514671326,
+                "z": 0.0035202850122004747,
+                "w": 0.6494410634040833
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67535488,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 14,
+            "pose": 14,
+            "image": "A-014.png",
+            "transmission": "A-014-T.png",
+            "position": {
+                "x": -230.59814453125,
+                "y": 6500.0,
+                "z": -4175.2646484375
+            },
+            "rotation": {
+                "x": -0.002881919965147972,
+                "y": 0.7825998067855835,
+                "z": 0.0036230694968253374,
+                "w": 0.6225079894065857
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67535488,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 15,
+            "pose": 15,
+            "image": "A-015.png",
+            "transmission": "A-015-T.png",
+            "position": {
+                "x": -133.04541015625,
+                "y": 6500.0,
+                "z": -3811.1923828125
+            },
+            "rotation": {
+                "x": -0.0027537206187844276,
+                "y": 0.8038482666015625,
+                "z": 0.0037214402109384537,
+                "w": 0.5948163866996765
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67535488,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 16,
+            "pose": 16,
+            "image": "A-016.png",
+            "transmission": "A-016-T.png",
+            "position": {
+                "x": -10.333984375,
+                "y": 6500.0,
+                "z": -3454.81298828125
+            },
+            "rotation": {
+                "x": -0.002622166881337762,
+                "y": 0.8241173624992371,
+                "z": 0.0038152767810970545,
+                "w": 0.5664001703262329
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67535488,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 17,
+            "pose": 17,
+            "image": "A-017.png",
+            "transmission": "A-017-T.png",
+            "position": {
+                "x": 136.93798828125,
+                "y": 6500.0,
+                "z": -3107.861572265625
+            },
+            "rotation": {
+                "x": -0.0024874184746295214,
+                "y": 0.8433824777603149,
+                "z": 0.003904464654624462,
+                "w": 0.5372938513755798
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67535488,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 18,
+            "pose": 18,
+            "image": "A-018.png",
+            "transmission": "A-018-T.png",
+            "position": {
+                "x": 308.0537109375,
+                "y": 6500.0,
+                "z": -2772.02783203125
+            },
+            "rotation": {
+                "x": -0.002349639078602195,
+                "y": 0.8616200089454651,
+                "z": 0.003988896030932665,
+                "w": 0.5075328946113586
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67688064,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 19,
+            "pose": 19,
+            "image": "A-019.png",
+            "transmission": "A-019-T.png",
+            "position": {
+                "x": 502.1787109375,
+                "y": 6500.0,
+                "z": -2448.949462890625
+            },
+            "rotation": {
+                "x": -0.002208997495472431,
+                "y": 0.8788077235221863,
+                "z": 0.004068466834723949,
+                "w": 0.4771536588668823
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67688064,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 20,
+            "pose": 20,
+            "image": "A-020.png",
+            "transmission": "A-020-T.png",
+            "position": {
+                "x": 718.3681640625,
+                "y": 6500.0,
+                "z": -2140.19873046875
+            },
+            "rotation": {
+                "x": -0.002065664157271385,
+                "y": 0.8949248194694519,
+                "z": 0.004143081605434418,
+                "w": 0.44619303941726685
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67948672,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 21,
+            "pose": 21,
+            "image": "A-021.png",
+            "transmission": "A-021-T.png",
+            "position": {
+                "x": 955.568115234375,
+                "y": 6500.0,
+                "z": -1847.281494140625
+            },
+            "rotation": {
+                "x": -0.00191981450188905,
+                "y": 0.9099515080451965,
+                "z": 0.00421264860779047,
+                "w": 0.4146887958049774
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67948672,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 22,
+            "pose": 22,
+            "image": "A-022.png",
+            "transmission": "A-022-T.png",
+            "position": {
+                "x": 1212.62353515625,
+                "y": 6500.0,
+                "z": -1571.623046875
+            },
+            "rotation": {
+                "x": -0.0017716254806146026,
+                "y": 0.9238696694374084,
+                "z": 0.004277082625776529,
+                "w": 0.382679283618927
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67948672,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 23,
+            "pose": 23,
+            "image": "A-023.png",
+            "transmission": "A-023-T.png",
+            "position": {
+                "x": 1488.28125,
+                "y": 6500.0,
+                "z": -1314.568115234375
+            },
+            "rotation": {
+                "x": -0.0016212783521041274,
+                "y": 0.9366621971130371,
+                "z": 0.004336305893957615,
+                "w": 0.35020360350608826
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67948672,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 24,
+            "pose": 24,
+            "image": "A-024.png",
+            "transmission": "A-024-T.png",
+            "position": {
+                "x": 1781.198974609375,
+                "y": 6500.0,
+                "z": -1077.3681640625
+            },
+            "rotation": {
+                "x": -0.0014689561212435365,
+                "y": 0.9483135342597961,
+                "z": 0.0043902467004954815,
+                "w": 0.31730130314826965
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67948672,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 25,
+            "pose": 25,
+            "image": "A-025.png",
+            "transmission": "A-025-T.png",
+            "position": {
+                "x": 2089.94921875,
+                "y": 6500.0,
+                "z": -861.17919921875
+            },
+            "rotation": {
+                "x": -0.0013148438883945346,
+                "y": 0.9588094353675842,
+                "z": 0.004438838455826044,
+                "w": 0.2840123176574707
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67948672,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 26,
+            "pose": 26,
+            "image": "A-026.png",
+            "transmission": "A-026-T.png",
+            "position": {
+                "x": 2413.028076171875,
+                "y": 6500.0,
+                "z": -667.0537109375
+            },
+            "rotation": {
+                "x": -0.0011591295478865504,
+                "y": 0.968137264251709,
+                "z": 0.00448202108964324,
+                "w": 0.2503773272037506
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68209280,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 27,
+            "pose": 27,
+            "image": "A-027.png",
+            "transmission": "A-027-T.png",
+            "position": {
+                "x": 2748.861083984375,
+                "y": 6500.0,
+                "z": -495.93798828125
+            },
+            "rotation": {
+                "x": -0.0010020032059401274,
+                "y": 0.9762855172157288,
+                "z": 0.00451974431052804,
+                "w": 0.21643733978271484
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68469888,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 28,
+            "pose": 28,
+            "image": "A-028.png",
+            "transmission": "A-028-T.png",
+            "position": {
+                "x": 3095.813232421875,
+                "y": 6500.0,
+                "z": -348.66552734375
+            },
+            "rotation": {
+                "x": -0.0008436559000983834,
+                "y": 0.9832443594932556,
+                "z": 0.004551960155367851,
+                "w": 0.1822335571050644
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68469888,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 29,
+            "pose": 29,
+            "image": "A-029.png",
+            "transmission": "A-029-T.png",
+            "position": {
+                "x": 3452.1923828125,
+                "y": 6500.0,
+                "z": -225.95458984375
+            },
+            "rotation": {
+                "x": -0.000684281054418534,
+                "y": 0.9890052676200867,
+                "z": 0.004578629974275827,
+                "w": 0.14780786633491516
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68546176,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 30,
+            "pose": 30,
+            "image": "A-030.png",
+            "transmission": "A-030-T.png",
+            "position": {
+                "x": 3816.264404296875,
+                "y": 6500.0,
+                "z": -128.40185546875
+            },
+            "rotation": {
+                "x": -0.0005240720929577947,
+                "y": 0.9935612082481384,
+                "z": 0.0045997221022844315,
+                "w": 0.11320199817419052
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68546176,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 31,
+            "pose": 30,
+            "image": "A-031.png",
+            "transmission": "A-031-T.png",
+            "position": {
+                "x": 3816.264404296875,
+                "y": 6500.0,
+                "z": -128.40185546875
+            },
+            "rotation": {
+                "x": -0.0005240720929577947,
+                "y": 0.9935612082481384,
+                "z": 0.0045997221022844315,
+                "w": 0.11320199817419052
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68546176,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 32,
+            "pose": 29,
+            "image": "A-032.png",
+            "transmission": "A-032-T.png",
+            "position": {
+                "x": 3452.1923828125,
+                "y": 6500.0,
+                "z": -225.95458984375
+            },
+            "rotation": {
+                "x": -0.000684281054418534,
+                "y": 0.9890052676200867,
+                "z": 0.004578629974275827,
+                "w": 0.14780786633491516
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68546176,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 33,
+            "pose": 28,
+            "image": "A-033.png",
+            "transmission": "A-033-T.png",
+            "position": {
+                "x": 3095.813232421875,
+                "y": 6500.0,
+                "z": -348.66552734375
+            },
+            "rotation": {
+                "x": -0.0008436559000983834,
+                "y": 0.9832443594932556,
+                "z": 0.004551960155367851,
+                "w": 0.1822335571050644
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68546176,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 34,
+            "pose": 27,
+            "image": "A-034.png",
+            "transmission": "A-034-T.png",
+            "position": {
+                "x": 2748.861083984375,
+                "y": 6500.0,
+                "z": -495.93798828125
+            },
+            "rotation": {
+                "x": -0.0010020032059401274,
+                "y": 0.9762855172157288,
+                "z": 0.00451974431052804,
+                "w": 0.21643733978271484
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68546176,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 35,
+            "pose": 26,
+            "image": "A-035.png",
+            "transmission": "A-035-T.png",
+            "position": {
+                "x": 2413.028076171875,
+                "y": 6500.0,
+                "z": -667.0537109375
+            },
+            "rotation": {
+                "x": -0.0011591295478865504,
+                "y": 0.968137264251709,
+                "z": 0.00448202108964324,
+                "w": 0.2503773272037506
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68622464,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 36,
+            "pose": 25,
+            "image": "A-036.png",
+            "transmission": "A-036-T.png",
+            "position": {
+                "x": 2089.94921875,
+                "y": 6500.0,
+                "z": -861.17919921875
+            },
+            "rotation": {
+                "x": -0.0013148438883945346,
+                "y": 0.9588094353675842,
+                "z": 0.004438838455826044,
+                "w": 0.2840123176574707
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68775040,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 37,
+            "pose": 24,
+            "image": "A-037.png",
+            "transmission": "A-037-T.png",
+            "position": {
+                "x": 1781.198974609375,
+                "y": 6500.0,
+                "z": -1077.3681640625
+            },
+            "rotation": {
+                "x": -0.0014689561212435365,
+                "y": 0.9483135342597961,
+                "z": 0.0043902467004954815,
+                "w": 0.31730130314826965
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68775040,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 38,
+            "pose": 23,
+            "image": "A-038.png",
+            "transmission": "A-038-T.png",
+            "position": {
+                "x": 1488.28125,
+                "y": 6500.0,
+                "z": -1314.568115234375
+            },
+            "rotation": {
+                "x": -0.0016212783521041274,
+                "y": 0.9366621971130371,
+                "z": 0.004336305893957615,
+                "w": 0.35020360350608826
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68775040,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 39,
+            "pose": 22,
+            "image": "A-039.png",
+            "transmission": "A-039-T.png",
+            "position": {
+                "x": 1212.62353515625,
+                "y": 6500.0,
+                "z": -1571.623046875
+            },
+            "rotation": {
+                "x": -0.0017716254806146026,
+                "y": 0.9238696694374084,
+                "z": 0.004277082625776529,
+                "w": 0.382679283618927
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68775040,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 40,
+            "pose": 21,
+            "image": "A-040.png",
+            "transmission": "A-040-T.png",
+            "position": {
+                "x": 955.568115234375,
+                "y": 6500.0,
+                "z": -1847.281494140625
+            },
+            "rotation": {
+                "x": -0.00191981450188905,
+                "y": 0.9099515080451965,
+                "z": 0.00421264860779047,
+                "w": 0.4146887958049774
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68775040,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 41,
+            "pose": 20,
+            "image": "A-041.png",
+            "transmission": "A-041-T.png",
+            "position": {
+                "x": 718.3681640625,
+                "y": 6500.0,
+                "z": -2140.19873046875
+            },
+            "rotation": {
+                "x": -0.002065664157271385,
+                "y": 0.8949248194694519,
+                "z": 0.004143081605434418,
+                "w": 0.44619303941726685
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68775040,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 42,
+            "pose": 19,
+            "image": "A-042.png",
+            "transmission": "A-042-T.png",
+            "position": {
+                "x": 502.1787109375,
+                "y": 6500.0,
+                "z": -2448.949462890625
+            },
+            "rotation": {
+                "x": -0.002208997495472431,
+                "y": 0.8788077235221863,
+                "z": 0.004068466834723949,
+                "w": 0.4771536588668823
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68775040,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 43,
+            "pose": 18,
+            "image": "A-043.png",
+            "transmission": "A-043-T.png",
+            "position": {
+                "x": 308.0537109375,
+                "y": 6500.0,
+                "z": -2772.02783203125
+            },
+            "rotation": {
+                "x": -0.002349639078602195,
+                "y": 0.8616200089454651,
+                "z": 0.003988896030932665,
+                "w": 0.5075328946113586
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68851328,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 44,
+            "pose": 17,
+            "image": "A-044.png",
+            "transmission": "A-044-T.png",
+            "position": {
+                "x": 136.93798828125,
+                "y": 6500.0,
+                "z": -3107.861572265625
+            },
+            "rotation": {
+                "x": -0.0024874184746295214,
+                "y": 0.8433824777603149,
+                "z": 0.003904464654624462,
+                "w": 0.5372938513755798
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69111936,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 45,
+            "pose": 16,
+            "image": "A-045.png",
+            "transmission": "A-045-T.png",
+            "position": {
+                "x": -10.333984375,
+                "y": 6500.0,
+                "z": -3454.81298828125
+            },
+            "rotation": {
+                "x": -0.002622166881337762,
+                "y": 0.8241173624992371,
+                "z": 0.0038152767810970545,
+                "w": 0.5664001703262329
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69188224,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 46,
+            "pose": 15,
+            "image": "A-046.png",
+            "transmission": "A-046-T.png",
+            "position": {
+                "x": -133.04541015625,
+                "y": 6500.0,
+                "z": -3811.1923828125
+            },
+            "rotation": {
+                "x": -0.0027537206187844276,
+                "y": 0.8038482666015625,
+                "z": 0.0037214402109384537,
+                "w": 0.5948163866996765
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69188224,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 47,
+            "pose": 14,
+            "image": "A-047.png",
+            "transmission": "A-047-T.png",
+            "position": {
+                "x": -230.59814453125,
+                "y": 6500.0,
+                "z": -4175.2646484375
+            },
+            "rotation": {
+                "x": -0.002881919965147972,
+                "y": 0.7825998067855835,
+                "z": 0.0036230694968253374,
+                "w": 0.6225079894065857
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69188224,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 48,
+            "pose": 13,
+            "image": "A-048.png",
+            "transmission": "A-048-T.png",
+            "position": {
+                "x": -302.51708984375,
+                "y": 6500.0,
+                "z": -4545.25390625
+            },
+            "rotation": {
+                "x": -0.0030066075269132853,
+                "y": 0.7603978514671326,
+                "z": 0.0035202850122004747,
+                "w": 0.6494410634040833
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69188224,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 49,
+            "pose": 12,
+            "image": "A-049.png",
+            "transmission": "A-049-T.png",
+            "position": {
+                "x": -348.45166015625,
+                "y": 6500.0,
+                "z": -4919.35888671875
+            },
+            "rotation": {
+                "x": -0.0031276317313313484,
+                "y": 0.7372694611549377,
+                "z": 0.003413211088627577,
+                "w": 0.6755829453468323
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69188224,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 50,
+            "pose": 11,
+            "image": "A-050.png",
+            "transmission": "A-050-T.png",
+            "position": {
+                "x": -368.177734375,
+                "y": 6500.0,
+                "z": -5295.75732421875
+            },
+            "rotation": {
+                "x": -0.0032448461279273033,
+                "y": 0.7132428288459778,
+                "z": 0.0033019795082509518,
+                "w": 0.7009017467498779
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69188224,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 51,
+            "pose": 10,
+            "image": "A-051.png",
+            "transmission": "A-051-T.png",
+            "position": {
+                "x": -361.59912109375,
+                "y": 6500.0,
+                "z": -5672.6142578125
+            },
+            "rotation": {
+                "x": -0.003358107525855303,
+                "y": 0.6883472204208374,
+                "z": 0.0031867248471826315,
+                "w": 0.7253666520118713
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69264512,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 52,
+            "pose": 9,
+            "image": "A-052.png",
+            "transmission": "A-052-T.png",
+            "position": {
+                "x": -328.7490234375,
+                "y": 6500.0,
+                "z": -6048.09423828125
+            },
+            "rotation": {
+                "x": -0.003467275993898511,
+                "y": 0.6626129746437073,
+                "z": 0.003067587036639452,
+                "w": 0.7489476799964905
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69264512,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 53,
+            "pose": 8,
+            "image": "A-053.png",
+            "transmission": "A-053-T.png",
+            "position": {
+                "x": -269.787109375,
+                "y": 6500.0,
+                "z": -6420.3681640625
+            },
+            "rotation": {
+                "x": -0.003572220914065838,
+                "y": 0.6360713839530945,
+                "z": 0.002944712294265628,
+                "w": 0.7716163396835327
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69785728,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 54,
+            "pose": 7,
+            "image": "A-054.png",
+            "transmission": "A-054-T.png",
+            "position": {
+                "x": -184.99951171875,
+                "y": 6500.0,
+                "z": -6787.623046875
+            },
+            "rotation": {
+                "x": -0.003672814229503274,
+                "y": 0.6087549328804016,
+                "z": 0.0028182496316730976,
+                "w": 0.7933448553085327
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69785728,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 55,
+            "pose": 6,
+            "image": "A-055.png",
+            "transmission": "A-055-T.png",
+            "position": {
+                "x": -74.80029296875,
+                "y": 6500.0,
+                "z": -7148.06787109375
+            },
+            "rotation": {
+                "x": -0.0037689325399696827,
+                "y": 0.5806968212127686,
+                "z": 0.0026883536484092474,
+                "w": 0.814106822013855
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69785728,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 56,
+            "pose": 5,
+            "image": "A-056.png",
+            "transmission": "A-056-T.png",
+            "position": {
+                "x": 60.27392578125,
+                "y": 6500.0,
+                "z": -7499.947265625
+            },
+            "rotation": {
+                "x": -0.003860458731651306,
+                "y": 0.5519311428070068,
+                "z": 0.002555181970819831,
+                "w": 0.8338768482208252
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69785728,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 57,
+            "pose": 4,
+            "image": "A-057.png",
+            "transmission": "A-057-T.png",
+            "position": {
+                "x": 219.564453125,
+                "y": 6500.0,
+                "z": -7841.5478515625
+            },
+            "rotation": {
+                "x": -0.003947281278669834,
+                "y": 0.5224931240081787,
+                "z": 0.0024188978131860495,
+                "w": 0.8526310324668884
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69785728,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 58,
+            "pose": 3,
+            "image": "A-058.png",
+            "transmission": "A-058-T.png",
+            "position": {
+                "x": 402.29638671875,
+                "y": 6500.0,
+                "z": -8171.205078125
+            },
+            "rotation": {
+                "x": -0.00402929587289691,
+                "y": 0.49241840839385986,
+                "z": 0.00227966601960361,
+                "w": 0.8703463673591614
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69785728,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 59,
+            "pose": 2,
+            "image": "A-059.png",
+            "transmission": "A-059-T.png",
+            "position": {
+                "x": 607.5791015625,
+                "y": 6500.0,
+                "z": -8487.3125
+            },
+            "rotation": {
+                "x": -0.004106399603188038,
+                "y": 0.46174365282058716,
+                "z": 0.00213765655644238,
+                "w": 0.8870013356208801
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69862016,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 60,
+            "pose": 1,
+            "image": "A-060.png",
+            "transmission": "A-060-T.png",
+            "position": {
+                "x": 834.4111328125,
+                "y": 6500.0,
+                "z": -8788.330078125
+            },
+            "rotation": {
+                "x": -0.004178500734269619,
+                "y": 0.43050655722618103,
+                "z": 0.0019930428825318813,
+                "w": 0.9025756120681763
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69862016,
+            "finite": true
+        },
+        {
+            "mode": "A",
+            "frame": 61,
+            "pose": 0,
+            "image": "A-061.png",
+            "transmission": "A-061-T.png",
+            "position": {
+                "x": 1081.68994140625,
+                "y": 6500.0,
+                "z": -9072.791015625
+            },
+            "rotation": {
+                "x": -0.004245512653142214,
+                "y": 0.3987448215484619,
+                "z": 0.0018460014835000038,
+                "w": 0.917050302028656
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 69862016,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 0,
+            "pose": 0,
+            "image": "G-000.png",
+            "transmission": "G-000-T.png",
+            "position": {
+                "x": 1081.68994140625,
+                "y": 6500.0,
+                "z": -9072.791015625
+            },
+            "rotation": {
+                "x": -0.004245512653142214,
+                "y": 0.3987448215484619,
+                "z": 0.0018460014835000038,
+                "w": 0.917050302028656
+            },
+            "missing": 0,
+            "pending": 0,
+            "bytes": 65679360,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 1,
+            "pose": 1,
+            "image": "G-001.png",
+            "transmission": "G-001-T.png",
+            "position": {
+                "x": 834.4111328125,
+                "y": 6500.0,
+                "z": -8788.330078125
+            },
+            "rotation": {
+                "x": -0.004178500734269619,
+                "y": 0.43050655722618103,
+                "z": 0.0019930428825318813,
+                "w": 0.9025756120681763
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66276864,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 2,
+            "pose": 2,
+            "image": "G-002.png",
+            "transmission": "G-002-T.png",
+            "position": {
+                "x": 607.5791015625,
+                "y": 6500.0,
+                "z": -8487.3125
+            },
+            "rotation": {
+                "x": -0.004106399603188038,
+                "y": 0.46174365282058716,
+                "z": 0.00213765655644238,
+                "w": 0.8870013356208801
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66276864,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 3,
+            "pose": 3,
+            "image": "G-003.png",
+            "transmission": "G-003-T.png",
+            "position": {
+                "x": 402.29638671875,
+                "y": 6500.0,
+                "z": -8171.205078125
+            },
+            "rotation": {
+                "x": -0.00402929587289691,
+                "y": 0.49241840839385986,
+                "z": 0.00227966601960361,
+                "w": 0.8703463673591614
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66276864,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 4,
+            "pose": 4,
+            "image": "G-004.png",
+            "transmission": "G-004-T.png",
+            "position": {
+                "x": 219.564453125,
+                "y": 6500.0,
+                "z": -7841.5478515625
+            },
+            "rotation": {
+                "x": -0.003947281278669834,
+                "y": 0.5224931240081787,
+                "z": 0.0024188978131860495,
+                "w": 0.8526310324668884
+            },
+            "missing": 0,
+            "pending": 4,
+            "bytes": 66387456,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 5,
+            "pose": 5,
+            "image": "G-005.png",
+            "transmission": "G-005-T.png",
+            "position": {
+                "x": 60.27392578125,
+                "y": 6500.0,
+                "z": -7499.947265625
+            },
+            "rotation": {
+                "x": -0.003860458731651306,
+                "y": 0.5519311428070068,
+                "z": 0.002555181970819831,
+                "w": 0.8338768482208252
+            },
+            "missing": 0,
+            "pending": 4,
+            "bytes": 66498048,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 6,
+            "pose": 6,
+            "image": "G-006.png",
+            "transmission": "G-006-T.png",
+            "position": {
+                "x": -74.80029296875,
+                "y": 6500.0,
+                "z": -7148.06787109375
+            },
+            "rotation": {
+                "x": -0.0037689325399696827,
+                "y": 0.5806968212127686,
+                "z": 0.0026883536484092474,
+                "w": 0.814106822013855
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66387456,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 7,
+            "pose": 7,
+            "image": "G-007.png",
+            "transmission": "G-007-T.png",
+            "position": {
+                "x": -184.99951171875,
+                "y": 6500.0,
+                "z": -6787.623046875
+            },
+            "rotation": {
+                "x": -0.003672814229503274,
+                "y": 0.6087549328804016,
+                "z": 0.0028182496316730976,
+                "w": 0.7933448553085327
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66387456,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 8,
+            "pose": 8,
+            "image": "G-008.png",
+            "transmission": "G-008-T.png",
+            "position": {
+                "x": -269.787109375,
+                "y": 6500.0,
+                "z": -6420.3681640625
+            },
+            "rotation": {
+                "x": -0.003572220914065838,
+                "y": 0.6360713839530945,
+                "z": 0.002944712294265628,
+                "w": 0.7716163396835327
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66387456,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 9,
+            "pose": 9,
+            "image": "G-009.png",
+            "transmission": "G-009-T.png",
+            "position": {
+                "x": -328.7490234375,
+                "y": 6500.0,
+                "z": -6048.09423828125
+            },
+            "rotation": {
+                "x": -0.003467275993898511,
+                "y": 0.6626129746437073,
+                "z": 0.003067587036639452,
+                "w": 0.7489476799964905
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66276864,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 10,
+            "pose": 10,
+            "image": "G-010.png",
+            "transmission": "G-010-T.png",
+            "position": {
+                "x": -361.59912109375,
+                "y": 6500.0,
+                "z": -5672.6142578125
+            },
+            "rotation": {
+                "x": -0.003358107525855303,
+                "y": 0.6883472204208374,
+                "z": 0.0031867248471826315,
+                "w": 0.7253666520118713
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66353152,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 11,
+            "pose": 11,
+            "image": "G-011.png",
+            "transmission": "G-011-T.png",
+            "position": {
+                "x": -368.177734375,
+                "y": 6500.0,
+                "z": -5295.75732421875
+            },
+            "rotation": {
+                "x": -0.0032448461279273033,
+                "y": 0.7132428288459778,
+                "z": 0.0033019795082509518,
+                "w": 0.7009017467498779
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66690048,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 12,
+            "pose": 12,
+            "image": "G-012.png",
+            "transmission": "G-012-T.png",
+            "position": {
+                "x": -348.45166015625,
+                "y": 6500.0,
+                "z": -4919.35888671875
+            },
+            "rotation": {
+                "x": -0.0031276317313313484,
+                "y": 0.7372694611549377,
+                "z": 0.003413211088627577,
+                "w": 0.6755829453468323
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66429440,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 13,
+            "pose": 13,
+            "image": "G-013.png",
+            "transmission": "G-013-T.png",
+            "position": {
+                "x": -302.51708984375,
+                "y": 6500.0,
+                "z": -4545.25390625
+            },
+            "rotation": {
+                "x": -0.0030066075269132853,
+                "y": 0.7603978514671326,
+                "z": 0.0035202850122004747,
+                "w": 0.6494410634040833
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66429440,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 14,
+            "pose": 14,
+            "image": "G-014.png",
+            "transmission": "G-014-T.png",
+            "position": {
+                "x": -230.59814453125,
+                "y": 6500.0,
+                "z": -4175.2646484375
+            },
+            "rotation": {
+                "x": -0.002881919965147972,
+                "y": 0.7825998067855835,
+                "z": 0.0036230694968253374,
+                "w": 0.6225079894065857
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66429440,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 15,
+            "pose": 15,
+            "image": "G-015.png",
+            "transmission": "G-015-T.png",
+            "position": {
+                "x": -133.04541015625,
+                "y": 6500.0,
+                "z": -3811.1923828125
+            },
+            "rotation": {
+                "x": -0.0027537206187844276,
+                "y": 0.8038482666015625,
+                "z": 0.0037214402109384537,
+                "w": 0.5948163866996765
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66429440,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 16,
+            "pose": 16,
+            "image": "G-016.png",
+            "transmission": "G-016-T.png",
+            "position": {
+                "x": -10.333984375,
+                "y": 6500.0,
+                "z": -3454.81298828125
+            },
+            "rotation": {
+                "x": -0.002622166881337762,
+                "y": 0.8241173624992371,
+                "z": 0.0038152767810970545,
+                "w": 0.5664001703262329
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66429440,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 17,
+            "pose": 17,
+            "image": "G-017.png",
+            "transmission": "G-017-T.png",
+            "position": {
+                "x": 136.93798828125,
+                "y": 6500.0,
+                "z": -3107.861572265625
+            },
+            "rotation": {
+                "x": -0.0024874184746295214,
+                "y": 0.8433824777603149,
+                "z": 0.003904464654624462,
+                "w": 0.5372938513755798
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66800640,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 18,
+            "pose": 18,
+            "image": "G-018.png",
+            "transmission": "G-018-T.png",
+            "position": {
+                "x": 308.0537109375,
+                "y": 6500.0,
+                "z": -2772.02783203125
+            },
+            "rotation": {
+                "x": -0.002349639078602195,
+                "y": 0.8616200089454651,
+                "z": 0.003988896030932665,
+                "w": 0.5075328946113586
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66911232,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 19,
+            "pose": 19,
+            "image": "G-019.png",
+            "transmission": "G-019-T.png",
+            "position": {
+                "x": 502.1787109375,
+                "y": 6500.0,
+                "z": -2448.949462890625
+            },
+            "rotation": {
+                "x": -0.002208997495472431,
+                "y": 0.8788077235221863,
+                "z": 0.004068466834723949,
+                "w": 0.4771536588668823
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66911232,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 20,
+            "pose": 20,
+            "image": "G-020.png",
+            "transmission": "G-020-T.png",
+            "position": {
+                "x": 718.3681640625,
+                "y": 6500.0,
+                "z": -2140.19873046875
+            },
+            "rotation": {
+                "x": -0.002065664157271385,
+                "y": 0.8949248194694519,
+                "z": 0.004143081605434418,
+                "w": 0.44619303941726685
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67358720,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 21,
+            "pose": 21,
+            "image": "G-021.png",
+            "transmission": "G-021-T.png",
+            "position": {
+                "x": 955.568115234375,
+                "y": 6500.0,
+                "z": -1847.281494140625
+            },
+            "rotation": {
+                "x": -0.00191981450188905,
+                "y": 0.9099515080451965,
+                "z": 0.00421264860779047,
+                "w": 0.4146887958049774
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67137536,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 22,
+            "pose": 22,
+            "image": "G-022.png",
+            "transmission": "G-022-T.png",
+            "position": {
+                "x": 1212.62353515625,
+                "y": 6500.0,
+                "z": -1571.623046875
+            },
+            "rotation": {
+                "x": -0.0017716254806146026,
+                "y": 0.9238696694374084,
+                "z": 0.004277082625776529,
+                "w": 0.382679283618927
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67248128,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 23,
+            "pose": 23,
+            "image": "G-023.png",
+            "transmission": "G-023-T.png",
+            "position": {
+                "x": 1488.28125,
+                "y": 6500.0,
+                "z": -1314.568115234375
+            },
+            "rotation": {
+                "x": -0.0016212783521041274,
+                "y": 0.9366621971130371,
+                "z": 0.004336305893957615,
+                "w": 0.35020360350608826
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67248128,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 24,
+            "pose": 24,
+            "image": "G-024.png",
+            "transmission": "G-024-T.png",
+            "position": {
+                "x": 1781.198974609375,
+                "y": 6500.0,
+                "z": -1077.3681640625
+            },
+            "rotation": {
+                "x": -0.0014689561212435365,
+                "y": 0.9483135342597961,
+                "z": 0.0043902467004954815,
+                "w": 0.31730130314826965
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67026944,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 25,
+            "pose": 25,
+            "image": "G-025.png",
+            "transmission": "G-025-T.png",
+            "position": {
+                "x": 2089.94921875,
+                "y": 6500.0,
+                "z": -861.17919921875
+            },
+            "rotation": {
+                "x": -0.0013148438883945346,
+                "y": 0.9588094353675842,
+                "z": 0.004438838455826044,
+                "w": 0.2840123176574707
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67213824,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 26,
+            "pose": 26,
+            "image": "G-026.png",
+            "transmission": "G-026-T.png",
+            "position": {
+                "x": 2413.028076171875,
+                "y": 6500.0,
+                "z": -667.0537109375
+            },
+            "rotation": {
+                "x": -0.0011591295478865504,
+                "y": 0.968137264251709,
+                "z": 0.00448202108964324,
+                "w": 0.2503773272037506
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66953216,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 27,
+            "pose": 27,
+            "image": "G-027.png",
+            "transmission": "G-027-T.png",
+            "position": {
+                "x": 2748.861083984375,
+                "y": 6500.0,
+                "z": -495.93798828125
+            },
+            "rotation": {
+                "x": -0.0010020032059401274,
+                "y": 0.9762855172157288,
+                "z": 0.00451974431052804,
+                "w": 0.21643733978271484
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67063808,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 28,
+            "pose": 28,
+            "image": "G-028.png",
+            "transmission": "G-028-T.png",
+            "position": {
+                "x": 3095.813232421875,
+                "y": 6500.0,
+                "z": -348.66552734375
+            },
+            "rotation": {
+                "x": -0.0008436559000983834,
+                "y": 0.9832443594932556,
+                "z": 0.004551960155367851,
+                "w": 0.1822335571050644
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66953216,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 29,
+            "pose": 29,
+            "image": "G-029.png",
+            "transmission": "G-029-T.png",
+            "position": {
+                "x": 3452.1923828125,
+                "y": 6500.0,
+                "z": -225.95458984375
+            },
+            "rotation": {
+                "x": -0.000684281054418534,
+                "y": 0.9890052676200867,
+                "z": 0.004578629974275827,
+                "w": 0.14780786633491516
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67029504,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 30,
+            "pose": 30,
+            "image": "G-030.png",
+            "transmission": "G-030-T.png",
+            "position": {
+                "x": 3816.264404296875,
+                "y": 6500.0,
+                "z": -128.40185546875
+            },
+            "rotation": {
+                "x": -0.0005240720929577947,
+                "y": 0.9935612082481384,
+                "z": 0.0045997221022844315,
+                "w": 0.11320199817419052
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67290112,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 31,
+            "pose": 30,
+            "image": "G-031.png",
+            "transmission": "G-031-T.png",
+            "position": {
+                "x": 3816.264404296875,
+                "y": 6500.0,
+                "z": -128.40185546875
+            },
+            "rotation": {
+                "x": -0.0005240720929577947,
+                "y": 0.9935612082481384,
+                "z": 0.0045997221022844315,
+                "w": 0.11320199817419052
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66918912,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 32,
+            "pose": 29,
+            "image": "G-032.png",
+            "transmission": "G-032-T.png",
+            "position": {
+                "x": 3452.1923828125,
+                "y": 6500.0,
+                "z": -225.95458984375
+            },
+            "rotation": {
+                "x": -0.000684281054418534,
+                "y": 0.9890052676200867,
+                "z": 0.004578629974275827,
+                "w": 0.14780786633491516
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 66918912,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 33,
+            "pose": 28,
+            "image": "G-033.png",
+            "transmission": "G-033-T.png",
+            "position": {
+                "x": 3095.813232421875,
+                "y": 6500.0,
+                "z": -348.66552734375
+            },
+            "rotation": {
+                "x": -0.0008436559000983834,
+                "y": 0.9832443594932556,
+                "z": 0.004551960155367851,
+                "w": 0.1822335571050644
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67029504,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 34,
+            "pose": 27,
+            "image": "G-034.png",
+            "transmission": "G-034-T.png",
+            "position": {
+                "x": 2748.861083984375,
+                "y": 6500.0,
+                "z": -495.93798828125
+            },
+            "rotation": {
+                "x": -0.0010020032059401274,
+                "y": 0.9762855172157288,
+                "z": 0.00451974431052804,
+                "w": 0.21643733978271484
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67105792,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 35,
+            "pose": 26,
+            "image": "G-035.png",
+            "transmission": "G-035-T.png",
+            "position": {
+                "x": 2413.028076171875,
+                "y": 6500.0,
+                "z": -667.0537109375
+            },
+            "rotation": {
+                "x": -0.0011591295478865504,
+                "y": 0.968137264251709,
+                "z": 0.00448202108964324,
+                "w": 0.2503773272037506
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67105792,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 36,
+            "pose": 25,
+            "image": "G-036.png",
+            "transmission": "G-036-T.png",
+            "position": {
+                "x": 2089.94921875,
+                "y": 6500.0,
+                "z": -861.17919921875
+            },
+            "rotation": {
+                "x": -0.0013148438883945346,
+                "y": 0.9588094353675842,
+                "z": 0.004438838455826044,
+                "w": 0.2840123176574707
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67476992,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 37,
+            "pose": 24,
+            "image": "G-037.png",
+            "transmission": "G-037-T.png",
+            "position": {
+                "x": 1781.198974609375,
+                "y": 6500.0,
+                "z": -1077.3681640625
+            },
+            "rotation": {
+                "x": -0.0014689561212435365,
+                "y": 0.9483135342597961,
+                "z": 0.0043902467004954815,
+                "w": 0.31730130314826965
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67366400,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 38,
+            "pose": 23,
+            "image": "G-038.png",
+            "transmission": "G-038-T.png",
+            "position": {
+                "x": 1488.28125,
+                "y": 6500.0,
+                "z": -1314.568115234375
+            },
+            "rotation": {
+                "x": -0.0016212783521041274,
+                "y": 0.9366621971130371,
+                "z": 0.004336305893957615,
+                "w": 0.35020360350608826
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67366400,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 39,
+            "pose": 22,
+            "image": "G-039.png",
+            "transmission": "G-039-T.png",
+            "position": {
+                "x": 1212.62353515625,
+                "y": 6500.0,
+                "z": -1571.623046875
+            },
+            "rotation": {
+                "x": -0.0017716254806146026,
+                "y": 0.9238696694374084,
+                "z": 0.004277082625776529,
+                "w": 0.382679283618927
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67516416,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 40,
+            "pose": 21,
+            "image": "G-040.png",
+            "transmission": "G-040-T.png",
+            "position": {
+                "x": 955.568115234375,
+                "y": 6500.0,
+                "z": -1847.281494140625
+            },
+            "rotation": {
+                "x": -0.00191981450188905,
+                "y": 0.9099515080451965,
+                "z": 0.00421264860779047,
+                "w": 0.4146887958049774
+            },
+            "missing": 0,
+            "pending": 4,
+            "bytes": 67627008,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 41,
+            "pose": 20,
+            "image": "G-041.png",
+            "transmission": "G-041-T.png",
+            "position": {
+                "x": 718.3681640625,
+                "y": 6500.0,
+                "z": -2140.19873046875
+            },
+            "rotation": {
+                "x": -0.002065664157271385,
+                "y": 0.8949248194694519,
+                "z": 0.004143081605434418,
+                "w": 0.44619303941726685
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67737600,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 42,
+            "pose": 19,
+            "image": "G-042.png",
+            "transmission": "G-042-T.png",
+            "position": {
+                "x": 502.1787109375,
+                "y": 6500.0,
+                "z": -2448.949462890625
+            },
+            "rotation": {
+                "x": -0.002208997495472431,
+                "y": 0.8788077235221863,
+                "z": 0.004068466834723949,
+                "w": 0.4771536588668823
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67627008,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 43,
+            "pose": 18,
+            "image": "G-043.png",
+            "transmission": "G-043-T.png",
+            "position": {
+                "x": 308.0537109375,
+                "y": 6500.0,
+                "z": -2772.02783203125
+            },
+            "rotation": {
+                "x": -0.002349639078602195,
+                "y": 0.8616200089454651,
+                "z": 0.003988896030932665,
+                "w": 0.5075328946113586
+            },
+            "missing": 0,
+            "pending": 4,
+            "bytes": 67813888,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 44,
+            "pose": 17,
+            "image": "G-044.png",
+            "transmission": "G-044-T.png",
+            "position": {
+                "x": 136.93798828125,
+                "y": 6500.0,
+                "z": -3107.861572265625
+            },
+            "rotation": {
+                "x": -0.0024874184746295214,
+                "y": 0.8433824777603149,
+                "z": 0.003904464654624462,
+                "w": 0.5372938513755798
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68074496,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 45,
+            "pose": 16,
+            "image": "G-045.png",
+            "transmission": "G-045-T.png",
+            "position": {
+                "x": -10.333984375,
+                "y": 6500.0,
+                "z": -3454.81298828125
+            },
+            "rotation": {
+                "x": -0.002622166881337762,
+                "y": 0.8241173624992371,
+                "z": 0.0038152767810970545,
+                "w": 0.5664001703262329
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68074496,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 46,
+            "pose": 15,
+            "image": "G-046.png",
+            "transmission": "G-046-T.png",
+            "position": {
+                "x": -133.04541015625,
+                "y": 6500.0,
+                "z": -3811.1923828125
+            },
+            "rotation": {
+                "x": -0.0027537206187844276,
+                "y": 0.8038482666015625,
+                "z": 0.0037214402109384537,
+                "w": 0.5948163866996765
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67963904,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 47,
+            "pose": 14,
+            "image": "G-047.png",
+            "transmission": "G-047-T.png",
+            "position": {
+                "x": -230.59814453125,
+                "y": 6500.0,
+                "z": -4175.2646484375
+            },
+            "rotation": {
+                "x": -0.002881919965147972,
+                "y": 0.7825998067855835,
+                "z": 0.0036230694968253374,
+                "w": 0.6225079894065857
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67853312,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 48,
+            "pose": 13,
+            "image": "G-048.png",
+            "transmission": "G-048-T.png",
+            "position": {
+                "x": -302.51708984375,
+                "y": 6500.0,
+                "z": -4545.25390625
+            },
+            "rotation": {
+                "x": -0.0030066075269132853,
+                "y": 0.7603978514671326,
+                "z": 0.0035202850122004747,
+                "w": 0.6494410634040833
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67853312,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 49,
+            "pose": 12,
+            "image": "G-049.png",
+            "transmission": "G-049-T.png",
+            "position": {
+                "x": -348.45166015625,
+                "y": 6500.0,
+                "z": -4919.35888671875
+            },
+            "rotation": {
+                "x": -0.0031276317313313484,
+                "y": 0.7372694611549377,
+                "z": 0.003413211088627577,
+                "w": 0.6755829453468323
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68113920,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 50,
+            "pose": 11,
+            "image": "G-050.png",
+            "transmission": "G-050-T.png",
+            "position": {
+                "x": -368.177734375,
+                "y": 6500.0,
+                "z": -5295.75732421875
+            },
+            "rotation": {
+                "x": -0.0032448461279273033,
+                "y": 0.7132428288459778,
+                "z": 0.0033019795082509518,
+                "w": 0.7009017467498779
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67929600,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 51,
+            "pose": 10,
+            "image": "G-051.png",
+            "transmission": "G-051-T.png",
+            "position": {
+                "x": -361.59912109375,
+                "y": 6500.0,
+                "z": -5672.6142578125
+            },
+            "rotation": {
+                "x": -0.003358107525855303,
+                "y": 0.6883472204208374,
+                "z": 0.0031867248471826315,
+                "w": 0.7253666520118713
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67929600,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 52,
+            "pose": 9,
+            "image": "G-052.png",
+            "transmission": "G-052-T.png",
+            "position": {
+                "x": -328.7490234375,
+                "y": 6500.0,
+                "z": -6048.09423828125
+            },
+            "rotation": {
+                "x": -0.003467275993898511,
+                "y": 0.6626129746437073,
+                "z": 0.003067587036639452,
+                "w": 0.7489476799964905
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67929600,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 53,
+            "pose": 8,
+            "image": "G-053.png",
+            "transmission": "G-053-T.png",
+            "position": {
+                "x": -269.787109375,
+                "y": 6500.0,
+                "z": -6420.3681640625
+            },
+            "rotation": {
+                "x": -0.003572220914065838,
+                "y": 0.6360713839530945,
+                "z": 0.002944712294265628,
+                "w": 0.7716163396835327
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68005888,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 54,
+            "pose": 7,
+            "image": "G-054.png",
+            "transmission": "G-054-T.png",
+            "position": {
+                "x": -184.99951171875,
+                "y": 6500.0,
+                "z": -6787.623046875
+            },
+            "rotation": {
+                "x": -0.003672814229503274,
+                "y": 0.6087549328804016,
+                "z": 0.0028182496316730976,
+                "w": 0.7933448553085327
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67745280,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 55,
+            "pose": 6,
+            "image": "G-055.png",
+            "transmission": "G-055-T.png",
+            "position": {
+                "x": -74.80029296875,
+                "y": 6500.0,
+                "z": -7148.06787109375
+            },
+            "rotation": {
+                "x": -0.0037689325399696827,
+                "y": 0.5806968212127686,
+                "z": 0.0026883536484092474,
+                "w": 0.814106822013855
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67855872,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 56,
+            "pose": 5,
+            "image": "G-056.png",
+            "transmission": "G-056-T.png",
+            "position": {
+                "x": 60.27392578125,
+                "y": 6500.0,
+                "z": -7499.947265625
+            },
+            "rotation": {
+                "x": -0.003860458731651306,
+                "y": 0.5519311428070068,
+                "z": 0.002555181970819831,
+                "w": 0.8338768482208252
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 67855872,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 57,
+            "pose": 4,
+            "image": "G-057.png",
+            "transmission": "G-057-T.png",
+            "position": {
+                "x": 219.564453125,
+                "y": 6500.0,
+                "z": -7841.5478515625
+            },
+            "rotation": {
+                "x": -0.003947281278669834,
+                "y": 0.5224931240081787,
+                "z": 0.0024188978131860495,
+                "w": 0.8526310324668884
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68116480,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 58,
+            "pose": 3,
+            "image": "G-058.png",
+            "transmission": "G-058-T.png",
+            "position": {
+                "x": 402.29638671875,
+                "y": 6500.0,
+                "z": -8171.205078125
+            },
+            "rotation": {
+                "x": -0.00402929587289691,
+                "y": 0.49241840839385986,
+                "z": 0.00227966601960361,
+                "w": 0.8703463673591614
+            },
+            "missing": 0,
+            "pending": 4,
+            "bytes": 68487680,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 59,
+            "pose": 2,
+            "image": "G-059.png",
+            "transmission": "G-059-T.png",
+            "position": {
+                "x": 607.5791015625,
+                "y": 6500.0,
+                "z": -8487.3125
+            },
+            "rotation": {
+                "x": -0.004106399603188038,
+                "y": 0.46174365282058716,
+                "z": 0.00213765655644238,
+                "w": 0.8870013356208801
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68227072,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 60,
+            "pose": 1,
+            "image": "G-060.png",
+            "transmission": "G-060-T.png",
+            "position": {
+                "x": 834.4111328125,
+                "y": 6500.0,
+                "z": -8788.330078125
+            },
+            "rotation": {
+                "x": -0.004178500734269619,
+                "y": 0.43050655722618103,
+                "z": 0.0019930428825318813,
+                "w": 0.9025756120681763
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68005888,
+            "finite": true
+        },
+        {
+            "mode": "G",
+            "frame": 61,
+            "pose": 0,
+            "image": "G-061.png",
+            "transmission": "G-061-T.png",
+            "position": {
+                "x": 1081.68994140625,
+                "y": 6500.0,
+                "z": -9072.791015625
+            },
+            "rotation": {
+                "x": -0.004245512653142214,
+                "y": 0.3987448215484619,
+                "z": 0.0018460014835000038,
+                "w": 0.917050302028656
+            },
+            "missing": 0,
+            "pending": 3,
+            "bytes": 68005888,
+            "finite": true
+        }
+    ]
+}

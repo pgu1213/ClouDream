@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -29,6 +29,8 @@ namespace ClouDream.LostSkies
         public bool proposalSuite;
 
         public bool geometrySuite;
+
+        public bool displacementSuite;
 
         public string outputDirectory = "Screenshots/CloudOrbit";
 
@@ -221,9 +223,9 @@ namespace ClouDream.LostSkies
                 {
                     report.meaning = "Rendered A optimization / root-only / normal-only / combined diagnostic. Same frozen environment and path. Reprojection rejections are not proven artifacts; metrics do not establish artistic acceptance.";
                 }
-                if (geometrySuite)
+                if (geometrySuite || displacementSuite)
                 {
-                    report.meaning = "Rendered Smooth75 / screen LOD / field-constrained adaptive / filtered diagnostic. Same frozen environment. One-level refinement has no guaranteed subpixel silhouette bound.";
+                    report.meaning = "Rendered geometry or displaced-field diagnostic; consult mode names and recorded settings. Same frozen environment. One-level refinement has no guaranteed subpixel silhouette bound.";
                 }
                 int variants = 2;
                 int stages = 2;
@@ -233,7 +235,7 @@ namespace ClouDream.LostSkies
                     variants = 1;
                     stages = 3;
                 }
-                if (proposalSuite || geometrySuite)
+                if (proposalSuite || geometrySuite || displacementSuite)
                 {
                     variants = 1;
                     stages = 4;
@@ -247,7 +249,7 @@ namespace ClouDream.LostSkies
                         {
                             CloudComparisonVariant selected = (CloudComparisonVariant)variant;
                             CloudComparisonView view = CloudComparisonView.SurfaceOnly;
-                            if (full == 1 || proposalSuite || geometrySuite)
+                            if (full == 1 || proposalSuite || geometrySuite || displacementSuite)
                             {
                                 view = CloudComparisonView.Full;
                             }
@@ -293,7 +295,7 @@ namespace ClouDream.LostSkies
                                 string[] labels = { "Optimized75", "RootOnly75", "NormalOnly75", "Smooth75" };
                                 surfaceLabel = labels[current];
                             }
-                            if (geometrySuite)
+                            if (geometrySuite || displacementSuite)
                             {
                                 CloudHybridQualityProfile quality = routing.Hybrid.quality;
                                 quality.SetStabilityPreset(true);
@@ -307,13 +309,26 @@ namespace ClouDream.LostSkies
                                 string[] labels = { "GeometrySmooth75", "ScreenLod", "Adaptive1px", "Filtered1px" };
                                 surfaceLabel = labels[current];
                             }
+                            if (displacementSuite)
+                            {
+                                CloudHybridQualityProfile quality = routing.Hybrid.quality;
+                                quality.SetDisplacementStudy(2);
+                                if (current == 0)
+                                {
+                                    quality.SetDisplacementStudy(0);
+                                }
+                                quality.volumeInspiredSurface = current >= 2;
+                                quality.conceptArtPalette = current == 3;
+                                string[] labels = { "DisplacementA", "DisplacementC", "ThicknessLight", "ConceptArt" };
+                                surfaceLabel = labels[current];
+                            }
                             // 먼저 전체 궤도를 준비합니다. 준비 누락은 결과에 기록하여 조명 오차와 섞지 않습니다.
                             for (int stop = 0; stop <= 4; stop++)
                             {
                                 Status = "Prewarm " + selected + " / " + (stop + 1) + "/5";
                                 Pose(stop / 4f);
                                 int maximumWarm = 180;
-                                if (geometrySuite)
+                                if (geometrySuite || displacementSuite)
                                 {
                                     maximumWarm = 600;
                                 }
@@ -333,7 +348,7 @@ namespace ClouDream.LostSkies
                             {
                                 label = selected + "-" + view + "-Current";
                             }
-                            if (surfaceSuite || proposalSuite || geometrySuite)
+                            if (surfaceSuite || proposalSuite || geometrySuite || displacementSuite)
                             {
                                 label = "A-" + surfaceLabel + "-" + view;
                             }
@@ -426,16 +441,7 @@ namespace ClouDream.LostSkies
         /// <summary>최종 디스플레이 화면을 연속 PNG로 저장합니다. 실제 GPU 계측과 동시에 실행하지 않습니다.</summary>
         private void SaveImage(string path)
         {
-            Color[] pixels = Read(target);
-            Texture2D image = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false, true);
-            for (int index = 0; index < pixels.Length; index++)
-            {
-                pixels[index].a = 1f;
-            }
-            image.SetPixels(pixels);
-            image.Apply();
-            File.WriteAllBytes(path, image.EncodeToPNG());
-            DestroyImmediate(image);
+            CloudDisplayCapture.Save(target, path);
         }
 
         /// <summary>최종 L/T와 같은 표면 좌표를 읽고 rim·공기 원근만 뺀 두 번째 실제 렌더도 기록합니다.</summary>

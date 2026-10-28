@@ -1,0 +1,12 @@
+{
+  "playing": false,
+  "compiling": false,
+  "sceneDirty": false,
+  "variant": "HybridA",
+  "view": "Full",
+  "background": false,
+  "correctionDefault": false,
+  "materialDefault": false,
+  "conceptDefault": false,
+  "reviewSelection": "(0.00, 0.00, 0.00, 0.00)"
+}

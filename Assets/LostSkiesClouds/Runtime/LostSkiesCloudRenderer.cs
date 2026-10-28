@@ -852,6 +852,7 @@ namespace ClouDream.LostSkies
             commands.SetComputeVectorParam(renderer, "_CloudPaletteShadow", skyLighting.cloudShadowColor.linear);
             commands.SetComputeVectorParam(renderer, "_CloudPaletteMid", skyLighting.cloudMidColor.linear);
             commands.SetComputeVectorParam(renderer, "_CloudPaletteLight", skyLighting.cloudLightColor.linear);
+            commands.SetComputeVectorParam(renderer, "_CloudReviewSelection", Shader.GetGlobalVector("_CloudReviewSelection"));
             commands.SetComputeFloatParam(renderer, "_CloudPaletteBlend", Mathf.Clamp01(skyLighting.cloudPaletteBlend));
 
             float fov = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);

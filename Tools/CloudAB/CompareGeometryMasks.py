@@ -7,6 +7,7 @@ This is a rendered Reference comparison, distinct from implicit edge probes.
 
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -62,7 +63,8 @@ def main():
     report = json.loads((root / "Report.json").read_text(encoding="utf-8-sig"))
     width, height = report["width"], report["height"]
     results = []
-    for pose in ("Near", "Wide"):
+    poses = list(dict.fromkeys(s["mode"].split("-", 1)[0] for s in report["shots"]))
+    for pose in poses:
         shots = [s for s in report["shots"] if s["mode"].startswith(pose + "-")]
         reference = next(s for s in shots if s["mode"] == pose + "-Reference")
         reference_t = read_transmission(root / reference["transmission"], (width, height), args.flip_reference)
@@ -72,14 +74,17 @@ def main():
             current_t = read_transmission(root / shot["transmission"], (width, height), args.flip_hybrid)
             for threshold in (0.25, 0.5, 0.75):
                 # Upper-half ROI excludes the continuous ocean/horizon from the cloud outline metric.
-                reference_mask = reference_t[: height // 2] < threshold
-                current_mask = current_t[: height // 2] < threshold
+                roi_height = height // 2
+                if pose in ("Hero", "Ocean"):
+                    roi_height = height
+                reference_mask = reference_t[:roi_height] < threshold
+                current_mask = current_t[:roi_height] < threshold
                 reference_edge, current_edge = contour(reference_mask), contour(current_mask)
                 values = np.concatenate((distances(current_edge, reference_edge), distances(reference_edge, current_edge)))
                 item = {
                     "mode": shot["mode"],
                     "thresholdT": threshold,
-                    "roi": [0, 0, width, height // 2],
+                    "roi": [0, 0, width, roi_height],
                     "referenceContourPixels": len(reference_edge),
                     "currentContourPixels": len(current_edge),
                     "measured": bool(len(values)),
@@ -96,7 +101,7 @@ def main():
                     )
                 results.append(item)
     output = {
-        "meaning": "Bidirectional nearest contour distances of physical T, pooled by contour pixels, in the upper-half ROI. Full scene clouds, not isolated hero geometry. Artificial ROI edges excluded. Reference half resolution and 8-bit T limit subpixel claims. No image registration or shape alignment.",
+        "meaning": "Hero/Ocean are independently rendered full-frame masks; other poses use the upper half of the full scene. Bidirectional nearest contour distances of physical T are pooled by contour pixels within each recorded ROI. Artificial ROI edges are excluded. Reference half resolution and 8-bit T limit subpixel claims. No image registration or shape alignment.",
         "completed": report["completed"],
         "flipReference": args.flip_reference,
         "flipHybrid": args.flip_hybrid,
@@ -113,6 +118,24 @@ def main():
 <script>const data=DATA,metrics=METRICS;const modes=['Smooth75','ScreenLod','Indirect','Adaptive2px','Adaptive1px','Filtered1px','FilteredHalfPx','Reference'];
 for(const id of ['left','right']){for(const mode of modes){const option=document.createElement('option');option.textContent=mode;document.querySelector('#'+id).append(option)}}document.querySelector('#left').value='Smooth75';document.querySelector('#right').value='Indirect';
 function update(){for(const [select,picture,result] of [['left','a','ra'],['right','b','rb']]){const mode=document.querySelector('#pose').value+'-'+document.querySelector('#'+select).value;const shot=data.shots.find(x=>x.mode===mode);document.querySelector('#'+picture).src=shot.image;document.querySelector('#'+result).textContent=JSON.stringify({pending:shot.pending,missing:shot.missing,finite:shot.finite,MiB:shot.bytes/1048576,contour:metrics.results.find(x=>x.mode===mode&&x.thresholdT===0.5),probe:shot.probe},null,2)}}for(const id of ['left','right','pose'])document.querySelector('#'+id).onchange=update;document.querySelector('#ref').onclick=()=>{document.querySelector('#left').value='Reference';update()};update();</script>"""
+    if "Hero" in poses:
+        template = template.replace('<option>Near</option><option>Wide</option>', ''.join('<option>' + pose + '</option>' for pose in poses))
+        template = template.replace("['Smooth75','ScreenLod','Indirect','Adaptive2px','Adaptive1px','Filtered1px','FilteredHalfPx','Reference']", json.dumps([s["mode"].split("-", 1)[1] for s in report["shots"] if s["mode"].startswith("Hero-")]))
+        template = template.replace("value='Smooth75'", "value='A-Baseline'").replace("value='Indirect'", "value='C-Corrected'")
+        template = template.replace('왼쪽 Smooth75 / 오른쪽 화면 LOD+간접 Dispatch가 기본입니다.', '왼쪽 A 기준선 / 오른쪽 C 변위 보정입니다.')
+        template = template.replace('윤곽 지표는 화면 상반부 T=0.5 경계의 양방향 픽셀 거리입니다.', 'Hero와 Ocean은 다른 구름을 제외한 전체 화면 T=0.5 경계입니다. All은 상반부 검사입니다.')
+    concepts = Path(__file__).resolve().parents[2] / "Docs/ArtReferences/FinalConcept"
+    if "Hero" in poses and concepts.is_dir():
+        (root / "ConceptArt").mkdir(exist_ok=True)
+        for name in ("Day.png", "Sunset.png", "Night.png"):
+            shutil.copyfile(concepts / name, root / "ConceptArt" / name)
+        gallery = '<h2>최종 스타일 기준</h2><p>사용자가 제공한 컨셉 아트 원본입니다. 구도가 달라 픽셀 일치 점수를 계산하지 않습니다. Reference는 형태 비교용입니다.</p><main>'
+        for name, label in (("Day.png", "낮"), ("Sunset.png", "석양"), ("Night.png", "밤")):
+            gallery += '<section style="width:33%">' + label + '<a href="ConceptArt/' + name + '"><img src="ConceptArt/' + name + '"></a></section>'
+        gallery += '</main>'
+        template = template.replace('<script>const data=', gallery + '<script>const data=')
+        encoding = report.get("imageEncoding", "Legacy capture: display transfer was not explicitly recorded")
+        template = template.replace('<h1>구름 곡면 비교</h1>', '<h1>구름 곡면 비교</h1><p>' + encoding + '</p>')
     template = template.replace("DATA", json.dumps(report)).replace("METRICS", json.dumps(output))
     (root / "Review.html").write_text(template, encoding="utf-8")
     print(root / "Review.html")

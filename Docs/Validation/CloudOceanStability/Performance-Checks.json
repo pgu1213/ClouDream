@@ -1,0 +1,791 @@
+{
+  "runtimeSourceSha256": "f19e323886e4305869aa4082eebdea4378129ccb4e1e2504da44ba32b82f7642",
+  "frameP95BudgetMs": 6.944444444444445,
+  "cloudMeanBudgetMs": 2,
+  "cloudP95BudgetMs": 3,
+  "memoryBudgetBytes": 134217728,
+  "builds": {
+    "Development": {
+      "buildGuid": "246a4087c507464da8c962d956f17009",
+      "runs": [
+        {
+          "file": "20261019-151319-0-Ocean-A-Before.json",
+          "sha256": "ca9986da956ed4642ce88bbdee57e89c5e7b19850cbe32eb30fb840b405f58fa",
+          "mode": "Ocean-A-Before",
+          "order": 0,
+          "wall": {
+            "samples": 3670,
+            "mean": 3.2698597306776436,
+            "p95": 4.726099967956543,
+            "p99": 6.83650016784668,
+            "maximum": 41.84870147705078
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3672,
+            "mean": 1.4039383006535948,
+            "p95": 2.147328,
+            "p99": 2.669568,
+            "maximum": 3.402752
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 350,
+          "maximumBytes": 134204432,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-1-Ocean-A-Stable.json",
+          "sha256": "e57718ad5dff1d6bc7b13620185c9aba1004535f2acfcf6702aaf43ced2653c9",
+          "mode": "Ocean-A-Stable",
+          "order": 1,
+          "wall": {
+            "samples": 3665,
+            "mean": 3.2746856763938603,
+            "p95": 4.676400184631348,
+            "p99": 6.990699768066406,
+            "maximum": 18.83489990234375
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3668,
+            "mean": 1.309097736095965,
+            "p95": 1.992704,
+            "p99": 2.49856,
+            "maximum": 3.1488
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 207,
+          "maximumBytes": 114173504,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-2-Ocean-G-Before.json",
+          "sha256": "7eefff0c9499909c88a0fc8369c35c01a718620689ca4cdac8c41b9f83542873",
+          "mode": "Ocean-G-Before",
+          "order": 2,
+          "wall": {
+            "samples": 3612,
+            "mean": 3.322696263541943,
+            "p95": 4.852099895477295,
+            "p99": 6.6528000831604,
+            "maximum": 28.680500030517578
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3615,
+            "mean": 1.4998532248962655,
+            "p95": 2.313216,
+            "p99": 2.857984,
+            "maximum": 3.792896
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 432,
+          "maximumBytes": 133966096,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-3-Ocean-G-Stable.json",
+          "sha256": "c1d09ffa2ec2bf15fac376a5d10b5f7dc699c06fcebd1914ccdb3ced72fb35ae",
+          "mode": "Ocean-G-Stable",
+          "order": 3,
+          "wall": {
+            "samples": 3646,
+            "mean": 3.2914383449007767,
+            "p95": 4.697700023651123,
+            "p99": 6.660299777984619,
+            "maximum": 20.739700317382812
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3649,
+            "mean": 1.3890819577966567,
+            "p95": 2.136064,
+            "p99": 2.679808,
+            "maximum": 3.618816
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 286,
+          "maximumBytes": 125848128,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-4-Ocean-G-Stable.json",
+          "sha256": "265ac411b98be6ee106ffc6365f0aed00c1f5e9b2243b31d1a50fe19cba1fb50",
+          "mode": "Ocean-G-Stable",
+          "order": 4,
+          "wall": {
+            "samples": 3589,
+            "mean": 3.343673500818076,
+            "p95": 4.828100204467773,
+            "p99": 6.922699928283691,
+            "maximum": 44.83449935913086
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3592,
+            "mean": 1.3988413006681515,
+            "p95": 2.14528,
+            "p99": 2.660352,
+            "maximum": 3.472384
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 300,
+          "maximumBytes": 119864768,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-5-Ocean-G-Before.json",
+          "sha256": "8372199d4189f0fa2c7176b75853e491f7157d1dd133f1d84044400e79944fe1",
+          "mode": "Ocean-G-Before",
+          "order": 5,
+          "wall": {
+            "samples": 3541,
+            "mean": 3.3890244590801832,
+            "p95": 4.858399868011475,
+            "p99": 6.647600173950195,
+            "maximum": 25.192899703979492
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3544,
+            "mean": 1.5197980316027089,
+            "p95": 2.398208,
+            "p99": 2.978816,
+            "maximum": 3.895296
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 448,
+          "maximumBytes": 134194448,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-6-Ocean-A-Stable.json",
+          "sha256": "b5bc57fc54f77f237140e26db225d1ac4c4c63cacc90c7e5e013f9ae46dd58a7",
+          "mode": "Ocean-A-Stable",
+          "order": 6,
+          "wall": {
+            "samples": 3669,
+            "mean": 3.2711951484729562,
+            "p95": 4.721700191497803,
+            "p99": 6.641499996185303,
+            "maximum": 44.28340148925781
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3671,
+            "mean": 1.323953338055026,
+            "p95": 2.020352,
+            "p99": 2.501632,
+            "maximum": 3.273728
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 256,
+          "maximumBytes": 114379296,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-7-Ocean-A-Before.json",
+          "sha256": "7552bea58083bde62dbfd86dffab08ae56b3b199b5e012e7f9f133394ccd0a1a",
+          "mode": "Ocean-A-Before",
+          "order": 7,
+          "wall": {
+            "samples": 3685,
+            "mean": 3.256790122118863,
+            "p95": 4.719399929046631,
+            "p99": 6.681700229644775,
+            "maximum": 23.5221004486084
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3688,
+            "mean": 1.3862722082429502,
+            "p95": 2.156544,
+            "p99": 2.681856,
+            "maximum": 3.94752
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 301,
+          "maximumBytes": 134111120,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-8-Ocean-A-Before.json",
+          "sha256": "ffc412c78c6314d3c976701b53449404ec5eea875f62a84462a63930a1a37514",
+          "mode": "Ocean-A-Before",
+          "order": 8,
+          "wall": {
+            "samples": 3678,
+            "mean": 3.2629765637741586,
+            "p95": 4.741399765014648,
+            "p99": 6.455900192260742,
+            "maximum": 20.747100830078125
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3680,
+            "mean": 1.4083650782608697,
+            "p95": 2.151424,
+            "p99": 2.669568,
+            "maximum": 3.693568
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 340,
+          "maximumBytes": 134169872,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-9-Ocean-A-Stable.json",
+          "sha256": "a60361e7d47950674d42c5565e0649843ee7e17bb479b62cfb6c2ba0baa6888e",
+          "mode": "Ocean-A-Stable",
+          "order": 9,
+          "wall": {
+            "samples": 3679,
+            "mean": 3.262146916166535,
+            "p95": 4.6631999015808105,
+            "p99": 6.417300224304199,
+            "maximum": 22.339399337768555
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3682,
+            "mean": 1.3244797566539925,
+            "p95": 2.0224,
+            "p99": 2.582528,
+            "maximum": 3.364864
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 251,
+          "maximumBytes": 112207792,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-10-Ocean-G-Before.json",
+          "sha256": "827e01ddf33096d0dd9a44735de6dcd6e500789f848dc35d72167a62921fe0c5",
+          "mode": "Ocean-G-Before",
+          "order": 10,
+          "wall": {
+            "samples": 3640,
+            "mean": 3.2969803570718557,
+            "p95": 4.804800033569336,
+            "p99": 6.464900016784668,
+            "maximum": 27.636199951171875
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3643,
+            "mean": 1.4982443919846282,
+            "p95": 2.353152,
+            "p99": 2.940928,
+            "maximum": 3.959808
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 447,
+          "maximumBytes": 134193040,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        },
+        {
+          "file": "20261019-151319-11-Ocean-G-Stable.json",
+          "sha256": "c4f0bc805b764f2e0d9b155ab1044377fb2ea6d16706c1bd35410e66c16a08d6",
+          "mode": "Ocean-G-Stable",
+          "order": 11,
+          "wall": {
+            "samples": 3593,
+            "mean": 3.3398774845368546,
+            "p95": 4.829100131988525,
+            "p99": 6.730100154876709,
+            "maximum": 19.346599578857422
+          },
+          "wallMissing": 0,
+          "cloudGpu": {
+            "samples": 3595,
+            "mean": 1.3808350887343535,
+            "p95": 2.219008,
+            "p99": 2.735104,
+            "maximum": 3.791872
+          },
+          "cloudGpuMissing": 0,
+          "frameGpuMissing": 260,
+          "maximumBytes": 122592320,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "cloudBudget": true
+          }
+        }
+      ],
+      "allRequiredChecksPassed": true
+    },
+    "Release": {
+      "buildGuid": "6e6a95b554d14608b7a289f10a4bbf5e",
+      "runs": [
+        {
+          "file": "20261019-151850-0-Ocean-A-Before.json",
+          "sha256": "8689d03c533f3ece623b15f77586c33aabb8d5561d81a60a8b9f664581cb2e5e",
+          "mode": "Ocean-A-Before",
+          "order": 0,
+          "wall": {
+            "samples": 3990,
+            "mean": 3.0078635567112975,
+            "p95": 4.587399959564209,
+            "p99": 5.855299949645996,
+            "maximum": 19.07229995727539
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3990,
+          "frameGpuMissing": 730,
+          "maximumBytes": 134127376,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-1-Ocean-A-Stable.json",
+          "sha256": "47063dd4bdfe40f5a630310b53b69133e087a271963131885c9284fdbdc74c54",
+          "mode": "Ocean-A-Stable",
+          "order": 1,
+          "wall": {
+            "samples": 3929,
+            "mean": 3.054284298441191,
+            "p95": 4.600299835205078,
+            "p99": 6.1057000160217285,
+            "maximum": 24.08289909362793
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3929,
+          "frameGpuMissing": 630,
+          "maximumBytes": 112230704,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-2-Ocean-G-Before.json",
+          "sha256": "777c676ac7489c8a7f4306f073bf9e97bf70f92812cbc09e7a6d3de430615573",
+          "mode": "Ocean-G-Before",
+          "order": 2,
+          "wall": {
+            "samples": 3615,
+            "mean": 3.319768684698503,
+            "p95": 4.935500144958496,
+            "p99": 6.585899829864502,
+            "maximum": 35.785499572753906
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3615,
+          "frameGpuMissing": 808,
+          "maximumBytes": 134146448,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-3-Ocean-G-Stable.json",
+          "sha256": "c2feb13404ab6b63fc6284f49d6af7f86dfbb0f6fcafb936c09ef0c69d293669",
+          "mode": "Ocean-G-Stable",
+          "order": 3,
+          "wall": {
+            "samples": 3718,
+            "mean": 3.2277400493621826,
+            "p95": 4.833600044250488,
+            "p99": 6.196800231933594,
+            "maximum": 22.655799865722656
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3718,
+          "frameGpuMissing": 698,
+          "maximumBytes": 122229984,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-4-Ocean-G-Stable.json",
+          "sha256": "9aedfcc96e37cc847b13566318a75bbb1ea86b5eb617d3a20d03d4fea8faab85",
+          "mode": "Ocean-G-Stable",
+          "order": 4,
+          "wall": {
+            "samples": 3620,
+            "mean": 3.3153270448768994,
+            "p95": 4.991300106048584,
+            "p99": 6.952199935913086,
+            "maximum": 29.516199111938477
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3620,
+          "frameGpuMissing": 886,
+          "maximumBytes": 122149072,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-5-Ocean-G-Before.json",
+          "sha256": "72ba312257efe9751b935516dd02cdca5805188aa93af83376f859eb73e50308",
+          "mode": "Ocean-G-Before",
+          "order": 5,
+          "wall": {
+            "samples": 3805,
+            "mean": 3.1538649673687487,
+            "p95": 4.915800094604492,
+            "p99": 5.983399868011475,
+            "maximum": 25.658899307250977
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3805,
+          "frameGpuMissing": 863,
+          "maximumBytes": 134212880,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-6-Ocean-A-Stable.json",
+          "sha256": "4a7e2a29df7375619375e3c51314d7c3c7d6a1abb313c16330cc81c79050751e",
+          "mode": "Ocean-A-Stable",
+          "order": 6,
+          "wall": {
+            "samples": 3978,
+            "mean": 3.0169788582532355,
+            "p95": 4.5725998878479,
+            "p99": 5.39709997177124,
+            "maximum": 21.23069953918457
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3978,
+          "frameGpuMissing": 653,
+          "maximumBytes": 120839184,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-7-Ocean-A-Before.json",
+          "sha256": "f3bad780521213cb088db5632e96dcc1f8f44eb573f0465db33793effb81b15f",
+          "mode": "Ocean-A-Before",
+          "order": 7,
+          "wall": {
+            "samples": 3977,
+            "mean": 3.017567061047054,
+            "p95": 4.6930999755859375,
+            "p99": 5.7779998779296875,
+            "maximum": 25.539899826049805
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3977,
+          "frameGpuMissing": 851,
+          "maximumBytes": 134173456,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-8-Ocean-A-Before.json",
+          "sha256": "33198b437b0c5f478391b24b4b95a0b63d3571ceb671908e33f3e6afdba93c64",
+          "mode": "Ocean-A-Before",
+          "order": 8,
+          "wall": {
+            "samples": 3992,
+            "mean": 3.006026725432199,
+            "p95": 4.626200199127197,
+            "p99": 5.463900089263916,
+            "maximum": 27.90920066833496
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3992,
+          "frameGpuMissing": 847,
+          "maximumBytes": 134208656,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-9-Ocean-A-Stable.json",
+          "sha256": "91a642197e7bc5f8dd098d8071ca1ebbe21d051795aa04d59f984956aad2b567",
+          "mode": "Ocean-A-Stable",
+          "order": 9,
+          "wall": {
+            "samples": 3836,
+            "mean": 3.1286355317011862,
+            "p95": 4.674499988555908,
+            "p99": 6.096399784088135,
+            "maximum": 33.132301330566406
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3836,
+          "frameGpuMissing": 681,
+          "maximumBytes": 117618496,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-10-Ocean-G-Before.json",
+          "sha256": "7eb4df292ca23ae743c6537b684abf75d48b13f36edbe00114d11f84ebe6778a",
+          "mode": "Ocean-G-Before",
+          "order": 10,
+          "wall": {
+            "samples": 3703,
+            "mean": 3.2409347600625265,
+            "p95": 4.834499835968018,
+            "p99": 6.0208001136779785,
+            "maximum": 20.622400283813477
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3703,
+          "frameGpuMissing": 856,
+          "maximumBytes": 134216208,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        },
+        {
+          "file": "20261019-151850-11-Ocean-G-Stable.json",
+          "sha256": "aa30c7d2f2e0837359a47d6d414cfc0d9bde1d1f123cf1f4517997f65c43b218",
+          "mode": "Ocean-G-Stable",
+          "order": 11,
+          "wall": {
+            "samples": 3751,
+            "mean": 3.199710369427914,
+            "p95": 4.886199951171875,
+            "p99": 5.82289981842041,
+            "maximum": 21.15570068359375
+          },
+          "wallMissing": 0,
+          "cloudGpu": null,
+          "cloudGpuMissing": 3751,
+          "frameGpuMissing": 733,
+          "maximumBytes": 123666960,
+          "checks": {
+            "completed": true,
+            "wallFinite": true,
+            "fhd": true,
+            "focused": true,
+            "noFallback": true,
+            "noMissing": true,
+            "noOverflow": true,
+            "memory": true,
+            "frameBudget": true
+          }
+        }
+      ],
+      "allRequiredChecksPassed": true
+    }
+  },
+  "passed": true,
+  "scope": "Development cloud GPU and Release whole-frame wall budget are separate judgments for this route. Release has no cloud GPU samples; missing timing is never interpreted as zero cost. GPU marker and pose streams are not paired."
+}

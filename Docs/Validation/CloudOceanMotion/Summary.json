@@ -1,0 +1,389 @@
+{
+  "runtimeSourceSha256": "3a39bdb2f4c53f49b903b67e3b97e2a5bd4e96f569f1f4e284db8976e7aa69b9",
+  "sourceVideoSha256": "f3592218affa3e02d3061689d4820848aa25a7687104cb5c9236e027a11bc265",
+  "meaning": "Slow ocean translation. Fixed 30Hz sample time; offline capture wall time is not performance evidence. All cases keep the same camera path and frozen input except their named intervention. Height/depth changes include real parallax and disocclusion; they are not an automatic artifact verdict. SurfaceOnly also locks mesh generation in the existing renderer, so that case explicitly names both interventions.",
+  "worldGeometryMetricsAvailable": false,
+  "warning": "These paths approximate the reported altitude and speed. The original camera's exact input/pose was not recorded. Screen brightness differences include normal motion and are not an automatic instability score.",
+  "cases": [
+    {
+      "name": "Moving-Frozen",
+      "warmFrames": 907,
+      "gridSwaps": 9,
+      "events": [
+        {
+          "frame": 10,
+          "seconds": 0.3333333432674408,
+          "cell": [
+            2,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 28,
+          "seconds": 0.9333333373069763,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 32,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": true
+        },
+        {
+          "frame": 44,
+          "seconds": 1.4666666984558105,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 46,
+          "seconds": 1.5333333015441895,
+          "cell": [
+            -2,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 53,
+          "seconds": 1.7666666507720947,
+          "cell": [
+            2,
+            0,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 59,
+          "seconds": 1.9666666984558105,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 160,
+          "seconds": 5.333333492279053,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 32,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": true
+        },
+        {
+          "frame": 172,
+          "seconds": 5.733333110809326,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": true
+        },
+        {
+          "frame": 177,
+          "seconds": 5.900000095367432,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        }
+      ],
+      "orderInversions": 6,
+      "maximumVolumeObjects": 0,
+      "maximumMissing": 0,
+      "maximumScreenLightDifference": 0.004174904432147741
+    },
+    {
+      "name": "Moving-SurfaceLocked",
+      "warmFrames": 114,
+      "gridSwaps": 0,
+      "events": [],
+      "orderInversions": 6,
+      "maximumVolumeObjects": 0,
+      "maximumMissing": 0,
+      "maximumScreenLightDifference": 0.0023489126469939947
+    },
+    {
+      "name": "Moving-Fixed16",
+      "warmFrames": 93,
+      "gridSwaps": 0,
+      "events": [],
+      "orderInversions": 13,
+      "maximumVolumeObjects": 0,
+      "maximumMissing": 0,
+      "maximumScreenLightDifference": 0.002551470650359988
+    },
+    {
+      "name": "Static-Frozen",
+      "warmFrames": 196,
+      "gridSwaps": 0,
+      "events": [],
+      "orderInversions": 0,
+      "maximumVolumeObjects": 0,
+      "maximumMissing": 0,
+      "maximumScreenLightDifference": 0.0
+    },
+    {
+      "name": "Static-SunOnly",
+      "warmFrames": 60,
+      "gridSwaps": 0,
+      "events": [],
+      "orderInversions": 0,
+      "maximumVolumeObjects": 0,
+      "maximumMissing": 0,
+      "maximumScreenLightDifference": 0.0008473861962556839
+    },
+    {
+      "name": "Static-WindOnly",
+      "warmFrames": 60,
+      "gridSwaps": 0,
+      "events": [],
+      "orderInversions": 0,
+      "maximumVolumeObjects": 0,
+      "maximumMissing": 0,
+      "maximumScreenLightDifference": 2.49822096520802e-05
+    },
+    {
+      "name": "Moving-SunWind",
+      "warmFrames": 60,
+      "gridSwaps": 13,
+      "events": [
+        {
+          "frame": 10,
+          "seconds": 0.3333333432674408,
+          "cell": [
+            2,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 28,
+          "seconds": 0.9333333373069763,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 32,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": true
+        },
+        {
+          "frame": 37,
+          "seconds": 1.2333333492279053,
+          "cell": [
+            -2,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 44,
+          "seconds": 1.4666666984558105,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 46,
+          "seconds": 1.5333333015441895,
+          "cell": [
+            2,
+            0,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 57,
+          "seconds": 1.899999976158142,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 71,
+          "seconds": 2.366666555404663,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": true
+        },
+        {
+          "frame": 89,
+          "seconds": 2.9666666984558105,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 131,
+          "seconds": 4.366666793823242,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": true
+        },
+        {
+          "frame": 135,
+          "seconds": 4.5,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 158,
+          "seconds": 5.266666889190674,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        },
+        {
+          "frame": 167,
+          "seconds": 5.566666603088379,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": true
+        },
+        {
+          "frame": 173,
+          "seconds": 5.766666889190674,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "requested": 32,
+          "completedDifferentFromCurrentPlan": false
+        }
+      ],
+      "orderInversions": 6,
+      "maximumVolumeObjects": 0,
+      "maximumMissing": 0,
+      "maximumScreenLightDifference": 0.003340549999848008
+    }
+  ]
+}

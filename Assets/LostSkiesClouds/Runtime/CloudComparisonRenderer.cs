@@ -44,6 +44,12 @@ namespace ClouDream.LostSkies
             throw new NotSupportedException("This representation has no indirect mesh geometry probe.");
         }
 
+        /// <summary>운해 메시를 제공하는 표현만 전환 끝점의 독립 GPU 검사를 지원합니다.</summary>
+        public virtual CloudOceanMorphProbe ProbeOceanMorph(Vector3Int cell)
+        {
+            throw new NotSupportedException("This representation has no ocean morph probe.");
+        }
+
         /// <summary>두 번째 진단 렌더에서만 rim·공기 원근을 제외합니다. 기본 기록은 최종 표현을 유지합니다.</summary>
         protected void BindDiagnostics(MaterialPropertyBlock properties)
         {

@@ -66,7 +66,7 @@ float2 ConceptOceanHeight(float2 position)
 }
 
 // 시드·회전·로브를 기존 공유 생성기로 평가하고 같은 지지 타원체로 제한합니다.
-ConceptShapeSample HybridSkyBody(float3 position)
+ConceptShapeSample HybridSkyBodyRaw(float3 position)
 {
     ConceptShapeSample result = ConceptEmptySample();
     int2 cell = (int2)_HybridObject.yz;
@@ -91,10 +91,17 @@ ConceptShapeSample HybridSkyBody(float3 position)
     result.distance = ConceptSkyBodyFields(local, radius, cell, true, result.characteristicSize, macroField);
     float edge = clamp(_StyleShape.x * result.characteristicSize, 6, 70);
     result.boundaryField = ConceptEllipsoidField(local, radius) + edge;
-    result.distance = max(result.distance, result.boundaryField);
     result.detailMask = lerp(0.72, 1, CellRandom(cell, 226));
     result.densityMultiplier = _SkyPlacement.w;
     return result;
+}
+
+// 생성용 정적 등가면은 기존 지지 영역을 유지합니다. 실제 Reference 밀도의 지지는 변위 뒤에 적용됩니다.
+ConceptShapeSample HybridSkyBody(float3 position)
+{
+    ConceptShapeSample sample = HybridSkyBodyRaw(position);
+    sample.distance = max(sample.distance, sample.boundaryField);
+    return sample;
 }
 
 // 셀의 큰 형태를 샘플링합니다. RGBA = 미터 스칼라, 크기, 변위 마스크, 기본 밀도 배수입니다.
@@ -121,6 +128,18 @@ float4 HybridBaseField(float3 position)
 
 Texture3D<float4> _HybridField;
 
+// x: 부모 격자 연결 여부, y: 부모 격자, z: 세밀한 메시의 비중입니다. 생성 커널은 항상 비활성입니다.
+float4 _HybridOceanTransition;
+Texture3D<float4> _HybridOceanParentField;
+
+// 전환하는 두 표현은 같은 도메인과 현재 바람을 사용합니다. 부모 필드도 텍셀 중심으로 읽습니다.
+float4 HybridReadOceanParentField(float3 position)
+{
+    float3 relative = (position - HybridRegionMinimum()) / HybridRegionSize();
+    float grid = _HybridOceanTransition.y;
+    return _HybridOceanParentField.SampleLevel(sampler_linear_clamp, (relative * grid + 0.5) / (grid + 1), 0);
+}
+
 // 미터 좌표를 텍셀 중심에 맞춰 읽습니다. 외부는 빈 공간이며 clamp로 구름을 연장하지 않습니다.
 float4 HybridReadField(float3 position)
 {
@@ -140,7 +159,12 @@ float4 HybridReadField(float3 position)
     }
 
     float side = _HybridObject.w + 1;
-    return _HybridField.SampleLevel(sampler_linear_clamp, (relative * _HybridObject.w + 0.5) / side, 0);
+    float4 field = _HybridField.SampleLevel(sampler_linear_clamp, (relative * _HybridObject.w + 0.5) / side, 0);
+    if (_HybridObject.x < 0.5 && _HybridOceanTransition.x > 0.5)
+    {
+        field = lerp(HybridReadOceanParentField(position), field, _HybridOceanTransition.z);
+    }
+    return field;
 }
 
 // 바람은 노이즈 좌표만 이동합니다. 전체 구름 몸체의 강체 이동으로 바꾸지 않습니다.
@@ -165,6 +189,19 @@ float HybridDisplacementForKind(float3 position, float4 sample, float kind)
 float HybridDisplacement(float3 position, float4 sample)
 {
     return HybridDisplacementForKind(position, sample, _HybridObject.x);
+}
+
+// 오프라인 잔차 검사는 원래 상층의 '몸체 변위 후 지지 경계' 순서까지 재현해 캐시 보간 오차와 구분합니다.
+float HybridAnalyticDisplacedScalar(float3 position)
+{
+    if (_HybridObject.x > 0.5 && _HybridObject.x < 1.5)
+    {
+        ConceptShapeSample sample = HybridSkyBodyRaw(position);
+        float4 field = float4(sample.distance, sample.characteristicSize, sample.detailMask, sample.densityMultiplier);
+        return max(sample.distance + HybridDisplacement(position, field), sample.boundaryField);
+    }
+    float4 field = HybridBaseField(position);
+    return field.x + HybridDisplacement(position, field);
 }
 
 // 동일한 큰 형태와 변위에서 부드러운 밀도를 계산합니다. 스칼라를 구 추적 거리로 사용하지 않습니다.
@@ -196,6 +233,10 @@ float HybridDensity(float3 position)
 float3 HybridNormal(float3 position)
 {
     float3 step = max(2, HybridRegionSize() / max(16, _HybridObject.w));
+    if (_HybridObject.x < 0.5 && _HybridOceanTransition.x > 0.5)
+    {
+        step = lerp(max(2, HybridRegionSize() / _HybridOceanTransition.y), step, _HybridOceanTransition.z);
+    }
     float3 gradient;
     gradient.x = (HybridReadField(position + float3(step.x, 0, 0)).x
         - HybridReadField(position - float3(step.x, 0, 0)).x) / (2 * step.x);
@@ -318,5 +359,7 @@ float HybridOceanEdgeHeight(float2 position)
 
     return HybridOceanDeformedHeight(position);
 }
+
+#include "CloudHybridDeformation.hlsl"
 
 #endif

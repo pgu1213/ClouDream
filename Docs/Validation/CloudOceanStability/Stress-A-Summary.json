@@ -1,0 +1,624 @@
+{
+  "runtimeSourceSha256": "6f62b0b473d86109eab0430309ca6ffa14d3be426ce54daecb4a1e6ad5e63171",
+  "cases": [
+    {
+      "name": "Moving-Frozen",
+      "frames": 1801,
+      "warmFrames": 1042,
+      "gridChanges": 43,
+      "events": [
+        {
+          "frame": 22,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 69,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 101,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 64,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 151,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 160,
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "before": 32,
+          "after": 64,
+          "planned": 64,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 285,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 341,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 382,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 399,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 399,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 407,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 527,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 581,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 622,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 639,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 640,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 647,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 766,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 821,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 862,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 879,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 879,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 887,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1007,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1061,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1102,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1117,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1117,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1125,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1247,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1301,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1342,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1358,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1358,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1366,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1487,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1541,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1582,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1598,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1598,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1606,
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1727,
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "before": 16,
+          "after": 32,
+          "planned": 32,
+          "morph": true,
+          "fineWeight": 0.0,
+          "displayDifferentFromPlan": false
+        },
+        {
+          "frame": 1781,
+          "cell": [
+            -1,
+            -1,
+            0
+          ],
+          "before": 32,
+          "after": 16,
+          "planned": 16,
+          "morph": false,
+          "fineWeight": 1.0,
+          "displayDifferentFromPlan": false
+        }
+      ],
+      "rapidReturnsWithin200ms": 0,
+      "displayChangesDifferentFromPlan": 0,
+      "morphFrames": 309,
+      "maximumMissing": 0,
+      "maximumVolumeObjects": 0,
+      "discardedJobs": 7,
+      "emergencyReleases": 0,
+      "maximumBytes": 110137760,
+      "maximumScreenDifference": 0.0028465345967561007
+    }
+  ]
+}

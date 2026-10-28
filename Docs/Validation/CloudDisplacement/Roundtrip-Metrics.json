@@ -1,0 +1,466 @@
+{
+  "meaning": "Frozen time/wind/sun. A/G forward and reverse orbit pairs at identical poses. This tests rendered path dependence; it is not adjacent-frame world-point reprojection or performance evidence.",
+  "runtimeSourceSha256": "3a39bdb2f4c53f49b903b67e3b97e2a5bd4e96f569f1f4e284db8976e7aa69b9",
+  "completed": true,
+  "results": [
+    {
+      "mode": "A",
+      "pairs": [
+        {
+          "pose": 0,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.004472491331398487,
+          "p95OpaqueDisplayRgbDifference": 0.016993463039398193
+        },
+        {
+          "pose": 1,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0017621814040467143,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 2,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0018894707318395376,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 3,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0019697309471666813,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 4,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0019802034366875887,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 5,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.002009548479691148,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 6,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0020689992234110832,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 7,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.002145645208656788,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 8,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.002131858840584755,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 9,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0021077855490148067,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 10,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.002132309367880225,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 11,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0022008062805980444,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 12,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0022187219001352787,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 13,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0021890802308917046,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 14,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0021667603868991137,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 15,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0021134219132363796,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 16,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.002039106097072363,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 17,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.002079178113490343,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 18,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.00211771996691823,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 19,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.002022520639002323,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 20,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0018889757338911295,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 21,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0017064778367057443,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 22,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0016468517715111375,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 23,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0016726984176784754,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 24,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0017030369490385056,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 25,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0017129029147326946,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 26,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0017369966953992844,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 27,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0017243180191144347,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 28,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.001700467779301107,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 29,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0016726666362956166,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 30,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.004540831781923771,
+          "p95OpaqueDisplayRgbDifference": 0.016993463039398193
+        }
+      ],
+      "allPairsCaptured": true,
+      "maximumMissing": 0,
+      "maximumPending": 3,
+      "allOutputsFinite": true,
+      "maximumBytes": 69862016,
+      "meanMaskDifferenceFraction": 0.0,
+      "maximumMaskDifferenceFraction": 0.0
+    },
+    {
+      "mode": "G",
+      "pairs": [
+        {
+          "pose": 0,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0025319899432361126,
+          "p95OpaqueDisplayRgbDifference": 0.010457515716552734
+        },
+        {
+          "pose": 1,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0009435274405404925,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 2,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0023096781224012375,
+          "p95OpaqueDisplayRgbDifference": 0.013071894645690918
+        },
+        {
+          "pose": 3,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0029863177333027124,
+          "p95OpaqueDisplayRgbDifference": 0.0156862735748291
+        },
+        {
+          "pose": 4,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.003183566266670823,
+          "p95OpaqueDisplayRgbDifference": 0.016993463039398193
+        },
+        {
+          "pose": 5,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0032210650388151407,
+          "p95OpaqueDisplayRgbDifference": 0.016993463039398193
+        },
+        {
+          "pose": 6,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011231948155909777,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 7,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011671521933749318,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 8,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011403554817661643,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 9,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011201705783605576,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 10,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011307568056508899,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 11,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011648022336885333,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 12,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.001169367809779942,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 13,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011400477960705757,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 14,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011148144258186221,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 15,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.001089493976905942,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 16,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0018401494016870856,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 17,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.002003426430746913,
+          "p95OpaqueDisplayRgbDifference": 0.009150326251983643
+        },
+        {
+          "pose": 18,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0017183060990646482,
+          "p95OpaqueDisplayRgbDifference": 0.006535947322845459
+        },
+        {
+          "pose": 19,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0015298054786399007,
+          "p95OpaqueDisplayRgbDifference": 0.006535947322845459
+        },
+        {
+          "pose": 20,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011357933981344104,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 21,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011117736576125026,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 22,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0010403862688690424,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 23,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0010701203718781471,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 24,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011057195952162147,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 25,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011135614477097988,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 26,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0012840094277635217,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 27,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0014043885748833418,
+          "p95OpaqueDisplayRgbDifference": 0.006535947322845459
+        },
+        {
+          "pose": 28,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0011506197042763233,
+          "p95OpaqueDisplayRgbDifference": 0.005228757858276367
+        },
+        {
+          "pose": 29,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.0016192453913390636,
+          "p95OpaqueDisplayRgbDifference": 0.00784313678741455
+        },
+        {
+          "pose": 30,
+          "maskDifferenceFraction": 0.0,
+          "meanTransmissionDifference": 0.0,
+          "meanOpaqueDisplayRgbDifference": 0.003802361898124218,
+          "p95OpaqueDisplayRgbDifference": 0.0156862735748291
+        }
+      ],
+      "allPairsCaptured": true,
+      "maximumMissing": 0,
+      "maximumPending": 4,
+      "allOutputsFinite": true,
+      "maximumBytes": 68487680,
+      "meanMaskDifferenceFraction": 0.0,
+      "maximumMaskDifferenceFraction": 0.0
+    }
+  ],
+  "acceptance": "Not an artistic pass or subpixel guarantee. Display RGB is sRGB; T remains linear. Inspect the continuous sequence and paired results."
+}

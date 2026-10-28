@@ -1,0 +1,6 @@
+{"inputSRGB":0.5,"meaning":"x=single SetColor conversion; y=double conversion; z=SetVector after Color without Clear; w=cleared linear Vector binding","values":{
+    "x": 0.21404114365577698,
+    "y": 0.037649478763341904,
+    "z": 0.037649478763341904,
+    "w": 0.21404114365577698
+}}

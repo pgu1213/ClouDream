@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
@@ -39,12 +39,16 @@ namespace ClouDream.LostSkies.Editor
             public int width = 1280;
             public int height = 720;
             public float hour;
+            public string runtimeSourceSha256;
+            public string imageEncoding = "sRGB PNG from linear HDRP final target; physical transmission stays linear";
             public List<Shot> shots = new List<Shot>();
         }
 
         public static bool Running { get; private set; }
 
         public static string Status { get; private set; } = "Idle";
+
+        public static float StudyHour = 12f;
 
         private static CloudHybridSwitch routing;
         private static CloudTimeOfDayController clock;
@@ -67,10 +71,40 @@ namespace ClouDream.LostSkies.Editor
         private static double started;
         private static Report report;
         private static string folder;
-        private static readonly string[] names = { "Smooth75", "ScreenLod", "Indirect", "Adaptive2px", "Adaptive1px", "Filtered1px", "FilteredHalfPx", "Reference" };
+        private static readonly string[] originalNames = { "Smooth75", "ScreenLod", "Indirect", "Adaptive2px", "Adaptive1px", "Filtered1px", "FilteredHalfPx", "Reference" };
+
+        private static bool displacementStudy;
+        private static Vector4 oldSelection;
+        private static readonly string[] studyNames = { "A-Baseline", "B-Adaptive1", "C-Corrected", "D-CorrectedTwoStage", "E-ThicknessLight", "F-ConceptArt", "G-Combined", "Reference" };
+
+        private static string[] names
+        {
+            get
+            {
+                if (displacementStudy)
+                {
+                    return studyNames;
+                }
+                return originalNames;
+            }
+        }
+
+        /// <summary>기존 전체 장면 검사를 유지합니다.</summary>
+        public static string Begin()
+        {
+            displacementStudy = false;
+            return BeginInternal();
+        }
+
+        /// <summary>같은 근거리 포즈에서 대표 구름/운해/전체를 분리해 A/B/C/D와 Reference를 기록합니다.</summary>
+        public static string BeginDisplacementStudy()
+        {
+            displacementStudy = true;
+            return BeginInternal();
+        }
 
         /// <summary>Play 복사본과 입력 상태를 보관하고 두 포즈의 8가지 실제 화면 기록을 예약합니다.</summary>
-        public static string Begin()
+        private static string BeginInternal()
         {
             if (!Application.isPlaying || Running)
             {
@@ -83,6 +117,7 @@ namespace ClouDream.LostSkies.Editor
             panel = routing.GetComponent<CloudComparisonPanel>();
             input = routing.GetComponent<CloudTimeOfDayInput>();
             flight = camera.GetComponent<ClouDream.CloudSeaFlight>();
+            oldSelection = Shader.GetGlobalVector("_CloudReviewSelection");
             oldTarget = camera.targetTexture;
             oldPosition = camera.transform.position;
             oldRotation = camera.transform.rotation;
@@ -107,13 +142,19 @@ namespace ClouDream.LostSkies.Editor
                 flight.enabled = false;
                 input.enabled = false;
                 clock.autoAdvance = false;
-                clock.SetTime(12f);
+                float hour = 12f;
+                if (displacementStudy)
+                {
+                    hour = StudyHour;
+                }
+                clock.SetTime(hour);
                 Time.timeScale = 0f;
                 Application.runInBackground = true;
                 routing.Reference.useSimulationTimeOverride = true;
                 routing.Reference.simulationTimeOverride = 0f;
                 report = new Report();
                 report.hour = clock.TimeOfDay;
+                report.runtimeSourceSha256 = CloudHybridTools.RuntimeHash();
                 folder = "Screenshots/CloudGeometry/Review-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 Directory.CreateDirectory(folder);
                 target = new RenderTexture(report.width, report.height, 24, RenderTextureFormat.ARGBHalf);
@@ -157,15 +198,40 @@ namespace ClouDream.LostSkies.Editor
             {
                 quality.geometryErrorPixels = 0.5f;
             }
+            if (displacementStudy)
+            {
+                quality.SetDisplacementStudy(Mathf.Min(mode, 3));
+                if (mode >= 4)
+                {
+                    int geometry = 2;
+                    if (mode == 6)
+                    {
+                        geometry = 3;
+                    }
+                    quality.SetDisplacementStudy(geometry);
+                    quality.volumeInspiredSurface = true;
+                    quality.conceptArtPalette = mode >= 5;
+                }
+                Vector4 selection = Vector4.zero;
+                if (shotIndex / names.Length == 0)
+                {
+                    selection = new Vector4(1f, 0f, -1f, 0f);
+                }
+                if (shotIndex / names.Length == 1)
+                {
+                    selection.x = 2f;
+                }
+                Shader.SetGlobalVector("_CloudReviewSelection", selection);
+            }
             CloudComparisonView view = CloudComparisonView.Full;
-            if (mode == 7)
+            if (mode == names.Length - 1)
             {
                 view = CloudComparisonView.Reference;
             }
             routing.SetComparison(CloudComparisonVariant.HybridA, view);
             Vector3 direction = new Vector3(2940f, 0f, -1700f).normalized;
             float distance = 3400f;
-            if (shotIndex >= names.Length)
+            if (!displacementStudy && shotIndex >= names.Length)
             {
                 distance = 10000f;
             }
@@ -177,6 +243,16 @@ namespace ClouDream.LostSkies.Editor
             camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
             warm = 0;
             started = EditorApplication.timeSinceStartup;
+        }
+
+        /// <summary>기존 두 포즈와 새 세 가지 분리 검사의 샷 수를 구합니다.</summary>
+        private static int TotalShots()
+        {
+            if (displacementStudy)
+            {
+                return names.Length * 3;
+            }
+            return names.Length * 2;
         }
 
         /// <summary>실제 생성이 안정된 뒤 캡처합니다. 준비 실패를 빈 이미지의 성공으로 기록하지 않습니다.</summary>
@@ -191,8 +267,8 @@ namespace ClouDream.LostSkies.Editor
                 camera.Render();
                 warm++;
                 int mode = shotIndex % names.Length;
-                Status = shotIndex + "/16 " + names[mode] + " / " + routing.Hybrid.Status;
-                if (warm < 20 || (mode != 7 && (routing.Hybrid.Pending > 0 || routing.Hybrid.Missing > 0)))
+                Status = shotIndex + "/" + TotalShots() + " " + names[mode] + " / " + routing.Hybrid.Status;
+                if (warm < 20 || (mode != names.Length - 1 && (routing.Hybrid.Pending > 0 || routing.Hybrid.Missing > 0 || !CountsReady())))
                 {
                     if (EditorApplication.timeSinceStartup - started > 120)
                     {
@@ -202,7 +278,7 @@ namespace ClouDream.LostSkies.Editor
                 }
                 Capture(mode);
                 shotIndex++;
-                if (shotIndex == 16)
+                if (shotIndex == TotalShots())
                 {
                     report.completed = true;
                     WriteReport();
@@ -222,14 +298,39 @@ namespace ClouDream.LostSkies.Editor
             }
         }
 
+        /// <summary>런타임 ready와 비동기 진단 수신을 구분합니다. 캡처 도구만 메타데이터 수신을 기다립니다.</summary>
+        private static bool CountsReady()
+        {
+            foreach (CloudMeshDiagnostic mesh in routing.Hybrid.ReadMeshDiagnostics())
+            {
+                if (!mesh.proxy && !mesh.countsAvailable)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>합성된 색, 실제 투과율, 준비 상태, 원식 투영 표본을 동일 포즈에서 기록합니다.</summary>
         private static void Capture(int mode)
         {
             Shot shot = new Shot();
             string prefix = "Near-";
-            if (shotIndex >= names.Length)
+            if (!displacementStudy && shotIndex >= names.Length)
             {
                 prefix = "Wide-";
+            }
+            if (displacementStudy)
+            {
+                prefix = "Hero-";
+                if (shotIndex / names.Length == 1)
+                {
+                    prefix = "Ocean-";
+                }
+                if (shotIndex / names.Length == 2)
+                {
+                    prefix = "All-";
+                }
             }
             shot.mode = prefix + names[mode];
             shot.quality = JsonUtility.ToJson(routing.Hybrid.quality);
@@ -240,30 +341,24 @@ namespace ClouDream.LostSkies.Editor
             shot.bytes = routing.Hybrid.Bytes;
             shot.image = shot.mode + ".png";
             shot.transmission = shot.mode + "-T.png";
-            Texture2D image = new Texture2D(report.width, report.height, TextureFormat.RGB24, false, true);
-            RenderTexture previous = RenderTexture.active;
-            try
-            {
-                RenderTexture.active = target;
-                image.ReadPixels(new Rect(0, 0, report.width, report.height), 0, 0);
-                image.Apply();
-                File.WriteAllBytes(Path.Combine(folder, shot.image), image.EncodeToPNG());
-            }
-            finally
-            {
-                RenderTexture.active = previous;
-                UnityEngine.Object.DestroyImmediate(image);
-            }
+            CloudDisplayCapture.Save(target, Path.Combine(folder, shot.image));
             RenderTexture transmission = routing.Hybrid.LastOutput;
-            if (mode == 7)
+            if (mode == names.Length - 1)
             {
                 transmission = routing.Reference.LastTransmittance;
             }
-            SaveTransmission(transmission, mode == 7, shot);
-            if (mode != 7)
+            SaveTransmission(transmission, mode == names.Length - 1, shot);
+            if (mode != names.Length - 1)
             {
                 shot.meshes = routing.Hybrid.ReadMeshDiagnostics();
-                shot.probe = routing.Hybrid.ProbeGeometry(new Vector3Int(0, -1, 1));
+                if (!displacementStudy || shotIndex / names.Length != 1)
+                {
+                    shot.probe = routing.Hybrid.ProbeGeometry(new Vector3Int(0, -1, 1));
+                    if (shot.probe.triangles == 0 || !shot.probe.finiteAndDeterministic)
+                    {
+                        throw new InvalidOperationException("The isolated hero has no valid settled GPU geometry.");
+                    }
+                }
             }
             report.shots.Add(shot);
             WriteReport();
@@ -318,8 +413,13 @@ namespace ClouDream.LostSkies.Editor
         private static void WriteReport()
         {
             File.WriteAllText(Path.Combine(folder, "Report.json"), JsonUtility.ToJson(report, true));
-            Directory.CreateDirectory("Docs/Validation/CloudGeometry");
-            File.WriteAllText("Docs/Validation/CloudGeometry/Review.json", JsonUtility.ToJson(report, true));
+            string directory = "Docs/Validation/CloudGeometry";
+            if (displacementStudy)
+            {
+                directory = "Docs/Validation/CloudDisplacement";
+            }
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "Review.json"), JsonUtility.ToJson(report, true));
         }
 
         /// <summary>사용자 Play 종료도 같은 복원 경로를 거칩니다.</summary>
@@ -343,6 +443,7 @@ namespace ClouDream.LostSkies.Editor
                 return;
             }
             Running = false;
+            Shader.SetGlobalVector("_CloudReviewSelection", oldSelection);
             JsonUtility.FromJsonOverwrite(oldQuality, routing.Hybrid.quality);
             routing.Reference.useSimulationTimeOverride = oldOverride;
             routing.Reference.simulationTimeOverride = oldTime;

@@ -1,4 +1,4 @@
-#ifndef CLOUD_HYBRID_ADAPTIVE_INCLUDED
+﻿#ifndef CLOUD_HYBRID_ADAPTIVE_INCLUDED
 #define CLOUD_HYBRID_ADAPTIVE_INCLUDED
 
 // 생성 시작 카메라를 고정합니다. 한 메시의 여러 생성 프레임이 서로 다른 분할 결정을 내리지 않습니다.
@@ -6,6 +6,7 @@ float4 _AdaptiveCamera;
 float4 _AdaptiveForward; // xyz forward, w full-resolution pixel focal length
 float4 _AdaptiveSettings; // x error pixels, y work start, z triangles per job
 int _HybridAdaptiveEnabled;
+int _HybridAdaptiveLevels;
 
 // SDF 보폭 대신 부호 구간을 구성할 방향만 얻습니다. 원식의 4표본이며 화면과 무관합니다.
 float3 AdaptiveFieldNormal(float3 position)
@@ -101,10 +102,36 @@ float AdaptivePixelDifference(float3 first, float3 second)
 float AdaptiveEdgeError(float3 a, float3 b, float3 na, float3 nb, float3 midpoint, float3 normal)
 {
     float3 linearPoint = (a + b) * 0.5;
-    float3 da = a - na * HybridDisplacement(a, HybridBaseField(a));
-    float3 db = b - nb * HybridDisplacement(b, HybridBaseField(b));
-    float3 dm = midpoint - normal * HybridDisplacement(midpoint, HybridBaseField(midpoint));
+    if (_HybridDeformation.x < 0.5)
+    {
+        float3 da = a - na * HybridDisplacement(a, HybridBaseField(a));
+        float3 db = b - nb * HybridDisplacement(b, HybridBaseField(b));
+        float3 dm = midpoint - normal * HybridDisplacement(midpoint, HybridBaseField(midpoint));
+        return max(AdaptivePixelDifference(linearPoint, midpoint), AdaptivePixelDifference((da + db) * 0.5, dm));
+    }
+    float3 da = HybridDeformVertex(a, na);
+    float3 db = HybridDeformVertex(b, nb);
+    float3 dm = HybridDeformVertex(midpoint, normal);
     return max(AdaptivePixelDifference(linearPoint, midpoint), AdaptivePixelDifference((da+db)*0.5, dm));
+}
+
+// 2차 후보는 전방 접선 면과 같은 필드의 비가림 후보로 좁힙니다. 실제 깊이 검사와 같은 보장은 아닙니다.
+bool AdaptiveVisibleCandidate(float3 position, float3 normal, float extent)
+{
+    float3 actual = HybridDeformVertex(position, normal);
+    float3 delta = actual - _AdaptiveCamera.xyz;
+    float3 ray = normalize(delta);
+    if (dot(delta, _AdaptiveForward.xyz) <= 100 || dot(normal, ray) > 0.25)
+    {
+        return false;
+    }
+    float step = max(32, extent);
+    if (HybridCorrectionScalar(actual - ray * step) < -8
+        && HybridCorrectionScalar(actual - ray * step * 2) < -8)
+    {
+        return false;
+    }
+    return true;
 }
 
 #endif

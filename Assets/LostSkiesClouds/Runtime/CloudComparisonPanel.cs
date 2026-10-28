@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -234,6 +234,8 @@ namespace ClouDream.LostSkies
             quality.packedMesh = GUILayout.Toggle(quality.packedMesh, "A packed triangles 36B (baseline 72B)");
             quality.vertexMacroOcclusion = GUILayout.Toggle(quality.vertexMacroOcclusion, "A shared vertex macro occlusion");
             quality.lodHysteresis = GUILayout.Toggle(quality.lodHysteresis, "A distance LOD hysteresis");
+            quality.stableMeshStreaming = GUILayout.Toggle(quality.stableMeshStreaming, "Stable actual LOD / reject obsolete jobs");
+            quality.oceanLodMorph = GUILayout.Toggle(quality.oceanLodMorph, "Ocean parent-surface geomorph (0.4s)");
             quality.meshLodDebug = GUILayout.Toggle(quality.meshLodDebug, "Actual LOD: green 64 / yellow 32 / blue 16 / red budget downgrade");
             if (GUILayout.Button("Save actual visible mesh LOD / triangle counts"))
             {
@@ -316,6 +318,7 @@ namespace ClouDream.LostSkies
                 }
                 validation.surfaceSuite = false;
                 validation.proposalSuite = false;
+                validation.displacementSuite = false;
                 validation.geometrySuite = false;
                 validation.Begin();
             }
@@ -329,6 +332,7 @@ namespace ClouDream.LostSkies
                 }
                 validation.surfaceSuite = true;
                 validation.proposalSuite = false;
+                validation.displacementSuite = false;
                 validation.geometrySuite = false;
                 validation.Begin();
             }
@@ -342,6 +346,7 @@ namespace ClouDream.LostSkies
                 }
                 validation.proposalSuite = true;
                 validation.surfaceSuite = false;
+                validation.displacementSuite = false;
                 validation.geometrySuite = false;
                 validation.outputDirectory = "Screenshots/CloudProposal-Orbit";
                 validation.Begin();
@@ -358,6 +363,7 @@ namespace ClouDream.LostSkies
                 {
                     validation = gameObject.AddComponent<CloudOrbitValidation>();
                 }
+                validation.displacementSuite = false;
                 validation.geometrySuite = true;
                 validation.proposalSuite = false;
                 validation.surfaceSuite = false;
@@ -374,8 +380,39 @@ namespace ClouDream.LostSkies
             GeometryPresetButton("Filtered", 4);
             GUILayout.EndHorizontal();
             quality.geometryErrorPixels = GUILayout.HorizontalSlider(quality.geometryErrorPixels, 0.5f, 2f);
-            GUILayout.Label("Geometry threshold " + quality.geometryErrorPixels.ToString("0.00") + " full-resolution px (one subdivision level)");
+            GUILayout.Label("Geometry threshold " + quality.geometryErrorPixels.ToString("0.00") + " full-resolution px / stages " + quality.adaptiveLevels);
             quality.curvatureFilteredNormals = GUILayout.Toggle(quality.curvatureFilteredNormals, "World-space macro/detail disagreement filter");
+            if (GUILayout.Button("Record A / C / thickness / concept Orbit"))
+            {
+                StopOrbit();
+                CloudOrbitValidation validation = GetComponent<CloudOrbitValidation>();
+                if (validation == null)
+                {
+                    validation = gameObject.AddComponent<CloudOrbitValidation>();
+                }
+                validation.displacementSuite = true;
+                validation.geometrySuite = false;
+                validation.proposalSuite = false;
+                validation.surfaceSuite = false;
+                validation.outputDirectory = "Screenshots/CloudDisplacement-Orbit";
+                validation.Begin();
+            }
+            GUILayout.Label("Displaced-field study / same palette and camera");
+            GUILayout.BeginHorizontal();
+            DisplacementButton("A baseline", 0);
+            DisplacementButton("B old adaptive", 1);
+            DisplacementButton("C correction", 2);
+            DisplacementButton("D two stages", 3);
+            GUILayout.EndHorizontal();
+            quality.correctDisplacedVertices = GUILayout.Toggle(quality.correctDisplacedVertices, "Bounded dynamic-field vertex correction");
+            quality.volumeInspiredSurface = GUILayout.Toggle(quality.volumeInspiredSurface, "Shared thickness / sky fill surface lighting");
+            quality.conceptArtPalette = GUILayout.Toggle(quality.conceptArtPalette, "Day / sunset / night concept-art palette");
+            if (GUILayout.Button("G: two-stage + cached lighting + concept art"))
+            {
+                quality.SetDisplacementStudy(3);
+                quality.volumeInspiredSurface = true;
+                quality.conceptArtPalette = true;
+            }
             GUILayout.Label(status);
             if (GUILayout.Button("Fly / close controls (F6)"))
             {
@@ -398,6 +435,21 @@ namespace ClouDream.LostSkies
                 quality.SetGeometryPreset(stage);
                 quality.ownSkyBackground = true;
                 clock.budgetSkyEnvironment = true;
+                routing.SetComparison(CloudComparisonVariant.HybridA, CloudComparisonView.Full);
+            }
+        }
+
+        /// <summary>팔레트와 조명을 고정하고 제안서의 네 가지 기하 실험을 선택합니다.</summary>
+        private void DisplacementButton(string label, int mode)
+        {
+            if (GUILayout.Button(label))
+            {
+                CloudHybridQualityProfile quality = routing.Hybrid.quality;
+                quality.SetStabilityPreset(true);
+                quality.SetSurfacePreset(3);
+                quality.SetOptimizationPreset(true);
+                quality.SetSurfaceGraphicsPreset(true);
+                quality.SetDisplacementStudy(mode);
                 routing.SetComparison(CloudComparisonVariant.HybridA, CloudComparisonView.Full);
             }
         }

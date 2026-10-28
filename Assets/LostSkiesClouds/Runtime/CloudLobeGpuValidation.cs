@@ -210,6 +210,9 @@ namespace ClouDream.LostSkies
                 commands.SetComputeVectorParam(shader, "_HybridObject", new Vector4(1, 0, 0, 16));
                 commands.SetComputeFloatParam(shader, "_HybridAnalytic", 1f);
                 commands.SetComputeTextureParam(shader, 2, "_HybridField", noise);
+                // 공통 필드의 전환 분기가 꺼져 있어도 커널이 참조하는 텍스처는 유효하게 바인딩합니다.
+                commands.SetComputeVectorParam(shader, "_HybridOceanTransition", Vector4.zero);
+                commands.SetComputeTextureParam(shader, 2, "_HybridOceanParentField", noise);
                 commands.SetComputeBufferParam(shader, 2, "_LobeObjects", objects);
                 commands.SetComputeBufferParam(shader, 2, "_LobePrepared", prepared);
                 commands.SetComputeBufferParam(shader, 2, "_ValidationPositions", input);
@@ -249,6 +252,7 @@ namespace ClouDream.LostSkies
                 commands.Clear();
                 int convergenceKernel = shader.FindKernel("SampleConvergence");
                 commands.SetComputeTextureParam(shader, convergenceKernel, "_HybridField", noise);
+                commands.SetComputeTextureParam(shader, convergenceKernel, "_HybridOceanParentField", noise);
                 commands.SetComputeTextureParam(shader, convergenceKernel, "_SculptNoise", noise);
                 commands.SetComputeBufferParam(shader, convergenceKernel, "_ValidationPositions", input);
                 commands.SetComputeBufferParam(shader, convergenceKernel, "_ValidationResults", output);

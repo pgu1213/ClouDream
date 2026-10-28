@@ -3,6 +3,8 @@
 
 float4 _HybridLightDirection, _HybridShadow, _HybridMid, _HybridHighlight;
 float4 _HybridLightSettings;
+// x: 공유 두께·하늘 가림, y: 컨셉의 그림자→중간색→밝은 면 램프입니다. 기본 명암은 시선과 무관합니다.
+float4 _HybridMaterialOptions;
 // x는 기본 조명만 따로 기록하는 명시적 진단 렌더입니다. 보통의 최종 이미지에서는 항상 0입니다.
 float4 _HybridDiagnostic;
 float4 _HybridAmbientSky, _HybridAmbientHorizon, _HybridSunColor;
@@ -62,11 +64,29 @@ float3 HybridStableBaseLight(float opticalDepth, float skyVisibility, float3 nor
     {
         facing = saturate(dot(normal, normalize(_HybridLightDirection.xyz)) * 0.5 + 0.5);
         upward = saturate(normal.y * 0.5 + 0.5);
+        if (_HybridMaterialOptions.x > 0.5)
+        {
+            facing = saturate((dot(normal, normalize(_HybridLightDirection.xyz)) + 0.65) / 1.65);
+        }
     }
     float height = saturate((position.y - _OceanBounds.x) / max(1000, _SkyAltitude.y - _OceanBounds.x));
     float visibility = exp(-max(0, opticalDepth) * 0.18);
+    if (_HybridMaterialOptions.x > 0.5)
+    {
+        visibility = exp(-max(0, opticalDepth) * 0.12);
+    }
     float coordinate = (0.75 * facing + 0.25 * skyVisibility) * (0.25 + 0.75 * visibility);
     coordinate = saturate((coordinate - 0.5) * _ConceptLighting.z + 0.5);
+    if (_HybridMaterialOptions.y > 0.5)
+    {
+        // 강한 중간색 직접광을 그림자에 더하지 않고 세 색 역할을 연속 보간합니다.
+        float shadowFill = 0.03 + upward * 0.05 + height * 0.03 + skyVisibility * 0.04;
+        float3 shadow = lerp(_HybridShadow.rgb, _HybridMid.rgb, shadowFill);
+        float3 ramp = lerp(shadow, _HybridMid.rgb, smoothstep(0.06, 0.60, coordinate));
+        ramp = lerp(ramp, _HybridHighlight.rgb, smoothstep(0.48, 0.92, coordinate));
+        float strength = 0.5 + 0.5 * min(1.5, max(_HybridAmbientSky.w, _HybridSunColor.w));
+        return ramp * strength;
+    }
     float bounce = 0.04 + upward * 0.14 + height * 0.06 + skyVisibility * 0.08;
     float3 ambient = lerp(_HybridShadow.rgb, _HybridMid.rgb, bounce)
         * _HybridAmbientSky.w * lerp(0.65, 1, upward);

@@ -1,4 +1,4 @@
-#ifndef CLOUD_HYBRID_RENDERING_INCLUDED
+﻿#ifndef CLOUD_HYBRID_RENDERING_INCLUDED
 #define CLOUD_HYBRID_RENDERING_INCLUDED
 
 #include "CloudHybridShape.hlsl"
@@ -15,24 +15,7 @@ float4 _HybridSurfaceOptions;
 float4 _HybridMeshDisplay;
 
 #include "CloudHybridLighting.hlsl"
-
-// 태양·밀도·바람의 현재 월드 좌표에서 차폐만 평가합니다. 카메라나 팔레트 색을 캐싱하지 않습니다.
-float HybridOpticalDepth(float3 position)
-{
-    float opticalDepth = 0;
-    int count = HybridShadowCount();
-    float characteristic = HybridReadField(position).y;
-    [loop]
-    for (int i = 0; i < count; i++)
-    {
-        float segment;
-        float distance = HybridShadowDistance(i, count, characteristic, 140, segment);
-        opticalDepth += HybridDensity(position + _HybridLightDirection.xyz * distance)
-            * segment * 0.009 * _HybridEnvironment.w;
-    }
-
-    return opticalDepth;
-}
+#include "CloudHybridSurfaceMaterial.hlsl"
 
 // 거시 차폐의 평가 빈도와 팔레트·rim의 평가 빈도를 분리합니다. 출력은 방사량이며 T는 호출자가 적용합니다.
 float3 HybridShadeWithDepth(float3 position, float3 normal, float3 ray, float interiorWeight, float opticalDepth)
@@ -59,6 +42,21 @@ float3 HybridShadeWithDepth(float3 position, float3 normal, float3 ray, float in
     }
     float air = smoothstep(_HybridAir.x, max(_HybridAir.x + 1, _HybridAir.y),
         length(position - _HybridCamera.xyz)) * _HybridAir.z;
+    return lerp(color, _HybridAirColor.rgb, saturate(air));
+}
+
+// 단순 표면 N·L 대신 두께/하늘/로브 안쪽 밀도 변화로 넓은 중간색을 만듭니다. 색·노출을 굽지 않습니다.
+float3 HybridMaterialShade(float3 position, float3 normal, float3 ray, float opticalDepth, float3 material)
+{
+    float sky = saturate(material.y * 0.65 + (1 - opticalDepth * 0.08) * 0.35);
+    float thicknessWeight = saturate(material.x / 300);
+    float depth = opticalDepth * lerp(0.55, 1, thicknessWeight) * lerp(0.65, 1, material.z);
+    float3 color = HybridIncidentLight(depth, sky, dot(ray, _HybridLightDirection.xyz), normal, position);
+    if (_HybridDiagnostic.x > 0.5)
+    {
+        return color;
+    }
+    float air = smoothstep(_HybridAir.x, max(_HybridAir.x + 1, _HybridAir.y), length(position - _HybridCamera.xyz)) * _HybridAir.z;
     return lerp(color, _HybridAirColor.rgb, saturate(air));
 }
 

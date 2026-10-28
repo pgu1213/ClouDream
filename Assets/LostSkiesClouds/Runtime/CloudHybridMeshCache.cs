@@ -29,6 +29,10 @@ namespace ClouDream.LostSkies
 
             public bool adaptive;
 
+            public int adaptiveLevels = 1;
+
+            public bool correctDisplacement;
+
             public int workStart;
 
             public float errorPixels;
@@ -63,6 +67,32 @@ namespace ClouDream.LostSkies
 
             public RenderTexture field;
 
+            // RGBAFloat: 원본 높이, codec 복원 높이, oct16 법선 두 정수입니다. 현재 바람으로 부모를 복원합니다.
+            public RenderTexture oceanHeights;
+
+            // 비교 경로의 비활성 UAV도 유효하게 바인딩합니다. 소유권은 캐시에 있습니다.
+            public RenderTexture oceanHeightFallback;
+
+            public bool oceanHeightsBuilt;
+
+            public Entry oceanParent;
+
+            public float oceanFineWeight = 1f;
+
+            public int transitionTargetGrid;
+
+            public int adoptedTargetGrid;
+
+            public int presentationVersion;
+
+            public double publishedAt;
+
+            public RenderTexture materialField;
+
+            public double materialUpdated = -1000;
+
+            public int materialLastUsed;
+
             public ComputeBuffer triangles;
 
             public ComputeBuffer counts;
@@ -89,8 +119,37 @@ namespace ClouDream.LostSkies
 
             public long Bytes { get; private set; }
 
+            /// <summary>팔레트를 굽지 않는 24³ 조명 자료를 필요할 때만 소유합니다. 호출자가 공통 예산을 먼저 검사합니다.</summary>
+            public void AllocateMaterial()
+            {
+                materialField = new RenderTexture(24, 24, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                materialField.dimension = TextureDimension.Tex3D;
+                materialField.volumeDepth = 24;
+                materialField.enableRandomWrite = true;
+                materialField.wrapMode = TextureWrapMode.Clamp;
+                materialField.filterMode = FilterMode.Bilinear;
+                materialField.name = "Hybrid world material " + key;
+                materialField.Create();
+                Bytes += 24L * 24 * 24 * 8;
+            }
+
+            /// <summary>표시 영역에서 빠진 조명 자료만 반환해 긴 비행 중 별도 캐시가 누적되지 않게 합니다.</summary>
+            public long ReleaseMaterial()
+            {
+                if (materialField == null)
+                {
+                    return 0;
+                }
+                const long released = 24L * 24 * 24 * 8;
+                CloudRenderTargets.Release(materialField);
+                materialField = null;
+                materialUpdated = -1000;
+                Bytes -= released;
+                return released;
+            }
+
             /// <summary>동일한 미터 격자를 밀도 조회와 등가면 생성에서 공유합니다.</summary>
-            public Entry(Vector3Int cell, Bounds region, int resolution, bool proxy = false, bool packedMesh = false, bool subdivide = false)
+            public Entry(Vector3Int cell, Bounds region, int resolution, bool proxy = false, bool packedMesh = false, bool subdivide = false, bool oceanMorph = false)
             {
                 key = cell;
                 bounds = region;
@@ -139,6 +198,16 @@ namespace ClouDream.LostSkies
                 counts.SetData(initialCounts);
                 arguments.SetData(new uint[18]);
                 Bytes = (long)side * side * side * 8 + (long)capacity * stride + 120;
+                if (key.z == 0 && oceanMorph)
+                {
+                    oceanHeights = new RenderTexture(side, side, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+                    oceanHeights.enableRandomWrite = true;
+                    oceanHeights.filterMode = FilterMode.Point;
+                    oceanHeights.wrapMode = TextureWrapMode.Clamp;
+                    oceanHeights.name = "Hybrid ocean grid " + key;
+                    oceanHeights.Create();
+                    Bytes += (long)side * side * 16;
+                }
                 if (adaptive)
                 {
                     Bytes += (long)capacity * stride;
@@ -190,6 +259,20 @@ namespace ClouDream.LostSkies
             /// <summary>생성 및 그리기에서 동일한 개별 셀 좌표를 바인딩합니다.</summary>
             public void Bind(CommandBuffer commands, ComputeShader shader, int kernel)
             {
+                commands.SetComputeVectorParam(shader, "_HybridOceanTransition", Vector4.zero);
+                commands.SetComputeTextureParam(shader, kernel, "_HybridOceanParentField", field);
+                int oceanHeightEnabled = 0;
+                if (oceanHeights != null)
+                {
+                    oceanHeightEnabled = 1;
+                    commands.SetComputeTextureParam(shader, kernel, "_HybridOceanHeightsWrite", oceanHeights);
+                }
+                else if (oceanHeightFallback != null)
+                {
+                    commands.SetComputeTextureParam(shader, kernel, "_HybridOceanHeightsWrite", oceanHeightFallback);
+                }
+                commands.SetComputeIntParam(shader, "_HybridOceanHeightEnabled", oceanHeightEnabled);
+                commands.SetComputeFloatParam(shader, "_HybridOceanGridCoordinates", oceanHeightEnabled);
                 commands.SetComputeVectorParam(shader, "_HybridObject", new Vector4(key.z, key.x, key.y, grid));
                 commands.SetComputeVectorParam(shader, "_HybridGridMin", bounds.min);
                 commands.SetComputeVectorParam(shader, "_HybridGridSize", bounds.size);
@@ -208,6 +291,13 @@ namespace ClouDream.LostSkies
                     commands.SetComputeBufferParam(shader, kernel, "_HybridAdaptiveTriangles", adaptiveTriangles);
                 }
                 commands.SetComputeIntParam(shader, "_HybridAdaptiveEnabled", enabled);
+                commands.SetComputeIntParam(shader, "_HybridAdaptiveLevels", adaptiveLevels);
+                Vector4 deformation = Vector4.zero;
+                if (correctDisplacement)
+                {
+                    deformation.x = 1f;
+                }
+                commands.SetComputeVectorParam(shader, "_HybridDeformation", deformation);
                 commands.SetComputeVectorParam(shader, "_AdaptiveCamera", buildCamera);
                 commands.SetComputeVectorParam(shader, "_AdaptiveForward", new Vector4(buildForward.x, buildForward.y, buildForward.z, buildFocal));
                 commands.SetComputeVectorParam(shader, "_HybridWind", buildWind);
@@ -222,10 +312,42 @@ namespace ClouDream.LostSkies
             /// <summary>프레임 공유 입력 위에 개별 형태의 자료만 덮어씁니다.</summary>
             public void Bind(MaterialPropertyBlock properties)
             {
+                Vector4 transition = Vector4.zero;
+                properties.SetFloat("_HybridOceanParentMaterialReady", 0f);
+                if (oceanParent != null)
+                {
+                    transition = new Vector4(1f, oceanParent.grid, oceanFineWeight, 0f);
+                    properties.SetTexture("_HybridOceanParentField", oceanParent.field);
+                    properties.SetTexture("_HybridOceanParentHeights", oceanParent.oceanHeights);
+                    if (oceanParent.materialField != null && oceanParent.materialUpdated >= 0)
+                    {
+                        properties.SetTexture("_HybridOceanParentMaterial", oceanParent.materialField);
+                        properties.SetFloat("_HybridOceanParentMaterialReady", 1f);
+                    }
+                }
+                properties.SetVector("_HybridOceanTransition", transition);
+                float gridCoordinates = 0f;
+                if (oceanHeights != null)
+                {
+                    gridCoordinates = 1f;
+                }
+                properties.SetFloat("_HybridOceanGridCoordinates", gridCoordinates);
                 properties.SetVector("_HybridObject", new Vector4(key.z, key.x, key.y, grid));
                 properties.SetVector("_HybridGridMin", bounds.min);
                 properties.SetVector("_HybridGridSize", bounds.size);
                 properties.SetFloat("_HybridAnalytic", 0f);
+                properties.SetFloat("_HybridMaterialReady", 0f);
+                if (materialField != null && materialUpdated >= 0)
+                {
+                    properties.SetFloat("_HybridMaterialReady", 1f);
+                    properties.SetTexture("_HybridMaterialCache", materialField);
+                }
+                else if (oceanParent != null && oceanParent.materialField != null && oceanParent.materialUpdated >= 0)
+                {
+                    // 새 조명 캐시가 준비되는 동안 부모 조명을 유지합니다.
+                    properties.SetFloat("_HybridMaterialReady", 1f);
+                    properties.SetTexture("_HybridMaterialCache", oceanParent.materialField);
+                }
                 int encoding = 0;
                 if (packed)
                 {
@@ -251,6 +373,10 @@ namespace ClouDream.LostSkies
 
                 disposed = true;
                 CloudRenderTargets.Release(field);
+                CloudRenderTargets.Release(oceanHeights);
+                oceanHeights = null;
+                CloudRenderTargets.Release(materialField);
+                materialField = null;
                 triangles?.Dispose();
                 adaptiveTriangles?.Dispose();
                 counts?.Dispose();
@@ -271,6 +397,10 @@ namespace ClouDream.LostSkies
                 }
 
                 CloudRenderTargets.Release(field);
+                CloudRenderTargets.Release(oceanHeights);
+                oceanHeights = null;
+                CloudRenderTargets.Release(materialField);
+                materialField = null;
                 triangles.Dispose();
                 adaptiveTriangles?.Dispose();
                 counts.Dispose();
@@ -319,6 +449,154 @@ namespace ClouDream.LostSkies
 
         private readonly List<Entry> pending = new List<Entry>();
 
+        // 전환 중에는 두 필드/격자를 모두 예산에 포함하고 세밀한 삼각형 하나만 그립니다.
+        private sealed class OceanTransition
+        {
+            public Entry fine;
+            public Entry coarse;
+            public Entry destination;
+            public double started;
+            public float duration;
+            public float startWeight;
+            public float targetWeight;
+        }
+
+        // 요청 오차의 hysteresis와 별도로 실제 바이트 배정 결과를 유지합니다.
+        private sealed class StablePlan
+        {
+            public int grid = 16;
+            public int observed = 16;
+            public double observedSince;
+            public double changedAt = -1000;
+            public double lastSeen;
+        }
+
+        private readonly Dictionary<Vector3Int, StablePlan> stablePlans = new Dictionary<Vector3Int, StablePlan>();
+
+        private readonly Dictionary<Vector3Int, Candidate> currentPlans = new Dictionary<Vector3Int, Candidate>();
+
+        private readonly Dictionary<Vector3Int, OceanTransition> transitions = new Dictionary<Vector3Int, OceanTransition>();
+
+        private readonly List<Vector3Int> completedTransitions = new List<Vector3Int>();
+
+        private bool stableStreaming;
+
+        private bool morphSupport;
+
+        private int presentationVersion;
+
+        public int DiscardedJobs { get; private set; }
+
+        public int EmergencyTransitionReleases { get; private set; }
+
+        private int materialFrame = -1;
+
+        private readonly HashSet<int> materialCameras = new HashSet<int>();
+
+        private bool materialRequested;
+
+        private readonly List<Entry> materialVisible = new List<Entry>();
+
+        /// <summary>초기 자료만 워밍업 대상으로 표시합니다. 정상 비행 갱신은 GPU 비용에 계속 포함합니다.</summary>
+        public int MaterialPending
+        {
+            get
+            {
+                if (!materialRequested)
+                {
+                    return 0;
+                }
+                int count = 0;
+                foreach (Entry entry in materialVisible)
+                {
+                    if (!entry.isProxy && entry.triangleCount > 0 && entry.materialUpdated < 0)
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        }
+
+        /// <summary>현재 보이는 셀 중 가장 오래된 자료 하나만 갱신합니다. readback 없이 공통 128MiB 예산에 포함합니다.</summary>
+        public void UpdateMaterial(CommandBuffer commands, ComputeShader shader, CloudHybridFrame frame,
+            CloudHybridQualityProfile quality, Texture noise, long targetBytes, int cameraId)
+        {
+            materialRequested = quality.volumeInspiredSurface;
+            materialVisible.Clear();
+            if (materialRequested)
+            {
+                for (int index = Visible.Count - 1; index >= 0 && materialVisible.Count < 8; index--)
+                {
+                    Entry entry = Visible[index];
+                    if (!entry.isProxy && entry.field != null && entry.triangleCount > 0
+                        && Vector3.Distance(frame.cameraPosition, entry.bounds.ClosestPoint(frame.cameraPosition)) < 8000f)
+                    {
+                        materialVisible.Add(entry);
+                        entry.materialLastUsed = Time.frameCount;
+                        if (entry.oceanParent != null && materialVisible.Count < 8)
+                        {
+                            materialVisible.Add(entry.oceanParent);
+                            entry.oceanParent.materialLastUsed = Time.frameCount;
+                        }
+                    }
+                }
+            }
+            foreach (Entry entry in entries.Values)
+            {
+                if (entry.materialField != null && Time.frameCount - entry.materialLastUsed > 2)
+                {
+                    Bytes -= entry.ReleaseMaterial();
+                }
+            }
+            if (materialFrame != Time.frameCount)
+            {
+                materialFrame = Time.frameCount;
+                materialCameras.Clear();
+            }
+            if (!materialRequested || materialCameras.Contains(cameraId) || materialCameras.Count >= 2)
+            {
+                return;
+            }
+            materialCameras.Add(cameraId);
+            Entry selected = null;
+            double oldest = double.MaxValue;
+            for (int index = 0; index < materialVisible.Count; index++)
+            {
+                Entry entry = materialVisible[index];
+                if (entry.isProxy || entry.field == null || entry.triangleCount == 0)
+                {
+                    continue;
+                }
+                if (entry.materialUpdated < oldest)
+                {
+                    oldest = entry.materialUpdated;
+                    selected = entry;
+                }
+            }
+            if (selected == null || Time.realtimeSinceStartupAsDouble - oldest < 0.25)
+            {
+                return;
+            }
+            if (selected.materialField == null)
+            {
+                const long required = 24L * 24 * 24 * 8;
+                if (Bytes + targetBytes + required > (long)quality.memoryMiB * 1048576)
+                {
+                    return;
+                }
+                selected.AllocateMaterial();
+                Bytes += required;
+            }
+            int kernel = shader.FindKernel("BuildSurfaceMaterial");
+            frame.BindGeneration(commands, shader, kernel, noise);
+            selected.Bind(commands, shader, kernel);
+            frame.BindMaterial(commands, shader, quality);
+            commands.SetComputeTextureParam(shader, kernel, "_HybridMaterialWrite", selected.materialField);
+            commands.DispatchCompute(shader, kernel, 6, 6, 6);
+            selected.materialUpdated = Time.realtimeSinceStartupAsDouble;
+        }
+
         private List<Candidate> candidates { get { return cellView.candidates; } }
 
         private readonly List<Vector3Int> removal = new List<Vector3Int>();
@@ -354,7 +632,7 @@ namespace ClouDream.LostSkies
 
         public int ResidencyMissing { get; private set; }
 
-        public int PendingCount { get { return pending.Count; } }
+        public int PendingCount { get { return pending.Count + transitions.Count; } }
 
         /// <summary>종류별 논리 셀과 실제 비어 있지 않은 메시 수를 진단에 제공합니다.</summary>
         public int[] PopulationCounts()
@@ -391,6 +669,10 @@ namespace ClouDream.LostSkies
 
         private int oceanKernel;
 
+        private int oceanVerticesKernel;
+
+        private readonly RenderTexture oceanHeightFallback;
+
         private int lastBuildFrame = -1;
 
         /// <summary>실제 사용할 필드·표면·보정·간접 인수 커널을 한 번 확인합니다.</summary>
@@ -404,21 +686,35 @@ namespace ClouDream.LostSkies
             occupiedKernel = shader.FindKernel("BuildOccupiedBounds");
             finishKernel = shader.FindKernel("FinishMesh");
             oceanKernel = shader.FindKernel("EmitOceanSurface");
+            oceanVerticesKernel = shader.FindKernel("BuildOceanVertices");
+            oceanHeightFallback = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            oceanHeightFallback.enableRandomWrite = true;
+            oceanHeightFallback.name = "Hybrid disabled ocean UAV";
+            oceanHeightFallback.Create();
+            Bytes = 16;
         }
 
         /// <summary>원식이 바뀔 때만 무효화하고 가까운 후보부터 제한된 생성을 예약합니다.</summary>
         public void Prepare(CommandBuffer commands, ComputeShader shader, CloudHybridFrame frame,
             CloudHybridQualityProfile quality, Camera camera, Texture noise, long targetBytes, bool allowBuild = true)
         {
-            if (shapeHash != frame.shapeHash || packedMesh != quality.packedMesh || rootSteps != quality.rootRefinementSteps)
+            bool requestedMorph = quality.stableMeshStreaming && quality.oceanLodMorph;
+            if (shapeHash != frame.shapeHash || packedMesh != quality.packedMesh || rootSteps != quality.rootRefinementSteps
+                || stableStreaming != quality.stableMeshStreaming || morphSupport != requestedMorph)
             {
                 Clear();
                 shapeHash = frame.shapeHash;
                 packedMesh = quality.packedMesh;
                 rootSteps = quality.rootRefinementSteps;
+                stableStreaming = quality.stableMeshStreaming;
+                morphSupport = requestedMorph;
             }
 
-            CompleteJobs();
+            ReleaseEmptyEntries();
+            if (!stableStreaming)
+            {
+                CompleteJobs(quality);
+            }
             CollectCandidates(frame, quality, camera);
             long budget = (long)quality.memoryMiB * 1048576 - targetBytes;
             if (quality.screenSpaceLod)
@@ -428,6 +724,20 @@ namespace ClouDream.LostSkies
             else
             {
                 PlanGrids(Math.Max(0, budget * 3 / 4));
+            }
+            if (stableStreaming)
+            {
+                if (quality.screenSpaceLod)
+                {
+                    StabilizePlans(Math.Max(0, budget * 3 / 4), quality);
+                }
+                currentPlans.Clear();
+                foreach (Candidate candidate in candidates)
+                {
+                    currentPlans[candidate.key] = candidate;
+                }
+                AdvanceTransitions(quality);
+                CompleteJobs(quality);
             }
             Trim(budget, quality.maximumCells);
             if (allowBuild)
@@ -449,13 +759,15 @@ namespace ClouDream.LostSkies
                             refresh = Vector3.Distance(frame.cameraPosition, existing.buildCamera) > movement;
                         }
                         if (exists && ((existing.grid == candidate.grid && existing.adaptive == candidate.adaptive
-                            && (!existing.adaptive || Mathf.Approximately(existing.errorPixels, quality.geometryErrorPixels)) && !refresh)
+                            && (!existing.adaptive || (Mathf.Approximately(existing.errorPixels, quality.geometryErrorPixels)
+                                && existing.adaptiveLevels == quality.adaptiveLevels
+                                && existing.correctDisplacement == quality.correctDisplacedVertices)) && !refresh)
                             || (existing.countsReceived && existing.triangleCount == 0)))
                         {
                             continue;
                         }
                         if ((phase == 0 && exists) || (phase == 1 && !exists)
-                            || IsPending(candidate.key) || failedCells.Contains(candidate.key))
+                            || IsPending(candidate.key) || transitions.ContainsKey(candidate.key) || failedCells.Contains(candidate.key))
                         {
                             continue;
                         }
@@ -474,8 +786,11 @@ namespace ClouDream.LostSkies
                         {
                             continue;
                         }
-                        Entry entry = new Entry(candidate.key, candidate.bounds, grid, false, packedMesh, subdivide);
+                        Entry entry = new Entry(candidate.key, candidate.bounds, grid, false, packedMesh, subdivide, morphSupport);
+                        entry.oceanHeightFallback = oceanHeightFallback;
                         entry.errorPixels = quality.geometryErrorPixels;
+                        entry.adaptiveLevels = quality.adaptiveLevels;
+                        entry.correctDisplacement = quality.correctDisplacedVertices;
                         entry.buildCamera = frame.cameraPosition;
                         entry.buildForward = camera.transform.forward;
                         entry.buildWind = frame.wind;
@@ -537,8 +852,8 @@ namespace ClouDream.LostSkies
             Visible.Sort(visibleOrder);
         }
 
-        /// <summary>완료된 새 메시만 교체하고 오버플로 시 이전 메시를 그대로 보존합니다.</summary>
-        private void CompleteJobs()
+        /// <summary>빈 셀의 메타데이터를 먼저 회수하여 현재 예산 계획에 실제 소유 바이트를 사용합니다.</summary>
+        private void ReleaseEmptyEntries()
         {
             foreach (Entry existing in entries.Values)
             {
@@ -548,9 +863,34 @@ namespace ClouDream.LostSkies
                     existing.ReleaseEmptyData();
                 }
             }
+        }
+
+        /// <summary>완료·진행 중 작업을 현재 프레임의 배정과 대조합니다. 폐기된 목표는 표시 버퍼를 덮어쓰지 않습니다.</summary>
+        private void CompleteJobs(CloudHybridQualityProfile quality)
+        {
             for (int i = pending.Count - 1; i >= 0; i--)
             {
                 Entry entry = pending[i];
+                Candidate plan = default(Candidate);
+                if (stableStreaming)
+                {
+                    if (!currentPlans.TryGetValue(entry.key, out plan))
+                    {
+                        if (stablePlans.TryGetValue(entry.key, out StablePlan recent)
+                            && quality.StreamingTime - recent.lastSeen < 0.1)
+                        {
+                            continue;
+                        }
+                        DiscardJob(i);
+                        continue;
+                    }
+                    entries.TryGetValue(entry.key, out Entry displayed);
+                    if (!JobMatchesPlan(entry, displayed, plan, quality))
+                    {
+                        DiscardJob(i);
+                        continue;
+                    }
+                }
                 if (!entry.ready && !entry.failed)
                 {
                     continue;
@@ -566,12 +906,6 @@ namespace ClouDream.LostSkies
                     continue;
                 }
 
-                if (entries.TryGetValue(entry.key, out Entry previous))
-                {
-                    Bytes -= previous.Bytes;
-                    previous.Dispose();
-                }
-
                 if (entry.countsReceived && entry.triangleCount == 0)
                 {
                     long previousBytes = entry.Bytes;
@@ -579,8 +913,140 @@ namespace ClouDream.LostSkies
                     Bytes -= previousBytes;
                 }
 
-                entries[entry.key] = entry;
+                entry.adoptedTargetGrid = plan.grid;
+                if (!stableStreaming)
+                {
+                    entry.adoptedTargetGrid = entry.grid;
+                }
+                PublishEntry(entry, quality);
                 Builds++;
+            }
+        }
+
+        /// <summary>최소 상주는 유지하고, 세밀화 중간 단계는 현재 목표 쪽으로 진행할 때만 채택합니다.</summary>
+        private bool JobMatchesPlan(Entry job, Entry displayed, Candidate plan, CloudHybridQualityProfile quality)
+        {
+            if (job.adaptive && (!Mathf.Approximately(job.errorPixels, quality.geometryErrorPixels)
+                || job.adaptiveLevels != quality.adaptiveLevels || job.correctDisplacement != quality.correctDisplacedVertices))
+            {
+                return false;
+            }
+            if (displayed == null)
+            {
+                return job.grid <= plan.grid;
+            }
+            if (job.grid > displayed.grid)
+            {
+                return job.grid <= plan.grid && plan.grid > displayed.grid;
+            }
+            if (job.grid < displayed.grid)
+            {
+                return job.grid >= plan.grid && plan.grid < displayed.grid;
+            }
+            return job.grid == plan.grid && job.adaptive == plan.adaptive;
+        }
+
+        /// <summary>이미 제출된 GPU 자원도 Unity의 지연 해제에 맡기며 콜백은 disposed 상태를 확인합니다.</summary>
+        private void DiscardJob(int index)
+        {
+            Entry entry = pending[index];
+            pending.RemoveAt(index);
+            Bytes -= entry.Bytes;
+            entry.Dispose();
+            DiscardedJobs++;
+        }
+
+        /// <summary>새 운해는 가장 세밀한 삼각형 하나로 연결하고 다른 종류는 검증된 목표만 즉시 교체합니다.</summary>
+        private void PublishEntry(Entry entry, CloudHybridQualityProfile quality)
+        {
+            double now = quality.StreamingTime;
+            entries.TryGetValue(entry.key, out Entry previous);
+            entry.publishedAt = now;
+            entry.presentationVersion = ++presentationVersion;
+            if (previous != null && entry.key.z == 0 && morphSupport && previous.grid != entry.grid
+                && previous.oceanHeights != null && entry.oceanHeights != null && previous.triangleCount > 0 && entry.triangleCount > 0)
+            {
+                OceanTransition transition = new OceanTransition();
+                transition.fine = entry;
+                transition.coarse = previous;
+                transition.startWeight = 0f;
+                transition.targetWeight = 1f;
+                if (entry.grid < previous.grid)
+                {
+                    transition.fine = previous;
+                    transition.coarse = entry;
+                    transition.startWeight = 1f;
+                    transition.targetWeight = 0f;
+                }
+                transition.destination = entry;
+                transition.started = now;
+                transition.duration = quality.oceanMorphSeconds;
+                transition.fine.oceanParent = transition.coarse;
+                transition.fine.oceanFineWeight = transition.startWeight;
+                transition.fine.transitionTargetGrid = entry.grid;
+                entries[entry.key] = transition.fine;
+                transitions[entry.key] = transition;
+                return;
+            }
+            if (previous != null)
+            {
+                Bytes -= previous.Bytes;
+                previous.Dispose();
+            }
+            entries[entry.key] = entry;
+        }
+
+        /// <summary>계획 반전도 현재 높이에서 시작합니다. 완료 전 두 번째 메시 작업으로 모양을 다시 덮어쓰지 않습니다.</summary>
+        private void AdvanceTransitions(CloudHybridQualityProfile quality)
+        {
+            double now = quality.StreamingTime;
+            completedTransitions.Clear();
+            foreach (KeyValuePair<Vector3Int, OceanTransition> pair in transitions)
+            {
+                OceanTransition transition = pair.Value;
+                if (currentPlans.TryGetValue(pair.Key, out Candidate plan))
+                {
+                    float target = 0f;
+                    if (plan.grid > transition.coarse.grid)
+                    {
+                        target = 1f;
+                    }
+                    if (target != transition.targetWeight)
+                    {
+                        transition.startWeight = transition.fine.oceanFineWeight;
+                        transition.targetWeight = target;
+                        transition.started = now;
+                        transition.duration = Mathf.Max(0.05f, quality.oceanMorphSeconds * Mathf.Abs(target - transition.startWeight));
+                        transition.destination = transition.coarse;
+                        if (target > 0.5f)
+                        {
+                            transition.destination = transition.fine;
+                        }
+                        transition.fine.transitionTargetGrid = transition.destination.grid;
+                    }
+                }
+                float progress = Mathf.Clamp01((float)((now - transition.started) / transition.duration));
+                transition.fine.oceanFineWeight = Mathf.Lerp(transition.startWeight, transition.targetWeight,
+                    Mathf.SmoothStep(0f, 1f, progress));
+                if (progress >= 1f)
+                {
+                    Entry retained = transition.fine;
+                    if (transition.destination == transition.fine)
+                    {
+                        retained = transition.coarse;
+                    }
+                    transition.fine.oceanParent = null;
+                    transition.destination.oceanFineWeight = 1f;
+                    transition.destination.transitionTargetGrid = 0;
+                    entries[pair.Key] = transition.destination;
+                    Bytes -= retained.Bytes;
+                    retained.Dispose();
+                    completedTransitions.Add(pair.Key);
+                }
+            }
+            foreach (Vector3Int key in completedTransitions)
+            {
+                transitions.Remove(key);
             }
         }
 
@@ -595,6 +1061,16 @@ namespace ClouDream.LostSkies
             {
                 int allowance = Mathf.Max(1, remaining / Mathf.Max(1, jobsLeft));
                 jobsLeft--;
+                if (remaining > 0 && entry.stage == 1 && entry.oceanHeights != null && !entry.oceanHeightsBuilt)
+                {
+                    frame.BindGeneration(commands, shader, oceanVerticesKernel, noise);
+                    entry.Bind(commands, shader, oceanVerticesKernel);
+                    int groups = (entry.grid + 4) / 4;
+                    commands.DispatchCompute(shader, oceanVerticesKernel, groups, 1, groups);
+                    entry.oceanHeightsBuilt = true;
+                    remaining--;
+                    continue;
+                }
                 if (remaining > 0 && entry.stage == 3 && entry.adaptive && !adaptiveWorked)
                 {
                     frame.BindGeneration(commands, shader, workKernel, noise);
@@ -915,6 +1391,138 @@ namespace ClouDream.LostSkies
             }
         }
 
+        /// <summary>실제 배정에 체류 시간과 승격 여유를 적용합니다. 매 프레임 탐욕 배정의 작은 순위 변화가 메시 왕복으로 이어지지 않습니다.</summary>
+        private void StabilizePlans(long budget, CloudHybridQualityProfile quality)
+        {
+            double now = quality.StreamingTime;
+            long used = 0;
+            for (int index = 0; index < candidates.Count; index++)
+            {
+                Candidate candidate = candidates[index];
+                if (!stablePlans.TryGetValue(candidate.key, out StablePlan state))
+                {
+                    state = new StablePlan();
+                    if (entries.TryGetValue(candidate.key, out Entry displayed))
+                    {
+                        state.grid = displayed.grid;
+                    }
+                    state.observed = candidate.grid;
+                    state.observedSince = now;
+                    stablePlans.Add(candidate.key, state);
+                }
+                state.lastSeen = now;
+                if (state.observed != candidate.grid)
+                {
+                    state.observed = candidate.grid;
+                    state.observedSince = now;
+                }
+                bool settled = now - state.observedSince >= quality.lodPlanSettleSeconds;
+                bool resident = now - state.changedAt >= quality.lodMinimumResidenceSeconds;
+                if (settled && resident && candidate.grid < state.grid && !transitions.ContainsKey(candidate.key))
+                {
+                    state.grid = candidate.grid;
+                    state.changedAt = now;
+                }
+                candidate.grid = state.grid;
+                candidate.adaptive = candidate.adaptive && candidate.grid >= 32;
+                used += PlannedBytes(candidate, candidate.grid, candidate.adaptive);
+                candidates[index] = candidate;
+            }
+
+            bool pressure = used > budget;
+            // 실제 최소 상주량이 증가한 경우만 낮은 우선순위부터 즉시 양보합니다.
+            for (int pass = 0; pass < 2 && used > budget; pass++)
+            {
+                for (int index = candidates.Count - 1; index >= 0 && used > budget; index--)
+                {
+                    Candidate candidate = candidates[index];
+                    if (candidate.grid <= 16 && !candidate.adaptive)
+                    {
+                        continue;
+                    }
+                    used -= PlannedBytes(candidate, candidate.grid, candidate.adaptive);
+                    if (candidate.adaptive)
+                    {
+                        candidate.adaptive = false;
+                    }
+                    else
+                    {
+                        candidate.grid /= 2;
+                    }
+                    StablePlan state = stablePlans[candidate.key];
+                    state.grid = candidate.grid;
+                    state.changedAt = now;
+                    used += PlannedBytes(candidate, candidate.grid, candidate.adaptive);
+                    candidates[index] = candidate;
+                }
+            }
+
+            int detailed = 0;
+            int high = 0;
+            foreach (Candidate candidate in candidates)
+            {
+                if (candidate.key.z != 0 && candidate.grid >= 32)
+                {
+                    detailed++;
+                    if (candidate.grid >= 64)
+                    {
+                        high++;
+                    }
+                }
+            }
+            for (int index = 0; index < candidates.Count && !pressure; index++)
+            {
+                Candidate candidate = candidates[index];
+                StablePlan state = stablePlans[candidate.key];
+                if (state.observed <= state.grid || transitions.ContainsKey(candidate.key)
+                    || now - state.observedSince < quality.lodPlanSettleSeconds
+                    || now - state.changedAt < quality.lodMinimumResidenceSeconds)
+                {
+                    continue;
+                }
+                int grid = state.grid * 2;
+                if (candidate.key.z != 0 && ((grid == 32 && detailed >= quality.screenDetailedCells)
+                    || (grid == 64 && high >= quality.screenHighDetailCells)))
+                {
+                    continue;
+                }
+                long next = PlannedBytes(candidate, grid, candidate.adaptive);
+                long previous = PlannedBytes(candidate, candidate.grid, candidate.adaptive);
+                if (used - previous + next > budget * 9 / 10)
+                {
+                    continue;
+                }
+                used += next - previous;
+                candidate.grid = grid;
+                state.grid = grid;
+                state.changedAt = now;
+                candidates[index] = candidate;
+                if (candidate.key.z != 0)
+                {
+                    if (grid == 32)
+                    {
+                        detailed++;
+                    }
+                    else
+                    {
+                        high++;
+                    }
+                }
+            }
+            removal.Clear();
+            foreach (KeyValuePair<Vector3Int, StablePlan> pair in stablePlans)
+            {
+                if (now - pair.Value.lastSeen > 2.0 && !entries.ContainsKey(pair.Key) && !IsPending(pair.Key))
+                {
+                    removal.Add(pair.Key);
+                }
+            }
+            foreach (Vector3Int key in removal)
+            {
+                stablePlans.Remove(key);
+            }
+        }
+
         /// <summary>같은 셀의 중복 생성과 일시적인 두 LOD 작업을 막습니다.</summary>
         private bool IsPending(Vector3Int key)
         {
@@ -946,11 +1554,7 @@ namespace ClouDream.LostSkies
 
             foreach (Vector3Int key in removal)
             {
-                Entry entry = entries[key];
-                Bytes -= entry.Bytes;
-                entry.Dispose();
-                entries.Remove(key);
-                planningBounds.Remove(key);
+                RemoveEntry(key);
             }
 
             // 해상도나 두 번째 카메라가 예산을 줄이면 먼 자료를 해제하고 준비 중 기존 경로로 복귀합니다.
@@ -979,10 +1583,7 @@ namespace ClouDream.LostSkies
                     break;
                 }
 
-                Bytes -= selected.Bytes;
-                entries.Remove(selected.key);
-                planningBounds.Remove(selected.key);
-                selected.Dispose();
+                RemoveEntry(selected.key);
             }
 
             for (int i = pending.Count - 1; i >= 0 && Bytes > budget; i--)
@@ -992,6 +1593,24 @@ namespace ClouDream.LostSkies
                 Bytes -= entry.Bytes;
                 entry.Dispose();
             }
+        }
+
+        /// <summary>강제 퇴출도 전환의 두 소유자를 함께 반환합니다. 부모 자료를 별도 사전에 남기지 않습니다.</summary>
+        private void RemoveEntry(Vector3Int key)
+        {
+            if (transitions.TryGetValue(key, out OceanTransition transition))
+            {
+                transition.fine.oceanParent = null;
+                Bytes -= transition.coarse.Bytes;
+                transition.coarse.Dispose();
+                transitions.Remove(key);
+                EmergencyTransitionReleases++;
+            }
+            Entry entry = entries[key];
+            Bytes -= entry.Bytes;
+            entry.Dispose();
+            entries.Remove(key);
+            planningBounds.Remove(key);
         }
 
         /// <summary>할당 전에 교체 중인 이전 자료를 포함한 상한을 검사합니다.</summary>
@@ -1014,12 +1633,26 @@ namespace ClouDream.LostSkies
             {
                 mesh *= 2;
             }
-            return side * side * side * 8 + mesh + 120;
+            long heights = 0;
+            if (kind == 0 && morphSupport)
+            {
+                heights = side * side * 16;
+            }
+            return side * side * side * 8 + mesh + heights + 120;
         }
 
         /// <summary>형태 변경과 패스 종료가 같은 소유 자원 해제 경로를 사용합니다.</summary>
         private void Clear()
         {
+            foreach (OceanTransition transition in transitions.Values)
+            {
+                transition.fine.oceanParent = null;
+                transition.coarse.Dispose();
+            }
+            transitions.Clear();
+            stablePlans.Clear();
+            currentPlans.Clear();
+            completedTransitions.Clear();
             foreach (Entry entry in entries.Values)
             {
                 entry.Dispose();
@@ -1036,17 +1669,23 @@ namespace ClouDream.LostSkies
             pending.Clear();
             Visible.Clear();
             distanceLods.Clear();
+            materialVisible.Clear();
+            materialRequested = false;
+            materialFrame = -1;
+            materialCameras.Clear();
             screenLods.Clear();
             planningBounds.Clear();
             currentCells.Clear();
             candidateDistances.Clear();
-            Bytes = 0;
+            Bytes = 16;
         }
 
         /// <summary>공유 노이즈는 소유하지 않으며 생성한 필드와 버퍼만 해제합니다.</summary>
         public void Dispose()
         {
             Clear();
+            CloudRenderTargets.Release(oceanHeightFallback);
+            Bytes = 0;
         }
 
         /// <summary>프리멀티플라이 합성을 위해 먼 몸체부터 적용합니다.</summary>

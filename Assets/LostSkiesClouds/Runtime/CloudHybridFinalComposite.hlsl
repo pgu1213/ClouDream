@@ -8,6 +8,8 @@
     float _HybridBrightness;
     float _HybridSkyBlend;
     float _HybridVolumeAllowed;
+    // Optional study-only lower-sky transition: enabled, angular falloff, reserved, reserved.
+    float4 _PainterlySky;
     float4 _HybridSkyTop, _HybridSkyHorizon, _HybridSkyLower;
     float4 _ArtSkyTop, _ArtSkyHorizon, _ArtSkyLower;
 
@@ -68,6 +70,13 @@
             skyBlend = _HybridSkyBlend;
             float3 ray = HybridRay(uv);
             float3 sky = ArtSkyWithCelestial(ray);
+            if (_PainterlySky.x > 0.5 && ray.y < -0.025)
+            {
+                float3 horizonRay = normalize(float3(ray.x, -0.025, ray.z));
+                float3 horizon = ArtAtmosphere(horizonRay);
+                float lower = smoothstep(0, 1, (-ray.y - 0.025) * _PainterlySky.y);
+                sky = lerp(horizon, _ArtSkyLower.rgb, lower);
+            }
 
             light += clouds.a * skyBlend * sky * 3000 * GetCurrentExposureMultiplier();
         }

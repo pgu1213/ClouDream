@@ -269,7 +269,7 @@ namespace ClouDream.LostSkies
             diagnosticCameraId = camera.GetEntityId().GetHashCode();
             diagnosticCamera = camera;
             Ready = false;
-            if (!frame.Update(source, camera))
+            if (!frame.Update(source, camera, quality))
             {
                 Status = "Unsupported formation / reference active";
                 return false;
@@ -396,7 +396,15 @@ namespace ClouDream.LostSkies
                 context.cmd.EnableScissorRect(rectangle);
                 using (new ProfilingScope(context.cmd, surfaceSampler))
                 {
-                    if (entry.isProxy)
+                    int cottonPass = surface.FindPass("CottonVolume");
+                    bool cotton = quality.painterlyStyle != null && quality.painterlyStyle.UsesCottonBoundary
+                        && frame.sky.sculptVolume != null && entry.key.z == 1 && !entry.isProxy && cottonPass >= 0;
+                    if (cotton)
+                    {
+                        // This optical profile owns the complete bounded density interval; the generated mesh stays unchanged.
+                        CoreUtils.DrawFullScreen(context.cmd, surface, properties, cottonPass);
+                    }
+                    else if (entry.isProxy)
                     {
                         DrawProxy(context.cmd, entry);
                     }

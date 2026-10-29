@@ -78,3 +78,38 @@ Screenshots/
 Reference/
 Backups/
 Benchmarks/
+
+# Local attachments and Python caches
+/.codex-attachments/
+__pycache__/
+*.py[cod]
+
+# Raw captures, benchmark runs and reference extracts stay on this machine.
+# Keep the latest reviewed evidence through an explicit allowlist.
+/Docs/CloudRedesignEvidence/
+/Docs/ReferenceAnalysis/
+/Docs/Validation/*
+!/Docs/Validation/PaintReviewV4/
+/Docs/Validation/PaintReviewV4/*
+!/Docs/Validation/PaintReviewV4/Before-vs-After.mp4
+!/Docs/Validation/PaintReviewV4/High-Angle.mp4
+!/Docs/Validation/PaintReviewV4/Motion-Comparison.png
+!/Docs/Validation/PaintReviewV4/Temporal-Review.png
+!/Docs/Validation/PaintReviewV4/High-Angle-Review.png
+!/Docs/Validation/PaintReviewV4/Coverage.json
+!/Docs/Validation/PaintReviewV4/Runtime-Diagnostic.json
+!/Docs/Validation/PaintReviewV4/Upper-GPU.json
+!/Docs/Validation/PaintReviewV4/Hull/
+!/Docs/Validation/PaintReviewV4/Skin/
+/Docs/Validation/PaintReviewV4/Hull/*
+/Docs/Validation/PaintReviewV4/Skin/*
+!/Docs/Validation/PaintReviewV4/Hull/Bake.json
+!/Docs/Validation/PaintReviewV4/Skin/Bake.json
+
+# Regenerable study Texture3D data; keep .meta GUIDs and input profiles.
+# Required shared Resources/CloudNoise assets remain versioned.
+/Assets/LostSkiesClouds/Presets/**/SurfaceField.asset
+/Assets/LostSkiesClouds/Presets/**/MacroHull.asset
+/Assets/LostSkiesClouds/Presets/MeshGuidedStudy/*-Cloud.asset
+/Assets/LostSkiesClouds/Presets/MeshGuidedStudy/*-Guide.asset
+/Assets/LostSkiesClouds/Presets/PainterlyStudy/CloudPaint/PuffField.asset

@@ -1,1 +1,0 @@
-9 job acceptance cases + transient 100ms demand + sustained downgrade: True,True,True,True,True,True,True,True,True,True,True

@@ -1,1 +1,0 @@
-Interrupted after actual rendering changed to approximately 3834x2120. Excluded from final FHD measurements.

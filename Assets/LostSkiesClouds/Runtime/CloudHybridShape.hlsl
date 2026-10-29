@@ -57,6 +57,7 @@ float SmoothCloudUnion(float first, float second, float radius)
 
 float2 ConceptOceanHeight(float2 position);
 #include "CloudConceptGeometry.hlsl"
+#include "CloudSculptedFormation.hlsl"
 
 // 메시 준비는 높이 근사 캐시 없이 원래 저주파 높이를 사용합니다.
 float2 ConceptOceanHeight(float2 position)
@@ -84,6 +85,24 @@ ConceptShapeSample HybridSkyBodyRaw(float3 position)
         lerp(_SkyShape.x, _SkyShape.y, CellRandom(cell, 5)));
     radius.xz = min(radius.xz, spacing * 0.38);
     float3 local = position - float3(center.x, altitude, center.y);
+    if (_HybridSculpt.x > 0.5)
+    {
+        if (_HybridSculpt.x > 1.5 && _HybridSculpt.x < 2.5)
+        {
+            result.distance = SculptedVolumeField(local, radius);
+            result.characteristicSize = min(radius.x, min(radius.y, radius.z)) * 0.32;
+        }
+        else
+        {
+            result.distance = SculptedCloudField(local, radius, cell, result.characteristicSize);
+        }
+        // 실제 셀 경계에서만 지지를 제한하며 넓은 어깨를 원래 타원체로 절단하지 않습니다.
+        float2 cellLocal = position.xz - (float2(cell) + 0.5) * spacing;
+        result.boundaryField = max(abs(cellLocal.x), abs(cellLocal.y)) - spacing * 0.47;
+        result.detailMask = 0;
+        result.densityMultiplier = _SkyPlacement.w;
+        return result;
+    }
     float sine, cosine;
     sincos(CellRandom(cell, 7) * 6.2831853, sine, cosine);
     local.xz = float2(local.x * cosine - local.z * sine, local.x * sine + local.z * cosine);

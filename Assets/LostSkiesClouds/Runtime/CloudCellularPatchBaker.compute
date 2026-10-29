@@ -1,0 +1,46 @@
+#pragma kernel BakePatches
+#pragma only_renderers d3d11
+
+RWTexture3D<float> _PatchOutput;
+
+// Wrapped integer cell identities keep the patch volume seamless and independent of camera/frame number.
+float PatchRandom(int3 cell, uint salt)
+{
+    cell = (cell % 8 + 8) % 8;
+    uint key = (uint)cell.x * 747796405u + (uint)cell.y * 2891336453u + (uint)cell.z * 277803737u + salt * 1597334677u;
+    key = (key ^ (key >> 16)) * 2246822519u;
+    key = (key ^ (key >> 13)) * 3266489917u;
+    key ^= key >> 16;
+    return (key & 0x00ffffffu) / 16777216.0;
+}
+
+// Twenty-seven seed tests run only during this small offline bake, never inside the cloud ray loop.
+[numthreads(4, 4, 4)]
+void BakePatches(uint3 id : SV_DispatchThreadID)
+{
+    float3 samplePosition = (float3(id) + 0.5) / 8;
+    int3 cell = (int3)floor(samplePosition);
+    float nearest = 1000;
+    float value = 0;
+    [loop]
+    for (int z = -1; z <= 1; z++)
+    {
+        [loop]
+        for (int y = -1; y <= 1; y++)
+        {
+            [loop]
+            for (int x = -1; x <= 1; x++)
+            {
+                int3 neighbor = cell + int3(x, y, z);
+                float3 seed = neighbor + 0.2 + 0.6 * float3(PatchRandom(neighbor, 1), PatchRandom(neighbor, 2), PatchRandom(neighbor, 3));
+                float distance = dot(samplePosition - seed, samplePosition - seed);
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    value = PatchRandom(neighbor, 7);
+                }
+            }
+        }
+    }
+    _PatchOutput[id] = value;
+}

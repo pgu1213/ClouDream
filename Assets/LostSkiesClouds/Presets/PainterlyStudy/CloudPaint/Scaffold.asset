@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4007ae96bf30974b80a475420265272, type: 3}
+  m_Name: Scaffold
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LostSkies.CloudSculptedFormationProfile
+  placement: {fileID: 11400000, guid: 3231b245f04a66047a1dac00676f3ab4, type: 2}
+  horizontalRadius: 3700
+  verticalRadius: 4200
+  shoulderWidth: 1
+  topGrowth: 1
+  fusion: 0.11
+  mesoAmount: 0.85
+  asymmetry: 0.65
+  baseFlattening: 0.25
+  orientation: 155
+  billowRelief: 0.06
+  tissueRelief: 0
+  billowPeriod: 2400
+  tissuePeriod: 1100

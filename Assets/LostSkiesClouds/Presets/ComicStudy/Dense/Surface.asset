@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 16f57fd133dbb9749a2ba48557b17a06, type: 3}
+  m_Name: Surface
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LostSkies.CloudSurfaceFormationProfile
+  foundation: {fileID: 11400000, guid: 86b14555caaf4bc4db582da33d5571aa, type: 2}
+  volume: {fileID: 11700000, guid: 99c52007cb04abb488bd274598618947, type: 2}
+  clusterSpacing: 480
+  parentRadius: {x: 140, y: 260}
+  coverage: 0.72
+  children: 5
+  fusion: 0.3
+  surfaceAmount: 1
+  reliefDepth: 75
+  fibreDepth: 23
+  reliefPeriod: 300
+  seed: 149

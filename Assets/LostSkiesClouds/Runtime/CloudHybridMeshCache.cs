@@ -1218,7 +1218,7 @@ namespace ClouDream.LostSkies
                     candidate.priority = 0f;
                 }
                 int previous;
-                if (quality.lodHysteresis && distanceLods.TryGetValue(candidate.key, out previous))
+                if (!quality.UsesStudyGrid && quality.lodHysteresis && distanceLods.TryGetValue(candidate.key, out previous))
                 {
                     float ratio = quality.lodHysteresisRatio;
                     if (previous >= quality.nearGrid && candidate.distance < quality.middleDistance * (1f + ratio))

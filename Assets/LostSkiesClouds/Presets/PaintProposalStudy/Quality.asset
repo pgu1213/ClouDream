@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6690299035c509b428a01d4534741156, type: 3}
+  m_Name: Quality
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LostSkies.CloudHybridQualityProfile
+  painterlyStyle: {fileID: 11400000, guid: 4a0df77de822a9842a758b9006bbe713, type: 2}
+  formationOverride: {fileID: 11400000, guid: 4ee1f6bc006a2d1458d73d988e9e661c, type: 2}
+  singleCloudStudy: 1
+  studyCell: {x: 0, y: -1}
+  studyGrid: 192
+  resolutionScale: 1
+  surfaceExterior: 1
+  separateSurfaceResolution: 1
+  ownSkyBackground: 1
+  packedMesh: 1
+  vertexMacroOcclusion: 1
+  lodHysteresis: 1
+  lodHysteresisRatio: 0.1
+  meshLodDebug: 0
+  stableMeshStreaming: 1
+  oceanLodMorph: 1
+  lodPlanSettleSeconds: 0.35
+  lodMinimumResidenceSeconds: 0.8
+  oceanMorphSeconds: 0.4
+  screenSpaceLod: 0
+  indirectRefinement: 1
+  adaptiveSubdivision: 0
+  curvatureFilteredNormals: 1
+  correctDisplacedVertices: 0
+  adaptiveLevels: 1
+  volumeInspiredSurface: 0
+  conceptArtPalette: 0
+  geometryErrorPixels: 1
+  adaptiveCells: 2
+  screenHighDetailCells: 3
+  screenDetailedCells: 12
+  adaptiveTrianglesPerFrame: 512
+  rootRefinementSteps: 0
+  normalDetailWeight: 0
+  surfaceResolutionScale: 1
+  entryBlendNear: 60
+  entryBlendFar: 220
+  volumeNear: 1000
+  volumeFar: 2000
+  primarySamples: 48
+  lightSamples: 2
+  worldSpaceVolumeLighting: 1
+  displacementAwareNormals: 1
+  macroLighting: 1
+  lobeSilhouetteDither: 0
+  fixedLobeSegments: 1
+  centralDifferenceNormals: 0
+  blendOverlapLighting: 1
+  nearGrid: 64
+  middleGrid: 64
+  farGrid: 64
+  middleDistance: 6000
+  farDistance: 24000
+  viewDistance: 42000
+  prefetchDistance: 8000
+  predictionRear: 4000
+  predictionSide: 6000
+  predictionForward: 12000
+  predictionSeconds: 2
+  memoryMiB: 256
+  buildSlicesPerFrame: 12
+  buildsInFlight: 3
+  maximumCells: 512
+  frameP95: 6.944444
+  cloudMean: 2
+  cloudP95: 3

@@ -50,11 +50,22 @@ namespace ClouDream.LostSkies
         }
 
         /// <summary>미지원 형태와 추출값 전용 모드는 명시적으로 기존 렌더 경로에 남깁니다.</summary>
-        public bool Update(LostSkiesCloudPass source, Camera camera)
+        public bool Update(LostSkiesCloudPass source, Camera camera, CloudHybridQualityProfile quality = null)
         {
             if (!TryReadGeometry(source, out ocean, out sky, out style))
             {
                 return false;
+            }
+
+            // 연구용 형태도 기존 프로필 계약을 사용하며 상속 형식별 분기를 추가하지 않습니다.
+            if (quality != null && quality.formationOverride != null)
+            {
+                if (!quality.formationOverride.SupportsHybridRendering
+                    || !quality.formationOverride.TryGetHybridGeometry(out sky)
+                    || sky.kind != CloudHybridGeometryKind.Sky)
+                {
+                    return false;
+                }
             }
 
             origin = Vector3.zero;
@@ -72,6 +83,10 @@ namespace ClouDream.LostSkies
             shapeHash = HashCode.Combine(ocean.bounds, sky.placement, sky.bounds, sky.shape,
                 style.shape.x, style.shape.y, style.detail.z,
                 HashCode.Combine(style.detail.w, style.edge.x));
+            if (sky.sculpt.x > 0f)
+            {
+                shapeHash = HashCode.Combine(shapeHash, sky.sculpt, sky.sculptDetail, sky.sculptNoise, sky.sculptVolume);
+            }
             return true;
         }
 
@@ -79,10 +94,19 @@ namespace ClouDream.LostSkies
         public void BindGeneration(CommandBuffer commands, ComputeShader shader, int kernel, Texture noise)
         {
             commands.SetComputeTextureParam(shader, kernel, "_SculptNoise", noise);
+            Texture volume = noise;
+            if (sky.sculptVolume != null)
+            {
+                volume = sky.sculptVolume;
+            }
+            commands.SetComputeTextureParam(shader, kernel, "_HybridSculptVolume", volume);
             commands.SetComputeVectorParam(shader, "_OceanBounds", ocean.bounds);
             commands.SetComputeVectorParam(shader, "_SkyPlacement", sky.placement);
             commands.SetComputeVectorParam(shader, "_SkyAltitude", sky.bounds);
             commands.SetComputeVectorParam(shader, "_SkyShape", sky.shape);
+            commands.SetComputeVectorParam(shader, "_HybridSculpt", sky.sculpt);
+            commands.SetComputeVectorParam(shader, "_HybridSculptDetail", sky.sculptDetail);
+            commands.SetComputeVectorParam(shader, "_HybridSculptNoise", sky.sculptNoise);
             commands.SetComputeVectorParam(shader, "_ConceptShape", style.shape);
             commands.SetComputeVectorParam(shader, "_ConceptDetail", style.detail);
             commands.SetComputeVectorParam(shader, "_StyleShape", style.edge);
@@ -131,10 +155,25 @@ namespace ClouDream.LostSkies
 
             float tangent = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
             properties.SetTexture("_SculptNoise", noise);
+            Texture volume = noise;
+            if (sky.sculptVolume != null)
+            {
+                volume = sky.sculptVolume;
+            }
+            properties.SetTexture("_HybridSculptVolume", volume);
+            Texture hull = volume;
+            if (sky.sculptHull != null)
+            {
+                hull = sky.sculptHull;
+            }
+            properties.SetTexture("_HybridSculptHull", hull);
             properties.SetVector("_OceanBounds", ocean.bounds);
             properties.SetVector("_SkyPlacement", sky.placement);
             properties.SetVector("_SkyAltitude", sky.bounds);
             properties.SetVector("_SkyShape", sky.shape);
+            properties.SetVector("_HybridSculpt", sky.sculpt);
+            properties.SetVector("_HybridSculptDetail", sky.sculptDetail);
+            properties.SetVector("_HybridSculptNoise", sky.sculptNoise);
             properties.SetVector("_ConceptShape", style.shape);
             properties.SetVector("_ConceptDetail", style.detail);
             properties.SetVector("_ConceptLighting", style.lighting);
@@ -241,6 +280,14 @@ namespace ClouDream.LostSkies
             properties.SetVector("_ArtGlow", new Vector4(glow.r, glow.g, glow.b, lighting.skyGlowStrength));
             properties.SetVector("_ArtAir", new Vector4(lighting.aerialStart, lighting.aerialEnd,
                 lighting.aerialStrength * style.lighting.w, lighting.skyGlowPower));
+
+            // 연구용 외형 입력은 매 프레임 초기화해 이전 프로필의 광학 경계와 하늘 선택이 남지 않게 합니다.
+            properties.SetVector("_PainterlySettings", Vector4.zero);
+            properties.SetVector("_PainterlySky", Vector4.zero);
+            if (quality.painterlyStyle != null)
+            {
+                quality.painterlyStyle.Bind(properties, lighting);
+            }
         }
 
         /// <summary>컨셉 후보의 선형 RGB는 Vector로 보냅니다. SetColor의 자동 sRGB 변환을 중복 적용하지 않습니다.</summary>

@@ -30,10 +30,24 @@ namespace ClouDream.LostSkies
 
         public Vector4 edge;
 
+        // 선택적인 조형 계약입니다. 0이면 기존 Concept 형태와 GPU 경로를 그대로 사용합니다.
+        public Vector4 sculpt;
+
+        public Vector4 sculptDetail;
+
+        public Vector4 sculptNoise;
+
+        // 선택적인 오프라인 조형 필드입니다. 정규화된 미터 스칼라를 저장하며 카메라나 팔레트를 포함하지 않습니다.
+        public Texture3D sculptVolume;
+
+        // Optional child-free hull for art lighting; not consumed by shared geometry generation.
+        public Texture3D sculptHull;
+
         /// <summary>실제 메시 생성에 쓰는 큰 형태 입력만 캐시 키에 포함합니다.</summary>
         public int GetShapeHash()
         {
-            return HashCode.Combine(kind, placement, bounds, shape, detail, edge);
+            return HashCode.Combine(kind, placement, bounds, shape, detail, edge,
+                HashCode.Combine(sculpt, sculptDetail, sculptNoise));
         }
     }
 }

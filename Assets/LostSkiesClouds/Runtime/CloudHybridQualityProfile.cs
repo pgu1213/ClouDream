@@ -6,6 +6,30 @@ namespace ClouDream.LostSkies
     [CreateAssetMenu(menuName = "ClouDream/Clouds/Hybrid Quality")]
     public sealed class CloudHybridQualityProfile : ScriptableObject
     {
+        [Header("독립 단일 구름 표면 연구 (기존 씬은 비활성)")]
+        public CloudPainterlyStyleProfile painterlyStyle;
+
+        public CloudFormationProfile formationOverride;
+
+        public bool singleCloudStudy;
+
+        public Vector2Int studyCell;
+
+        public enum StudyMeshGrid
+        {
+            Grid64 = 64,
+            Grid96 = 96,
+            Grid192 = 192
+        }
+
+        public StudyMeshGrid studyGrid = StudyMeshGrid.Grid64;
+
+        /// <summary>기존 운해 LOD를 건드리지 않고 독립 조형 연구만 고정 정밀도를 선택합니다.</summary>
+        public bool UsesStudyGrid
+        {
+            get { return singleCloudStudy && formationOverride != null; }
+        }
+
         [Header("RTX 4080 / FHD / 144 FPS")]
         [Range(0.25f, 1f)] public float resolutionScale = 0.5f;
 
@@ -297,6 +321,19 @@ namespace ClouDream.LostSkies
         /// <summary>대각선 방향에 상관없이 보수적인 표면 경계 거리를 기준으로 격자를 고릅니다.</summary>
         public int GridForDistance(float distance)
         {
+            if (UsesStudyGrid)
+            {
+                if (studyGrid == StudyMeshGrid.Grid192 && rootRefinementSteps == 0)
+                {
+                    // 192 격자는 모서리 ID를 저장하지 않는 직접 등가면 추출에서만 사용합니다.
+                    return 192;
+                }
+                if (studyGrid == StudyMeshGrid.Grid96)
+                {
+                    return 96;
+                }
+                return 64;
+            }
             if (distance < middleDistance)
             {
                 return nearGrid;

@@ -1,0 +1,12 @@
+{
+    "roots": 9,
+    "lobes": 25,
+    "resolution": 128,
+    "bins": 11109,
+    "maximumBinPopulation": 22,
+    "finite": true,
+    "domainClear": true,
+    "occupiedVoxels": 103295,
+    "minimumBoundary": 0.1490478515625,
+    "reconstructedFromCloudlets": true
+}

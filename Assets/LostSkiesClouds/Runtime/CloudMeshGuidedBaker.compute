@@ -1,0 +1,265 @@
+#pragma kernel MeshDistance
+#pragma kernel GrowBillows
+#pragma use_dxc dx12
+#pragma only_renderers d3d11
+
+// CPU/GPU contract: float3 + int, float3 + int, int + float3 = 48 bytes.
+// Nodes are depth first; escape skips an entire subtree without a GPU stack.
+struct GuideNode
+{
+    float3 minimum;
+    int first;
+    float3 maximum;
+    int count;
+    int escape;
+    float3 padding;
+};
+
+// Three world-metre vertices, 36 bytes. Only closed, consistently indexed input is accepted by the editor baker.
+struct GuideTriangle
+{
+    float3 a;
+    float3 b;
+    float3 c;
+};
+
+StructuredBuffer<GuideNode> _GuideNodes;
+StructuredBuffer<GuideTriangle> _GuideTriangles;
+int _GuideNodeCount;
+int _GuideSize;
+int _GuideSlice;
+float4 _GuideRadius; // x/y/z domain radii, w distance normalization in metres.
+float4 _GuideGrowth; // spacing metres, radius multiplier, exterior band fraction, core retreat fraction.
+float4 _GuideVariation; // stable seed, coverage, fusion fraction, underside floor metres.
+Texture3D<float> _GuideInput;
+RWTexture3D<float> _GuideOutput;
+SamplerState sampler_linear_clamp;
+
+// Match SculptedVolumeField exactly; distance values are normalized only when written to the texture.
+float3 GuidePosition(uint3 id)
+{
+    float3 uvw = (float3(id) + 0.5) / _GuideSize;
+    return (float3(-1.35, -1.15, -1.35) + uvw * float3(2.7, 2.5, 2.7)) * _GuideRadius.xyz;
+}
+
+// Squared distance to a node gives a conservative pruning bound for the nearest-tri search.
+float GuideBoxDistance(float3 p, GuideNode node)
+{
+    float3 d = max(max(node.minimum - p, p - node.maximum), 0);
+    return dot(d, d);
+}
+
+// Closest-point regions avoid signed-plane errors at the edges of low-poly guide triangles.
+float GuideTriangleDistance(float3 p, GuideTriangle tri)
+{
+    float3 ab = tri.b - tri.a;
+    float3 ac = tri.c - tri.a;
+    float3 ap = p - tri.a;
+    float d1 = dot(ab, ap);
+    float d2 = dot(ac, ap);
+    if (d1 <= 0 && d2 <= 0)
+    {
+        return dot(ap, ap);
+    }
+    float3 bp = p - tri.b;
+    float d3 = dot(ab, bp);
+    float d4 = dot(ac, bp);
+    if (d3 >= 0 && d4 <= d3)
+    {
+        return dot(bp, bp);
+    }
+    float vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0)
+    {
+        float3 delta = ap - ab * (d1 / (d1 - d3));
+        return dot(delta, delta);
+    }
+    float3 cp = p - tri.c;
+    float d5 = dot(ab, cp);
+    float d6 = dot(ac, cp);
+    if (d6 >= 0 && d5 <= d6)
+    {
+        return dot(cp, cp);
+    }
+    float vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0)
+    {
+        float3 delta = ap - ac * (d2 / (d2 - d6));
+        return dot(delta, delta);
+    }
+    float va = d3 * d6 - d5 * d4;
+    if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0)
+    {
+        float3 delta = bp - (tri.c - tri.b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+        return dot(delta, delta);
+    }
+    float3 normal = cross(ab, ac);
+    float distance = dot(ap, normal);
+    return distance * distance / max(0.000001, dot(normal, normal));
+}
+
+// Count +X intersections using barycentric coordinates in the YZ projection.
+bool GuideRayTriangle(float3 p, GuideTriangle tri)
+{
+    float2 ab = tri.b.yz - tri.a.yz;
+    float2 ac = tri.c.yz - tri.a.yz;
+    float2 ap = p.yz - tri.a.yz;
+    float determinant = ab.x * ac.y - ab.y * ac.x;
+    if (abs(determinant) < 0.00001)
+    {
+        return false;
+    }
+    float u = (ap.x * ac.y - ap.y * ac.x) / determinant;
+    float v = (ab.x * ap.y - ab.y * ap.x) / determinant;
+    if (u < 0 || v < 0 || u + v >= 1)
+    {
+        return false;
+    }
+    float x = tri.a.x + u * (tri.b.x - tri.a.x) + v * (tri.c.x - tri.a.x);
+    return x > p.x;
+}
+
+// Bake slices in separate dispatches to bound GPU work on imported guides; parity supplies the interior sign.
+[numthreads(4, 4, 4)]
+void MeshDistance(uint3 id : SV_DispatchThreadID)
+{
+    id.z += _GuideSlice;
+    if (any(id >= (uint)_GuideSize))
+    {
+        return;
+    }
+    float3 p = GuidePosition(id);
+    float nearest = 1e20;
+    int nodeIndex = 0;
+    [loop]
+    while (nodeIndex < _GuideNodeCount)
+    {
+        GuideNode node = _GuideNodes[nodeIndex];
+        if (GuideBoxDistance(p, node) > nearest)
+        {
+            nodeIndex = node.escape;
+            continue;
+        }
+        [loop]
+        for (int index = 0; index < node.count; index++)
+        {
+            nearest = min(nearest, GuideTriangleDistance(p, _GuideTriangles[node.first + index]));
+        }
+        nodeIndex++;
+    }
+    float3 rayOrigin = p + float3(0, 0.01317, 0.02193);
+    int crossings = 0;
+    nodeIndex = 0;
+    [loop]
+    while (nodeIndex < _GuideNodeCount)
+    {
+        GuideNode node = _GuideNodes[nodeIndex];
+        if (node.maximum.x <= rayOrigin.x || rayOrigin.y < node.minimum.y || rayOrigin.y > node.maximum.y
+            || rayOrigin.z < node.minimum.z || rayOrigin.z > node.maximum.z)
+        {
+            nodeIndex = node.escape;
+            continue;
+        }
+        [loop]
+        for (int index = 0; index < node.count; index++)
+        {
+            if (GuideRayTriangle(rayOrigin, _GuideTriangles[node.first + index]))
+            {
+                crossings++;
+            }
+        }
+        nodeIndex++;
+    }
+    float distance = sqrt(nearest);
+    if ((crossings & 1) != 0)
+    {
+        distance = -distance;
+    }
+    _GuideOutput[id] = distance / _GuideRadius.w;
+}
+
+// Stable world-space cell randomness never changes with the camera or light.
+float3 GuideRandom(int3 cell)
+{
+    float3 p = frac(float3(cell) * float3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33 + _GuideVariation.x);
+    return frac((p.xxy + p.yxx) * p.zyx);
+}
+
+// The previous hierarchy level is immutable during each dispatch, preventing read/write races.
+float GuideField(float3 position)
+{
+    float3 uvw = (position / _GuideRadius.xyz - float3(-1.35, -1.15, -1.35)) / float3(2.7, 2.5, 2.7);
+    if (any(uvw < 0) || any(uvw > 1))
+    {
+        return 60000;
+    }
+    return _GuideInput.SampleLevel(sampler_linear_clamp, uvw, 0) * _GuideRadius.w;
+}
+
+// Smooth union preserves connected masses while retaining valleys between differently sized billows.
+float GuideUnion(float a, float b, float width)
+{
+    float blend = saturate(0.5 + 0.5 * (b - a) / width);
+    return lerp(b, a, blend) - width * blend * (1 - blend);
+}
+
+// Grow attached ellipsoids on both sides of the previous boundary; the guide is not a final clipping mask.
+[numthreads(4, 4, 4)]
+void GrowBillows(uint3 id : SV_DispatchThreadID)
+{
+    id.z += _GuideSlice;
+    if (any(id >= (uint)_GuideSize))
+    {
+        return;
+    }
+    float3 position = GuidePosition(id);
+    float spacing = _GuideGrowth.x;
+    float original = GuideField(position);
+    float field = original;
+    if (abs(original) < spacing * 2)
+    {
+        field += spacing * _GuideGrowth.w;
+        int3 cell = (int3)floor(position / spacing);
+        [loop]
+        for (int z = -1; z <= 1; z++)
+        {
+            [loop]
+            for (int y = -1; y <= 1; y++)
+            {
+                [loop]
+                for (int x = -1; x <= 1; x++)
+                {
+                    int3 key = cell + int3(x, y, z);
+                    float3 random = GuideRandom(key);
+                    if (random.z > _GuideVariation.y)
+                    {
+                        continue;
+                    }
+                    float3 center = (float3(key) + 0.25 + random * 0.5) * spacing;
+                    float parent = GuideField(center);
+                    if (parent < -spacing * 0.48 || parent > spacing * _GuideGrowth.z)
+                    {
+                        continue;
+                    }
+                    float radius = spacing * _GuideGrowth.y * lerp(0.72, 1, random.y);
+                    // External centres are permitted only if the lobe penetrates its parent, preventing floating beads.
+                    if (parent > radius * 0.72)
+                    {
+                        continue;
+                    }
+                    float3 stretch = float3(lerp(0.88, 1.12, random.x), lerp(0.90, 1.13, random.z), 1);
+                    float sphere = (length((position - center) / stretch) - radius) * min(stretch.x, min(stretch.y, 1));
+                    field = GuideUnion(field, sphere, spacing * _GuideVariation.z);
+                }
+            }
+        }
+        // Broad 3D warping changes secondary silhouettes; it is not a colour or normal-only texture.
+        float3 phase = position / (spacing * 2.3) + _GuideVariation.x;
+        float fold = sin(phase.x + sin(phase.z * 1.31)) * sin(phase.y * 1.17 - phase.z * 0.47);
+        field += fold * spacing * 0.075;
+    }
+    // Preserve a low cumulus base with a soft transition instead of a hard horizontal cut.
+    field = -GuideUnion(-field, position.y - _GuideVariation.w, spacing * 0.20);
+    _GuideOutput[id] = field / _GuideRadius.w;
+}

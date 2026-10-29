@@ -50,6 +50,12 @@ namespace ClouDream.LostSkies
             {
                 for (int x = centerX - radius; x <= centerX + radius; x++)
                 {
+                    // 독립 연구 씬만 한 상층 셀을 준비합니다. 기본 운해와 상층 분포 식은 보존합니다.
+                    if (quality.singleCloudStudy && (kind != 1 || x != quality.studyCell.x || z != quality.studyCell.y))
+                    {
+                        continue;
+                    }
+
                     Bounds bounds = new Bounds(new Vector3((x + 0.5f) * spacing,
                         (bottom + top) * 0.5f, (z + 0.5f) * spacing), new Vector3(spacing, top - bottom, spacing));
                     float distance = Vector3.Distance(frame.cameraPosition, bounds.ClosestPoint(frame.cameraPosition));

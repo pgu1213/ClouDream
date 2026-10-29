@@ -1,7 +1,0 @@
-{
-  "cancelRestoredCameraTimeAndDiagnostics": true,
-  "runtimeCopyIsNotAsset": true,
-  "sourceReferenceAndValueRestoredOnDisable": true,
-  "resourcesReleasedOnDisable": true,
-  "freshCopyOnReenable": true
-}

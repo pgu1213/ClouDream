@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0a57d98e6190284ba689dfcece51b39, type: 3}
+  m_Name: Formation
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LostSkies.CloudBillowFormationProfile
+  surface: {fileID: 11400000, guid: 29b04746ef3a97345b823fd53e8c828b, type: 2}
+  primary:
+  - center: {x: 650, y: 850, z: 180}
+    radii: {x: 900, y: 1900, z: 1000}
+  - center: {x: 1150, y: 3150, z: 100}
+    radii: {x: 650, y: 1250, z: 800}
+  - center: {x: -900, y: -250, z: 100}
+    radii: {x: 800, y: 1100, z: 1050}
+  - center: {x: -1350, y: 1050, z: 100}
+    radii: {x: 610, y: 820, z: 740}
+  - center: {x: -320, y: -700, z: 1150}
+    radii: {x: 950, y: 850, z: 850}
+  - center: {x: 1100, y: -750, z: -700}
+    radii: {x: 850, y: 850, z: 900}
+  - center: {x: -2100, y: -1100, z: 250}
+    radii: {x: 450, y: 240, z: 450}
+  - center: {x: -100, y: -1250, z: 100}
+    radii: {x: 1400, y: 600, z: 1400}
+  - center: {x: -100, y: -150, z: 150}
+    radii: {x: 1150, y: 1300, z: 1150}
+  orientation: 155
+  secondaryPerMass: 12
+  tertiaryPerSecondary: 0
+  secondaryRadius: {x: 380, y: 900}
+  tertiaryRadius: {x: 70, y: 160}
+  baseHeight: -1900
+  seed: 3209
+  bakeRevision: 2
+  envelopedSkin: 1
+  macroHull: {fileID: 11700000, guid: 1a66b78a8eac31c43b9e733aa0768d93, type: 2}
+  skinDisplacement: 0
+  baseRipple: 40
+  baseSoftness: 180
+  bakedStepBound: 3

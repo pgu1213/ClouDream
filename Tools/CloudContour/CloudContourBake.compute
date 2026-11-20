@@ -1,0 +1,191 @@
+#pragma kernel Density
+#pragma kernel Normal
+#pragma kernel Visibility
+
+Texture3D<float> _MeshDistance;
+Texture3D<float> _LightingDistance;
+Texture3D<float> _OriginalFine;
+Texture3D<float4> _OriginalNormal;
+Texture3D<float4> _ReferenceBase;
+Texture3D<float4> _ReferencePaint;
+Texture3D<float> _NewFine;
+Texture3D<float> _NewProxy;
+SamplerState sampler_linear_clamp;
+RWTexture3D<float> _ScalarTarget;
+RWTexture3D<float4> _StyleTarget;
+float3 _Minimum, _Maximum, _DistancePitch;
+int3 _Size;
+int _Paint;
+int _UnsignedOriginal;
+float3 _Sun0, _Sun1, _Sun2, _Sun3;
+
+// A very small baked density fringe softens the low-poly boundary without creating independent surface cards.
+float Fringe(float3 sourcePosition)
+{
+    return .006 * sin(sourcePosition.x * 37 + sin(sourcePosition.z * 29))
+        * cos(sourcePosition.y * 41 + sourcePosition.z * 17);
+}
+
+// Sample the actual simplified mesh distance in canonical Blender coordinates.
+float ShapeDistance(float3 sourcePosition)
+{
+    float3 uv = (sourcePosition - _Minimum) / (_Maximum - _Minimum);
+    return _MeshDistance.SampleLevel(sampler_linear_clamp, uv, 0);
+}
+
+// Lighting follows a broader cloud envelope so every silhouette scallop does not become a dark clay crease.
+float LightingDistance(float3 sourcePosition)
+{
+    float3 uv = (sourcePosition - _Minimum) / (_Maximum - _Minimum);
+    return _LightingDistance.SampleLevel(sampler_linear_clamp, uv, 0);
+}
+
+// Separate the low-frequency painted normal from the actual low-poly contour normal.
+float3 BroadNormal(float3 sourcePosition)
+{
+    float3 delta = _DistancePitch * 2;
+    float3 gradient = float3(
+        (LightingDistance(sourcePosition + float3(delta.x,0,0)) - LightingDistance(sourcePosition - float3(delta.x,0,0))) / delta.x,
+        (LightingDistance(sourcePosition + float3(0,delta.y,0)) - LightingDistance(sourcePosition - float3(0,delta.y,0))) / delta.y,
+        (LightingDistance(sourcePosition + float3(0,0,delta.z)) - LightingDistance(sourcePosition - float3(0,0,delta.z))) / delta.z);
+    return normalize(gradient + .000001);
+}
+
+// Approximate the outward geometric normal from the mesh field, independent of old spherical shading.
+float3 ShapeNormal(float3 sourcePosition)
+{
+    float3 delta = _DistancePitch;
+    float3 gradient = float3(
+        (ShapeDistance(sourcePosition + float3(delta.x,0,0)) - ShapeDistance(sourcePosition - float3(delta.x,0,0))) / delta.x,
+        (ShapeDistance(sourcePosition + float3(0,delta.y,0)) - ShapeDistance(sourcePosition - float3(0,delta.y,0))) / delta.y,
+        (ShapeDistance(sourcePosition + float3(0,0,delta.z)) - ShapeDistance(sourcePosition - float3(0,0,delta.z))) / delta.z);
+    return normalize(gradient + .000001);
+}
+
+// Store fine and broad optical fields at the original runtime resolution and extinction scale.
+[numthreads(8,8,8)]
+void Density(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id >= (uint3)_Size))
+    {
+        return;
+    }
+    float3 uv = (float3(id) + .5) / _Size;
+    float3 sourcePosition = lerp(_Minimum, _Maximum, uv);
+    float distance = ShapeDistance(sourcePosition) + Fringe(sourcePosition);
+    float weight = saturate((.035 - distance) / .15);
+    if (_Paint != 0)
+    {
+        weight = saturate((.075 - distance) / .25);
+    }
+    _ScalarTarget[id] = 36 * weight * weight;
+}
+
+// Retain the existing painted interior normal field while making added contour lobes shade with their real new shape.
+[numthreads(8,8,8)]
+void Normal(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id >= (uint3)_Size))
+    {
+        return;
+    }
+    float3 uv = (float3(id) + .5) / _Size;
+    float3 sourcePosition = lerp(_Minimum, _Maximum, uv);
+    float3 original = _OriginalNormal.SampleLevel(sampler_linear_clamp, uv, 0).rgb;
+    if (_UnsignedOriginal != 0)
+    {
+        original = original * 2 - 1;
+    }
+    original = normalize(original + .000001);
+    float density = _OriginalFine.SampleLevel(sampler_linear_clamp, uv, 0);
+    float retention = saturate(density / 12) * .85;
+    float3 geometric = normalize(lerp(BroadNormal(sourcePosition), ShapeNormal(sourcePosition), .16) + .000001);
+    float3 lookup = sourcePosition;
+    float3 lookupUv = uv;
+    for (int step = 0; step < 8; step++)
+    {
+        if (_OriginalFine.SampleLevel(sampler_linear_clamp, lookupUv, 0) > 2)
+        {
+            break;
+        }
+        lookup -= geometric * .1;
+        lookupUv = (lookup - _Minimum) / (_Maximum - _Minimum);
+    }
+    float3 fineReference = _ReferenceBase.SampleLevel(sampler_linear_clamp, lookupUv, 0).rgb;
+    float3 paintReference = _ReferencePaint.SampleLevel(sampler_linear_clamp, lookupUv, 0).rgb;
+    if (_UnsignedOriginal != 0)
+    {
+        fineReference = fineReference * 2 - 1;
+        paintReference = paintReference * 2 - 1;
+    }
+    float3 brushDelta = paintReference - fineReference;
+    brushDelta -= geometric * dot(brushDelta, geometric);
+    float strokeStrength = .15;
+    if (_Paint != 0)
+    {
+        geometric = BroadNormal(sourcePosition);
+        strokeStrength = .25;
+    }
+    geometric = normalize(geometric + brushDelta * strokeStrength + .000001);
+    float3 normal = normalize(lerp(geometric, original, retention) + .000001);
+    _StyleTarget[id] = float4(normal * .5 + .5,1);
+}
+
+// Recompute all four canonical sun directions so added shape details do not borrow the old sphere's shadow values.
+[numthreads(8,8,8)]
+void Visibility(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id >= (uint3)_Size))
+    {
+        return;
+    }
+    float3 uv = (float3(id) + .5) / _Size;
+    float3 sourcePosition = lerp(_Minimum, _Maximum, uv);
+    float3 normal = BroadNormal(sourcePosition);
+    float center = _NewFine.SampleLevel(sampler_linear_clamp, uv, 0);
+    if (_Paint != 0)
+    {
+        center = _NewProxy.SampleLevel(sampler_linear_clamp, uv, 0);
+    }
+    if (center < .000001)
+    {
+        _StyleTarget[id] = 1;
+        return;
+    }
+    float4 result = 1;
+    [unroll]
+    for (int channel = 0; channel < 4; channel++)
+    {
+        float3 sun = _Sun0;
+        if (channel == 1)
+        {
+            sun = _Sun1;
+        }
+        else if (channel == 2)
+        {
+            sun = _Sun2;
+        }
+        else if (channel == 3)
+        {
+            sun = _Sun3;
+        }
+        float optical = 0;
+        float distance = .06;
+        for (int step = 0; step < 96; step++)
+        {
+            float3 queryPosition = sourcePosition + normal * .08 + sun * distance;
+            float3 queryUv = (queryPosition - _Minimum) / (_Maximum - _Minimum);
+            if (any(queryUv < 0) || any(queryUv > 1) || optical > 9)
+            {
+                break;
+            }
+            float broadDistance = _LightingDistance.SampleLevel(sampler_linear_clamp, queryUv, 0);
+            float density = 36 * pow(saturate((.02 - broadDistance) / .22), 2);
+            optical += density * .10;
+            distance += .10;
+        }
+        // A broad multiple-scattering floor preserves soft cream masses while world occlusion still supplies large shadows.
+        result[channel] = .40 + .60 * exp(-optical);
+    }
+    _StyleTarget[id] = result;
+}

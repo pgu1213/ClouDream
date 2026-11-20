@@ -1,0 +1,14 @@
+var renderer = UnityEngine.Object.FindAnyObjectByType<CloudTransferStudy.CloudTransferRenderer>();
+return new
+{
+    playing = UnityEditor.EditorApplication.isPlaying,
+    frame = UnityEngine.Time.frameCount,
+    samples = renderer.SampleCount,
+    renders = renderer.RenderInvocationCount,
+    updates = renderer.UpdateFrameCount,
+    asset = renderer.Asset.Identifier,
+    width = UnityEngine.Screen.width,
+    height = UnityEngine.Screen.height,
+    shaderSupported = renderer.DisplayShader.isSupported,
+    capture = renderer.CaptureRequest
+};

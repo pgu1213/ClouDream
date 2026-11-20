@@ -1,0 +1,31 @@
+{
+  "revision": "next-cloud-before",
+  "project": "D:/Dev/testCloud",
+  "scene": "Assets/CloudLobe03/Scenes/CloudLobe03Review.unity",
+  "capture_conditions": {
+    "camera": "unknown",
+    "lighting_and_exposure": "unknown",
+    "anti_aliasing": "unknown",
+    "resolution": "unknown",
+    "render_scale": "unknown",
+    "brush": "unknown",
+    "depth_offset_meters": "unknown",
+    "capture_mode": "unknown",
+    "frame_evidence": "unknown"
+  },
+  "question": "공통 목표에 따라 실제 이미지에 보이는 문제를 우선순위화하고 한국어로 평가한다.",
+  "images": [
+    {
+      "id": "candidate-front",
+      "path": "D:/path/to/actual-front.png",
+      "role": "candidate",
+      "view": "front"
+    },
+    {
+      "id": "candidate-close",
+      "path": "D:/path/to/actual-close.png",
+      "role": "candidate",
+      "view": "closeup"
+    }
+  ]
+}

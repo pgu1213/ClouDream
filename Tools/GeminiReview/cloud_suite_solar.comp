@@ -1,0 +1,44 @@
+#version 430
+layout(local_size_x=4, local_size_y=4, local_size_z=4) in;
+layout(r16f, binding=0) writeonly uniform image3D resultField;
+uniform sampler3D densityTex;
+uniform sampler3D sdfTex;
+uniform vec3 minimumPoint;
+uniform vec3 maximumPoint;
+uniform vec3 toSun;
+uniform float rayStep;
+uniform float artExtinction;
+
+// The sunlight direction is a parameter; every shape receives a fresh density-based occlusion bake.
+void main()
+{
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    ivec3 size = imageSize(resultField);
+    if (any(greaterThanEqual(id, size)))
+    {
+        return;
+    }
+    vec3 point = minimumPoint + (vec3(id) + .5) / vec3(size) * (maximumPoint - minimumPoint);
+    float d = texture(sdfTex, (point - minimumPoint) / (maximumPoint - minimumPoint)).r;
+    if (d > .30)
+    {
+        imageStore(resultField, id, vec4(1));
+        return;
+    }
+    if (d < -.40)
+    {
+        imageStore(resultField, id, vec4(0));
+        return;
+    }
+    float tau = 0.0;
+    for (int i = 0; i < 768; i++)
+    {
+        vec3 query = point + toSun * (float(i) + .5) * rayStep;
+        if (any(lessThan(query, minimumPoint)) || any(greaterThan(query, maximumPoint)) || tau > 25.0)
+        {
+            break;
+        }
+        tau += texture(densityTex, (query - minimumPoint) / (maximumPoint - minimumPoint)).r * rayStep;
+    }
+    imageStore(resultField, id, vec4(exp(-tau * artExtinction), 0, 0, 0));
+}

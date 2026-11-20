@@ -1,0 +1,2 @@
+CloudTransferStudy.CloudTransferEditor.BuildScene();
+return "Isolated HDRP transfer scene built";

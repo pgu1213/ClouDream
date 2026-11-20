@@ -1,0 +1,8 @@
+{
+  "mode": "built-in image_gen",
+  "transparent_background": true,
+  "prompts": [
+    "Use case: stylized-concept. Asset type: production grayscale brush opacity stamp for a painterly cloud shader, not a concept picture. One single broad short horizontal opaque white gouache paint dab, on a truly transparent background. Dab roughly fills central 75 percent width and 55 percent height of a square canvas. Shape is irregular and angular softly torn dry-brush edges, compact contiguous white body, several broad broken flat notches and a few fine wisps, with internal subtle uneven alpha coverage. Wide brush plane, aspect ratio about 1.6:1. No letters, no grid, no multiple separate objects, no shading, no lighting, no shadow, no 3D cloud, no circle or ellipse silhouette, no leaves, no thin long streaks. Pure white paint with useful antialiased alpha; outside completely transparent. It will be sampled in world-space as an irregular pigment coverage signal.",
+    "Use case: stylized-concept. Asset type: a grayscale opacity brush stamp to compare against a gouache stamp in an actual 3D cloud shader. One single compact broad white soft scumbled cloud-paint stroke on a truly transparent background, central 75 percent of square canvas. Short wide asymmetrical ragged patch, uneven creamy opaque center, softly feathered fibrous edges, a few broad shallow cuts and broken paint contacts. Irregular patch mass rather than a literal cloud illustration. No circular cotton balls, no bead stippling, no leaves, no fringe spikes, no 3D lighting, no shadows, no letters, no background texture. All paint pure white, variation in alpha only. Aspect around 1.35:1, irregular broken perimeter, broad connected footprint with a few small gaps."
+  ]
+}

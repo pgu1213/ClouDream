@@ -1,0 +1,5 @@
+return new
+{
+    compute = UnityEditor.ShaderUtil.GetComputeShaderMessages(UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.ComputeShader>("Assets/CloudVolumeTransfer/Shaders/CloudTransfer.compute")),
+    display = UnityEditor.ShaderUtil.GetShaderMessages(UnityEngine.Shader.Find("Hidden/CloudTransfer/Display"))
+};

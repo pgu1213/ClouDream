@@ -1,0 +1,6 @@
+return new
+{
+    compiling = UnityEditor.EditorApplication.isCompiling,
+    customPass = ((UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).currentPlatformRenderPipelineSettings.supportCustomPass,
+    computeError = UnityEditor.ShaderUtil.GetComputeShaderMessages(UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.ComputeShader>("Assets/CloudVolumeTransfer/Shaders/CloudTransfer.compute")).Length
+};

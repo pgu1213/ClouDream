@@ -1,0 +1,7 @@
+{
+  "version": "1.5.0",
+  "model": "gemini-4-argon-high",
+  "provider": "google-account-subscription",
+  "binary_url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.0-5269980577660928/windows-x64/cli_windows_x64.exe",
+  "sha512": "9877ace806be37a3b8a8165ce1f61016d07955ec4306219051f90f4749a38727d61ef2d1a6441270684cea7fd2733c8a8524170ec9ff301b1b6a6b9c543d864e"
+}

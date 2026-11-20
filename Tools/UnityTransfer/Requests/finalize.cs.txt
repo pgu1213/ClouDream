@@ -1,0 +1,16 @@
+CloudTransferStudy.CloudTransferEditor.FinishPlay();
+CloudTransferStudy.CloudTransferEditor.SetView("L02", "Front", 0);
+var renderer = UnityEngine.Object.FindAnyObjectByType<CloudTransferStudy.CloudTransferRenderer>();
+renderer.ConvertOutputToSrgb = false;
+renderer.CaptureRequest = string.Empty;
+UnityEditor.EditorUtility.SetDirty(renderer);
+UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(renderer.gameObject.scene);
+UnityEditor.SceneManagement.EditorSceneManager.SaveScene(renderer.gameObject.scene);
+return new
+{
+    playing = UnityEditor.EditorApplication.isPlaying,
+    background = UnityEngine.Application.runInBackground,
+    autotick = UnityEditor.SessionState.GetBool("CloudTransfer.AutoTick", false),
+    scene = renderer.gameObject.scene.path,
+    asset = renderer.Asset.Identifier
+};

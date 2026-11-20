@@ -1,0 +1,24 @@
+var field = UnityEngine.Object.FindAnyObjectByType<CloudTransferStudy.CloudFieldRenderer>();
+var member = typeof(CloudTransferStudy.CloudFieldRenderer).GetField("fieldColor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+var texture = (UnityEngine.RenderTexture)member.GetValue(field);
+var request = UnityEngine.Rendering.AsyncGPUReadback.Request(texture, 0, UnityEngine.TextureFormat.RGBAFloat);
+request.WaitForCompletion();
+if (request.hasError) { return new { error = true }; }
+var pixels = request.GetData<UnityEngine.Color>();
+int invalid = 0;
+float minimum = float.PositiveInfinity;
+float maximum = float.NegativeInfinity;
+for (int index = 0; index < pixels.Length; index++)
+{
+    UnityEngine.Color pixel = pixels[index];
+    for (int channel = 0; channel < 4; channel++)
+    {
+        float value = pixel[channel];
+        if (float.IsNaN(value) || float.IsInfinity(value)) { invalid++; }
+        minimum = UnityEngine.Mathf.Min(minimum, value);
+        maximum = UnityEngine.Mathf.Max(maximum, value);
+    }
+}
+return new { error = false, frame = UnityEngine.Time.frameCount, pixels = pixels.Length, invalid = invalid,
+    minimum = minimum, maximum = maximum, camera = field.transform.position.ToString(), visible = field.VisibleCount,
+    width = texture.width, height = texture.height };

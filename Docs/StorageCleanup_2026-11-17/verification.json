@@ -1,0 +1,14 @@
+{
+  "before_bytes": 30034583902,
+  "remaining_original_bytes": 17271783203,
+  "deleted_bytes": 12762800699,
+  "deleted_files": 1598,
+  "retained_original_files": 9193,
+  "protected_hashes_verified": 968,
+  "all_unselected_original_files_present": true,
+  "disk_free_before_bytes": 36667764736,
+  "disk_free_after_bytes": 48794042368,
+  "project_code_or_assets_modified": false,
+  "notes": "Storage and content verification only. No new Unity/Blender render or Play test was necessary or performed.",
+  "actual_root_bytes_after_including_cleanup_records": 17273080530
+}

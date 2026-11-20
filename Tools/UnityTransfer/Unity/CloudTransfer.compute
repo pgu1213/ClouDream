@@ -1,0 +1,155 @@
+#pragma kernel RenderCloud
+
+Texture3D<float> _FineDensity;
+Texture3D<float> _ProxyDensity;
+Texture3D<float4> _BaseNormal;
+Texture3D<float4> _BaseVisibility;
+Texture3D<float4> _PaintNormal;
+Texture3D<float4> _PaintVisibility;
+SamplerState sampler_linear_clamp;
+RWTexture2D<float4> _Accumulation;
+
+float3 _Minimum;
+float3 _Maximum;
+float3 _CameraPosition;
+float3 _CameraForward;
+float3 _CameraRight;
+float3 _CameraUp;
+float3 _SunDirection;
+float2 _OrthoSpan;
+float2 _PerspectiveTan;
+int2 _Resolution;
+int _SunIndex;
+int _SampleIndex;
+int _RaySteps;
+int _Perspective;
+float3 _Jitter;
+
+// Match the continuous scene-linear R5 WarmShoulder ramp after optical integration.
+float3 Palette(float value)
+{
+    const float positions[8] = { .08, .29, .43, .57, .72, .83, .93, .995 };
+    const float3 colors[8] = {
+        float3(.035, .052, .15), float3(.075, .115, .27), float3(.15, .23, .43),
+        float3(.28, .34, .54), float3(.74, .55, .43), float3(.90, .71, .51),
+        float3(.99, .89, .70), float3(1, .96, .82)
+    };
+    if (value <= positions[0])
+    {
+        return colors[0];
+    }
+    for (int index = 1; index < 8; index++)
+    {
+        if (value <= positions[index])
+        {
+            float factor = saturate((value - positions[index - 1]) / (positions[index] - positions[index - 1]));
+            return lerp(colors[index - 1], colors[index], factor);
+        }
+    }
+    return colors[7];
+}
+
+// Reproduce the original half-Lambert, cached direct visibility and sky hemisphere in canonical space.
+float Illumination(float3 direction, float4 visibility)
+{
+    direction /= max(length(direction), 0.0000001);
+    float halfLambert = dot(direction, _SunDirection) * .5 + .5;
+    float sky = direction.z * .5 + .5;
+    return halfLambert * (.25 + .75 * visibility[_SunIndex]) * .72 + sky * .28;
+}
+
+// Integrate both independent optical moment volumes along the actual camera ray.
+float4 Trace(float3 origin, float3 direction, float phase)
+{
+    float3 safeDirection = direction;
+    [unroll]
+    for (int axis = 0; axis < 3; axis++)
+    {
+        if (abs(safeDirection[axis]) < 0.0000001)
+        {
+            safeDirection[axis] = 0.0000001;
+        }
+    }
+    float3 first = (_Minimum - origin) / safeDirection;
+    float3 last = (_Maximum - origin) / safeDirection;
+    float3 nearAxis = min(first, last);
+    float3 farAxis = max(first, last);
+    float begin = max(max(nearAxis.x, nearAxis.y), max(nearAxis.z, 0));
+    float end = min(min(farAxis.x, farAxis.y), farAxis.z);
+    if (end <= begin)
+    {
+        return 0;
+    }
+
+    float stepLength = (end - begin) / _RaySteps;
+    float fineTransmission = 1;
+    float proxyTransmission = 1;
+    float fineMoment = 0;
+    float proxyMoment = 0;
+    for (int step = 0; step < _RaySteps; step++)
+    {
+        float distance = begin + (step + phase) * stepLength;
+        float3 samplePosition = origin + direction * distance;
+        float3 uv = (samplePosition - _Minimum) / (_Maximum - _Minimum);
+        if (fineTransmission > 0.000001)
+        {
+            float density = _FineDensity.SampleLevel(sampler_linear_clamp, uv, 0);
+            if (density > 0.0001)
+            {
+                float3 normal = _BaseNormal.SampleLevel(sampler_linear_clamp, uv, 0).xyz;
+                float4 visibility = _BaseVisibility.SampleLevel(sampler_linear_clamp, uv, 0);
+                float opacity = 1 - exp(-density * stepLength);
+                fineMoment += fineTransmission * opacity * Illumination(normal, visibility);
+                fineTransmission *= 1 - opacity;
+            }
+        }
+        if (proxyTransmission > 0.000001)
+        {
+            float density = _ProxyDensity.SampleLevel(sampler_linear_clamp, uv, 0) * 1.8;
+            if (density > 0.0001)
+            {
+                float3 normal = _PaintNormal.SampleLevel(sampler_linear_clamp, uv, 0).xyz;
+                float4 visibility = _PaintVisibility.SampleLevel(sampler_linear_clamp, uv, 0);
+                float opacity = 1 - exp(-density * stepLength);
+                proxyMoment += proxyTransmission * opacity * Illumination(normal, visibility);
+                proxyTransmission *= 1 - opacity;
+            }
+        }
+        if (fineTransmission < 0.000001 && proxyTransmission < 0.000001)
+        {
+            break;
+        }
+    }
+    float fineOpacity = 1 - fineTransmission;
+    float proxyOpacity = 1 - proxyTransmission;
+    return float4(fineMoment, fineOpacity, proxyMoment, proxyOpacity);
+}
+
+// Use progressive subpixel/ray-phase sampling; reset accumulation whenever the camera, asset or sun changes.
+[numthreads(8, 8, 1)]
+void RenderCloud(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_Resolution))
+    {
+        return;
+    }
+    float2 uv = (float2(id.xy) + _Jitter.xy) / _Resolution;
+    // HDRP's camera target orientation is already handled by the full-screen display route.
+    float3 origin = _CameraPosition + _CameraRight * ((uv.x - .5) * _OrthoSpan.x)
+                                        + _CameraUp * ((uv.y - .5) * _OrthoSpan.y);
+    float3 direction = _CameraForward;
+    if (_Perspective != 0)
+    {
+        origin = _CameraPosition;
+        direction = normalize(_CameraForward + _CameraRight * ((uv.x * 2 - 1) * _PerspectiveTan.x)
+                                             + _CameraUp * ((uv.y * 2 - 1) * _PerspectiveTan.y));
+    }
+    float4 moments = Trace(origin, direction, _Jitter.z);
+    float4 previous = _Accumulation[id.xy];
+    if (_SampleIndex == 0)
+    {
+        previous = 0;
+    }
+    float4 mean = previous + (moments - previous) / (_SampleIndex + 1);
+    _Accumulation[id.xy] = mean;
+}

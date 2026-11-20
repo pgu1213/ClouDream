@@ -1,0 +1,3 @@
+string destination = "D:/AI/Codex/CloudUnityTransfer_2026-11-11/CloudVolumeTransfer.unitypackage";
+UnityEditor.AssetDatabase.ExportPackage("Assets/CloudVolumeTransfer", destination, UnityEditor.ExportPackageOptions.Recurse);
+return new { path = destination, bytes = new System.IO.FileInfo(destination).Length };

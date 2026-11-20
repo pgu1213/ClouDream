@@ -34,6 +34,10 @@ namespace ClouDream.LostSkies.Editor
 
         private static bool highAngle;
 
+        private static float framingDistance;
+
+        private static float framingHeight;
+
         private static double started;
 
         private static CloudFormationProfile exampleFormation;
@@ -48,6 +52,8 @@ namespace ClouDream.LostSkies.Editor
                 throw new InvalidOperationException("An idle Play session is required.");
             }
             highAngle = false;
+            framingDistance = 14500f;
+            framingHeight = 250f;
             controls = UnityEngine.Object.FindAnyObjectByType<CloudMeshGuidedStudyControls>();
             exampleFormation = null;
             previousPreview = controls.previewFormation;
@@ -79,11 +85,22 @@ namespace ClouDream.LostSkies.Editor
             return folder;
         }
 
+        /// <summary>서로 다른 높이의 구름도 같은 거리·주시점으로 공정하게 비교하며 기존 경로 기본값을 보존합니다.</summary>
+        public static string BeginFramed(string label, int view, int count, float distance, float targetHeight)
+        {
+            string result = Begin(label, view, count);
+            framingDistance = distance;
+            framingHeight = targetHeight;
+            return result;
+        }
+
         /// <summary>기존 표준 경로를 보존하고 상방 14~42도에서 전 방향 외피를 별도로 비교합니다.</summary>
-        public static string BeginHighAngle(string label, int count = 120)
+        public static string BeginHighAngle(string label, int count = 120, float distance = 14500f, float targetHeight = 250f)
         {
             string result = Begin(label, 2, count);
             highAngle = true;
+            framingDistance = distance;
+            framingHeight = targetHeight;
             return result;
         }
 
@@ -138,6 +155,8 @@ namespace ClouDream.LostSkies.Editor
                 study.studySunAzimuth = 105f;
                 study.studySunElevation = 32f;
             }
+            study.distance += framingDistance - 14500f;
+            study.lookOffset = new Vector3(0, framingHeight, 0);
             study.ApplyPose();
         }
 

@@ -84,15 +84,8 @@ namespace ClouDream.Runtime.Navigation
             {
                 if (enablePresetKeys)
                 {
-                    if (keys.digit1Key.wasPressedThisFrame) ApplyPreset(0);
-                    else if (keys.digit2Key.wasPressedThisFrame) ApplyPreset(1);
-                    else if (keys.digit3Key.wasPressedThisFrame) ApplyPreset(2);
-                    else if (keys.digit4Key.wasPressedThisFrame) ApplyPreset(3);
-                    else if (keys.digit5Key.wasPressedThisFrame) ApplyPreset(4);
-                    else if (keys.digit6Key.wasPressedThisFrame) ApplyPreset(5);
-                    else if (keys.digit7Key.wasPressedThisFrame) ApplyLayoutPose("canyon");
-                    else if (keys.digit8Key.wasPressedThisFrame) ApplyLayoutPose("deck");
-                    else if (keys.digit9Key.wasPressedThisFrame) ApplyLayoutPose("under");
+                    for (int i = 0; i < 9; i++)
+                        if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) JumpToView(i);
                 }
                 if (keys.fKey.wasPressedThisFrame)
                 {
@@ -126,6 +119,19 @@ namespace ClouDream.Runtime.Navigation
             }
             // Interior mist reads this camera's transform in its own LateUpdate.
             UpdateStreamingCenter();
+        }
+
+        private void JumpToView(int index)
+        {
+            var world = FindAnyObjectByType<LayeredCloudWorld>();
+            if (world != null && !world.UseLegacyRenderer && world.column != null)
+            {
+                CloudColumnProfile.ApplyView(view, index);
+                focusDistance = DefaultFocusDistance;
+                ResetPivot();
+            }
+            else if (index < 6) ApplyPreset(index);
+            else ApplyLayoutPose(index == 6 ? "canyon" : index == 7 ? "deck" : "under");
         }
 
         private void ApplyLayoutPose(string name)

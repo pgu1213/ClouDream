@@ -11,6 +11,8 @@ namespace ClouDream.LayeredClouds
         [SerializeField] private bool useLegacyRenderer;
         [Range(0, 2), SerializeField] private float timeOfDay = 1;
         [SerializeField] private int dayTheme;
+        [Tooltip("Clear to compare with the baked layered field.")]
+        public CloudColumnProfile column;
         public CloudFieldProfile field;
         public CloudShadingProfile shading;
         public CloudPaletteProfile[] palettes;

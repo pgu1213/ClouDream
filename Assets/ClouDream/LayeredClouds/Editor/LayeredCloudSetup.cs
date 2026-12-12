@@ -85,6 +85,7 @@ namespace ClouDream.LayeredClouds.Editor
                 world = new GameObject("ClouDream Layered Clouds").AddComponent<LayeredCloudWorld>();
 
             world.field = field;
+            world.column = Asset<CloudColumnProfile>("Cloud Column", out _);
             AssignTreeStyle(world);
             world.capturePoses = poses;
             world.cirrus = UnityEngine.Object.FindAnyObjectByType<UpperCirrusLayer>();
@@ -134,16 +135,30 @@ namespace ClouDream.LayeredClouds.Editor
                     AssetDatabase.AddObjectToAsset(motionBlur, postProfile);
                 EditorUtility.SetDirty(postProfile);
             }
+            ConfigureExposure(postProfile);
             postVolume.sharedProfile = postProfile;
             world.layeredPostVolume = postVolume;
             world.UseLegacyRenderer = false;
 
-            if (newPoses)
-                poses.views[0].Apply(Camera.main, field);
+            if (newPoses && Camera.main != null)
+                CloudColumnProfile.ApplyView(Camera.main, 0);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Debug.Log($"Installed ClouDream Layered Clouds with {field.TextureBytes:N0} GPU texture bytes.");
+            Debug.Log("Installed ClouDream vertical clouds.");
+        }
+
+        // The palette shader works in display-linear colour, as do the tree
+        // looks. Expose ordinary HDRP Lit terrain for the same 16,000 lux sun.
+        public static void ConfigureExposure(VolumeProfile profile)
+        {
+            if (profile.Has<Exposure>()) return;
+            var exposure = profile.Add<Exposure>();
+            exposure.mode.Override(ExposureMode.Fixed);
+            exposure.fixedExposure.Override(10.7f);
+            if (!AssetDatabase.Contains(exposure))
+                AssetDatabase.AddObjectToAsset(exposure, profile);
+            EditorUtility.SetDirty(profile);
         }
 
         private static CloudCapturePoses.Pose Pose(string name, Vector3 position, float yaw, float pitch) =>

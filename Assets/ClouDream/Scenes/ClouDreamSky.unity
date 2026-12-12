@@ -848,7 +848,7 @@ Camera:
     height: 1
   near clip plane: 0.5
   far clip plane: 12000
-  field of view: 38.45
+  field of view: 58
   orthographic: 0
   orthographic size: 5
   m_Depth: 0
@@ -874,8 +874,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 934863463}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.034899496, y: 0, z: 0, w: 0.99939084}
-  m_LocalPosition: {x: 37.2, y: 144, z: 0}
+  m_LocalRotation: {x: 0.04607392, y: 0.65483534, z: -0.040051445, w: 0.7533019}
+  m_LocalPosition: {x: -500, y: 4300, z: 2400}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1306,6 +1306,7 @@ MonoBehaviour:
   useLegacyRenderer: 0
   timeOfDay: 1
   dayTheme: 0
+  column: {fileID: 11400000, guid: 1488c3c40b978ba4dbb67daeb3a2b3d2, type: 2}
   field: {fileID: 11400000, guid: 30468e9b1b7da8b499d7fc7f8200b988, type: 2}
   shading: {fileID: 11400000, guid: 5a8f3ddd5b084a34e835cb628a7cfd76, type: 2}
   palettes:

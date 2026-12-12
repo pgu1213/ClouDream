@@ -120,6 +120,7 @@ namespace ClouDream.LayeredClouds
         private MaterialPropertyBlock properties;
         private MaterialPropertyBlock cirrusProperties;
         private CloudField field;
+        private CloudColumnRenderer column;
         private CloudFieldProfile boundProfile;
         private int boundRevision;
         private uint boundCoverageVersion;
@@ -207,6 +208,14 @@ namespace ClouDream.LayeredClouds
         protected override void Execute(CustomPassContext ctx)
         {
             Camera camera = ctx.hdCamera.camera;
+            // Legacy atlas diagnostics explicitly supply captureCamera.
+            if (world != null && !world.UseLegacyRenderer && world.column != null && captureCamera == null &&
+                SystemInfo.supportsComputeShaders)
+            {
+                if (camera.cameraType is CameraType.Preview or CameraType.Reflection) return;
+                column ??= new CloudColumnRenderer();
+                if (column.Render(ctx, world)) return;
+            }
             if (world == null || world.UseLegacyRenderer || world.field == null || world.shading == null ||
                 camera.cameraType is CameraType.Preview or CameraType.Reflection ||
                 (captureCamera != null && camera != captureCamera) || !EnsureMaterial())
@@ -493,6 +502,8 @@ namespace ClouDream.LayeredClouds
 
         protected override void Cleanup()
         {
+            column?.Dispose();
+            column = null;
             foreach (CameraHistory history in histories.Values) history.Dispose();
             histories.Clear();
             field?.Dispose();

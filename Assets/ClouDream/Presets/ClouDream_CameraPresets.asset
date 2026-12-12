@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b1bf36113ccb8846ae3d237bb8d7e42, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.Runtime.Navigation.CloudCameraPresetSet
+  Presets:
+  - Id: 01_hero_diagonal_vista
+    DisplayName: Hero Diagonal Vista (Ref 1)
+    Position: {x: -45, y: 195, z: -515}
+    RotationEuler: {x: 1, y: 16, z: 0}
+    FieldOfView: 60
+    RollDegrees: -5
+    Description: Diagonal hero cumulus tower foreground left, sweeping lower deck with sky rifts, distant sunlit towers, and upper cirrus toward sun.
+  - Id: 02_mid_canopy_corridor
+    DisplayName: Mid-Canopy Corridor (Ref 2)
+    Position: {x: -20, y: 195, z: -460}
+    RotationEuler: {x: 1.5, y: 14, z: 0}
+    FieldOfView: 64
+    RollDegrees: 0
+    Description: Level mid-canopy corridor vista framed by flanked cumulus towers, backlit crown near sun, wide deck rifts, and broad upper cirrus.
+  - Id: 03_closeup_lobe_precision
+    DisplayName: Close-Up Lobe Precision
+    Position: {x: -80, y: 205, z: -75}
+    RotationEuler: {x: 0, y: 42, z: 0}
+    FieldOfView: 52
+    RollDegrees: 0
+    Description: Medium-close inspection of multi-scale sculpted cauliflower tower & florets against cerulean sky, warm terminator, and aqua crevice AO.
+  - Id: 04_backlit_sun_rim
+    DisplayName: Backlit Sun-Rim Tower
+    Position: {x: 115, y: 165, z: -140}
+    RotationEuler: {x: -5, y: 40, z: 0}
+    FieldOfView: 56
+    RollDegrees: 0
+    Description: Looking toward the solar corona behind the right-side hero cumulus tower to inspect golden SSS silver-lining and forward scattering.
+  - Id: 05_cloud_interior_flythrough
+    DisplayName: Cloud Interior Fly-Through
+    Position: {x: 410, y: 175, z: 355}
+    RotationEuler: {x: -2, y: -25, z: 0}
+    FieldOfView: 68
+    RollDegrees: 2.5
+    Description: Camera positioned inside/grazing a cumulus lobe boundary to verify smooth interior mist modulation and zero hard clipping.
+  - Id: 06_high_altitude_overhead_overview
+    DisplayName: High-Altitude Distribution Overview
+    Position: {x: 0, y: 1050, z: -950}
+    RotationEuler: {x: 38, y: 12, z: 0}
+    FieldOfView: 60
+    RollDegrees: 0
+    Description: Elevated oblique overview verifying Clark-Evans tower distribution, navigable corridors, lower deck coverage, and upper cirrus.

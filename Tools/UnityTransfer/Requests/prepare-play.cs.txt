@@ -1,2 +1,0 @@
-CloudTransferStudy.CloudTransferEditor.PreparePlay();
-return new { background = UnityEngine.Application.runInBackground, scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path };

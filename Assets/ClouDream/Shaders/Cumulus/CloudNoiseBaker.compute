@@ -1,0 +1,44 @@
+#pragma kernel BakeCloudNoiseVolume
+
+#include "../Common/CloudNoiseSDF.hlsl"
+
+RWTexture3D<float4> _ResultVolume;
+uint _VolumeResolution;
+
+[numthreads(8, 8, 8)]
+void BakeCloudNoiseVolume(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _VolumeResolution || id.y >= _VolumeResolution || id.z >= _VolumeResolution)
+        return;
+
+    float invRes = 1.0 / (float)_VolumeResolution;
+    float3 uvw = (float3(id) + 0.5) * invRes;
+
+    // R: Macro cauliflower Worley billow (plump rounded domes, smooth valleys)
+    float w4  = CloudWorleyBillow3DTile(uvw, 4.0);
+    float w8  = CloudWorleyBillow3DTile(uvw + float3(0.31, 0.17, 0.53), 8.0);
+    float macroBillow = saturate(w4 * 0.72 + w8 * 0.28);
+
+    // G: Medium nested cauliflower sub-lobes ("puffs on puffs" silhouette richness)
+    float w8b = CloudWorleyBillow3DTile(uvw + float3(0.67, 0.41, 0.19), 8.0);
+    float w14 = CloudWorleyBillow3DTile(uvw + float3(0.13, 0.79, 0.37), 14.0);
+    float medBillow = saturate(w8b * 0.64 + w14 * 0.36);
+
+    // B: Painterly dry-brush erosion mask (warped multi-octave tileable value fBm)
+    float3 warp = float3(
+        CloudValueNoise3DTile(uvw + float3(0.11, 0.23, 0.37), 4.0) - 0.5,
+        CloudValueNoise3DTile(uvw + float3(0.59, 0.71, 0.13), 4.0) - 0.5,
+        CloudValueNoise3DTile(uvw + float3(0.83, 0.17, 0.61), 4.0) - 0.5
+    ) * 0.10;
+    float3 warpedUVW = frac(uvw + warp);
+    float v5  = CloudValueNoise3DTile(warpedUVW, 5.0);
+    float v10 = CloudValueNoise3DTile(warpedUVW + float3(0.29, 0.61, 0.43), 10.0);
+    float v20 = CloudValueNoise3DTile(warpedUVW + float3(0.73, 0.19, 0.89), 20.0);
+    float brushErosion = saturate(v5 * 0.55 + v10 * 0.30 + v20 * 0.15);
+
+    // A: Fine gouache surface micro-puff (smooth sculpted lobe grain)
+    float w16 = CloudWorleyBillow3DTile(uvw + float3(0.47, 0.83, 0.29), 16.0);
+    float microPuff = saturate(w16 * 0.65 + v10 * 0.35);
+
+    _ResultVolume[id] = float4(macroBillow, medBillow, brushErosion, microPuff);
+}

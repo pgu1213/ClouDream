@@ -1,0 +1,12 @@
+Implemented P1–P6. The runtime and editor C# assemblies compiled offline against the project’s Unity references. The shader source still has 11 passes. Unity import, installation, and rendering remain to be verified.
+
+| Item | Implemented | Supervisor check |
+|---|---|---|
+| **P1 · Atlases** | Importer v3 accepts linear R8 and interleaved RGBA8 with optional per-shape bounds. Memory accounting includes channels and treats older assets as R8. | Reimport after the RGBA8 bake and verify format and bounds. At 2×2×2 voxels per shape, RGBA8 without bounds has the same length as legacy R8 with bounds. The importer chooses R8 in that case, so include bounds for RGBA8 at that size. |
+| **P2 · Palettes** | Added ten editable stops, linear OKLab interpolation, and 2,048-texel LUT baking. Removed capture-based fitting. | Run **Install Tree Style** to bake the six LUTs and review their colors in Unity. |
+| **P3 · Shading** | Added 30 controls and all eight uniform bindings. The four distance and fog controls use the brief’s defaults because the JSON omits them. | Check the controls with the updated shaders. Reinstalling preserves an existing shading asset. |
+| **P4 · World and pass** | Added the day-theme picker, palette-change history invalidation, sky midpoint, and updated cirrus colors. The installer stores sun angles in the tree convention. | Set Time of Day to `0` and switch day themes. Verify the sun direction, sky, cirrus, and history reset. |
+| **P5 · Install and capture** | Added the tree-style installer and theme/view filters. Quick uses 96 warm-up frames and writes color PNGs plus an optional 8-bit key PNG. Full capture uses D1 for motion A/B. | In `ClouDreamSky`, run **ClouDream → Layered Clouds → Install Tree Style**, then **Capture Quick** or **Capture All**. Set `LayeredCloudCapture.SaveKey = true` before Quick to verify key output. Check `Screenshots/LayeredClouds` and confirm the original day theme and time are restored. |
+| **P6 · Field profile** | The existing atlas sum now picks up channel-aware byte counts. The six current R8 payloads total 125,570,394 bytes. | Check `cloudTextureBytes` in `timing.json` after importing the RGBA8 bake. |
+
+[gpt_11_result.md](/D:/Dev/ClouDream/Docs/LayeredCloudImplementation/gpt_11_result.md) was locked during direct writes. This final report is the output for the brief’s CLI `-o` capture.

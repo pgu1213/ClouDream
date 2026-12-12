@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00c302b430ba3c346a30ba266f7971f5, type: 3}
+  m_Name: Cloud Shading
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LayeredClouds.CloudShadingProfile
+  rawNormal: 0.15
+  puffNormal: 1.35
+  massNormal: 0.5
+  upNormal: 0.5
+  wrap: 0.55
+  threshold: 0.38
+  puffJitter: 0.16
+  borderSoft: 0.045
+  skyOcclusion: 0.42
+  puffGap: 0.2
+  castShadow: 0.86
+  shadowSoft: 0.16
+  litLow: 0.58
+  litHigh: 0.97
+  shadeLow: 0.05
+  shadeHigh: 0.36
+  shadeTwoTone: 0.5
+  fillTowardsSun: 0.1
+  rimTowardsSun: 0.3
+  brushFrequency: 1.7
+  brushCoarse: 0.3
+  brushFine: 0.16
+  brushOnShadow: 0.9
+  edgeLit: 0.035
+  edgeShade: 0.2
+  edgeFoot: 0.55
+  distanceStart: 60
+  distanceEnd: 260
+  fogDistance: 700
+  fogAmount: 0.8

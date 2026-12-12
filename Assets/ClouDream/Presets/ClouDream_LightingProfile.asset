@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78fbbd330b275024d9251e9e8e06ff8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.Core.CloudLightingProfile
+  sunDirection: {x: 0.66, y: 0.38, z: 0.65}
+  sunColor: {r: 1, g: 0.98, b: 0.902, a: 1}
+  sunIntensity: 1.3
+  sunCoronaColor: {r: 1, g: 0.906, b: 0.784, a: 1}
+  skyZenithColor: {r: 0.14, g: 0.68, b: 0.95, a: 1}
+  skyMidColor: {r: 0.26, g: 0.78, b: 0.96, a: 1}
+  skyHorizonColor: {r: 0.44, g: 0.85, b: 0.97, a: 1}
+  horizonHazeColor: {r: 0.44, g: 0.85, b: 0.97, a: 1}
+  hazeStartDistance: 1050
+  hazeEndDistance: 7000
+  hazeHeightFalloff: 0.0018
+  maxHazeBlend: 0.72
+  sunlitCrestColor: {r: 1, g: 0.965, b: 0.898, a: 1}
+  terminatorBounceColor: {r: 1, g: 0.905, b: 0.77, a: 1}
+  shadowBodyColor: {r: 0.45, g: 0.805, b: 0.905, a: 1}
+  creviceAoColor: {r: 0.27, g: 0.685, b: 0.815, a: 1}
+  lowerBounceColor: {r: 0.56, g: 0.84, b: 0.9, a: 1}
+  terminatorOffset: -0.07
+  terminatorWidth: 0.135
+  painterlyStepSoftness: 0.095
+  shadowSaturationBoost: 0.3
+  creviceAoStrength: 1.12
+  lowerBounceStrength: 0.22
+  ambientLift: 0.04
+  backlitRimColor: {r: 1, g: 0.938, b: 0.78, a: 1}
+  backlitIntensity: 1.65
+  backlitPhaseG: 0.75
+  silverLiningSharpness: 3
+  hdrBloomBoost: 0.82
+  rimThicknessScale: 1.2
+  forwardScatterBoost: 0.52
+  exposureOutputScale: 1.28
+  lowerDeckTopColor: {r: 0.992, g: 0.945, b: 0.886, a: 1}
+  lowerDeckShadowColor: {r: 0.4, g: 0.785, b: 0.92, a: 1}
+  lowerDeckEdgeColor: {r: 0.988, g: 0.918, b: 0.862, a: 1}
+  cirrusBaseColor: {r: 0.753, g: 0.859, b: 0.886, a: 1}
+  cirrusSunTintColor: {r: 0.961, g: 0.886, b: 0.898, a: 1}
+  cirrusShadowTintColor: {r: 0.69, g: 0.824, b: 0.875, a: 1}
+  interiorMistColor: {r: 0.84, g: 0.94, b: 0.965, a: 1}
+  interiorMistSunTint: {r: 0.992, g: 0.949, b: 0.882, a: 1}
+  interiorMistMaxAlpha: 0.68
+  interiorMistFadeDistance: 35

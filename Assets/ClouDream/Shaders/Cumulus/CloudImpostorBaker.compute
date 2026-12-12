@@ -1,0 +1,194 @@
+#pragma kernel BakeCloudImpostorAtlas
+
+#include "../Common/CloudNoiseSDF.hlsl"
+
+StructuredBuffer<CloudLobeGPU> _ClouDreamLobeBuffer;
+StructuredBuffer<uint4> _ArchetypeRanges; // x = lobeStart, y = lobeCount, z = archetypeIdx, w = flags
+
+Texture3D<float4> _ClouDreamDetailVolume;
+SamplerState sampler_ClouDreamDetailVolume;
+
+RWTexture2D<float4> _ImpostorColorAtlas;  // R=CreviceAO, G=Thickness, B=HeightGrad, A=Alpha
+RWTexture2D<float4> _ImpostorNormalAtlas; // RGB=EncodedLocalNormal, A=SilhouetteRim
+
+uint _TileSize;
+uint _ArchetypeCount;
+uint _AzimuthCount;
+float _BakeDetailAmp;
+float _BakeMacroFreq;
+float _BakeFineFreq;
+float _BakeBrushErosion;
+float _BakeSmoothScale;
+float _BakeNormalSmooth;
+float _BakeEdgeSoftness;
+
+float EvalArchetypeSDF(float3 localP, CloudTowerGPU dummyTower, out float creviceProxy, out float billowMask)
+{
+    return EvaluateTowerDetailedSDF(
+        localP,
+        dummyTower,
+        _ClouDreamLobeBuffer,
+        _ClouDreamDetailVolume,
+        sampler_ClouDreamDetailVolume,
+        _BakeSmoothScale,
+        _BakeDetailAmp,
+        _BakeMacroFreq,
+        _BakeFineFreq,
+        _BakeBrushErosion,
+        true,
+        creviceProxy,
+        billowMask);
+}
+
+[numthreads(8, 8, 1)]
+void BakeCloudImpostorAtlas(uint3 id : SV_DispatchThreadID)
+{
+    uint totalW = _ArchetypeCount * _TileSize;
+    uint totalH = _AzimuthCount * _TileSize;
+    if (id.x >= totalW || id.y >= totalH)
+        return;
+
+    uint archetypeIdx = id.x / _TileSize;
+    uint azimuthIdx   = id.y / _TileSize;
+    uint2 localPx     = uint2(id.x % _TileSize, id.y % _TileSize);
+
+    // Tile UV in [-1.40, +1.40] matching the exact proxy bounding box padding
+    float2 uv = ((float2(localPx) + 0.5) / (float)_TileSize) * 2.0 - 1.0;
+    float2 planePos = uv * 1.40;
+
+    uint4 range = _ArchetypeRanges[archetypeIdx];
+
+    CloudTowerGPU tower;
+    tower.positionScale   = float4(0, 0, 0, 1);
+    tower.boundsExtentYaw = float4(1, 1, 1, 0);
+    tower.shearAndSeed    = float4(0, 0, (float)archetypeIdx * 0.137 + 0.21, 0.35);
+    tower.visualParams    = float4(1, 1, 0, 0);
+    tower.lobeStart       = range.x;
+    tower.lobeCount       = range.y;
+    tower.archetypeIndex  = archetypeIdx;
+    tower.flags           = 0;
+
+    // Camera basis for this azimuth slice (slight +6 deg elevation for realistic distant viewing)
+    float angle = ((float)azimuthIdx / (float)_AzimuthCount) * 6.283185307;
+    float s, c;
+    sincos(angle, s, c);
+
+    float elev = 0.105; // ~6 degrees
+    float se, ce;
+    sincos(elev, se, ce);
+
+    float3 camForward = normalize(float3(-s * ce, -se, -c * ce));
+    float3 camRight   = normalize(float3(c, 0.0, -s));
+    float3 camUp      = normalize(cross(camRight, camForward));
+
+    float3 rayOrigin = -camForward * 2.8 + camRight * planePos.x + camUp * planePos.y;
+    float3 rayDir    = camForward;
+
+    float2 boxHit = CloudRayBoxIntersect(rayOrigin, rayDir, float3(1.40, 1.40, 1.40));
+    if (boxHit.x > boxHit.y || boxHit.y < 0.0)
+    {
+        _ImpostorColorAtlas[id.xy]  = float4(0.5, 0.5, 0.5, 0.0);
+        _ImpostorNormalAtlas[id.xy] = float4(0.5, 0.5, 1.0, 0.0);
+        return;
+    }
+
+    float t = max(0.0, boxHit.x);
+    float tEnd = boxHit.y;
+    float minSdf = 1e4;
+    float tBest = t;
+    float tPrev = t;
+    float dPrev = 1.0;
+    bool hit = false;
+    float creviceProxy = 1.0;
+    float billowMask = 0.5;
+
+    [loop]
+    for (int stepIdx = 0; stepIdx < 48; stepIdx++)
+    {
+        float3 p = rayOrigin + rayDir * t;
+        float cp, bm;
+        float d = EvalArchetypeSDF(p, tower, cp, bm);
+
+        if (d < minSdf)
+        {
+            minSdf = d;
+            tBest = t;
+            creviceProxy = cp;
+            billowMask = bm;
+        }
+
+        if (d < 0.002)
+        {
+            // 3-step bisection refinement for razor-clean impostor silhouettes
+            float lo = tPrev;
+            float hi = t;
+            [unroll]
+            for (int r = 0; r < 3; r++)
+            {
+                float mid = 0.5 * (lo + hi);
+                float cp2, bm2;
+                float dm = EvalArchetypeSDF(rayOrigin + rayDir * mid, tower, cp2, bm2);
+                if (dm < 0.0)
+                    hi = mid;
+                else
+                    lo = mid;
+            }
+            tBest = 0.5 * (lo + hi);
+            EvalArchetypeSDF(rayOrigin + rayDir * tBest, tower, creviceProxy, billowMask);
+            hit = true;
+            break;
+        }
+
+        tPrev = t;
+        dPrev = d;
+        t += max(0.012, d * 0.48);
+        if (t > tEnd)
+            break;
+    }
+
+    float edgeSoft = max(0.008, _BakeEdgeSoftness * 1.4);
+    if (!hit && minSdf >= edgeSoft)
+    {
+        _ImpostorColorAtlas[id.xy]  = float4(0.5, 0.5, 0.5, 0.0);
+        _ImpostorNormalAtlas[id.xy] = float4(0.5, 0.5, 1.0, 0.0);
+        return;
+    }
+
+    float alpha = hit ? 1.0 : smoothstep(edgeSoft, 0.0, minSdf);
+    float3 hitP = rayOrigin + rayDir * tBest;
+
+    // 4-tap tetrahedral smoothed painterly normal in archetype-local space
+    float eps = max(0.02, _BakeNormalSmooth);
+    float cpTmp, bmTmp;
+    float3 k0 = float3( 1, -1, -1);
+    float3 k1 = float3(-1, -1,  1);
+    float3 k2 = float3(-1,  1, -1);
+    float3 k3 = float3( 1,  1,  1);
+    float3 grad =
+        k0 * EvalArchetypeSDF(hitP + k0 * eps, tower, cpTmp, bmTmp) +
+        k1 * EvalArchetypeSDF(hitP + k1 * eps, tower, cpTmp, bmTmp) +
+        k2 * EvalArchetypeSDF(hitP + k2 * eps, tower, cpTmp, bmTmp) +
+        k3 * EvalArchetypeSDF(hitP + k3 * eps, tower, cpTmp, bmTmp);
+    float3 localNormal = normalize(grad + float3(0, 1e-4, 0));
+
+    // Multi-radius SDF Crevice AO
+    float dAo1 = EvalArchetypeSDF(hitP + localNormal * 0.14, tower, cpTmp, bmTmp);
+    float dAo2 = EvalArchetypeSDF(hitP + localNormal * 0.30, tower, cpTmp, bmTmp);
+    float dAoUp = EvalArchetypeSDF(hitP + float3(0, 1, 0) * 0.26, tower, cpTmp, bmTmp);
+    float sdfAO = saturate((dAo1 / 0.14) * 0.45 + (dAo2 / 0.30) * 0.35 + (dAoUp / 0.26) * 0.20);
+    float billowValleyAO = pow(saturate(billowMask), 1.45);
+    float finalAO = saturate(sdfAO * lerp(0.42, 1.0, creviceProxy) * lerp(0.50, 1.0, billowValleyAO));
+
+    // View-radial thickness estimate (probing inward along rayDir gives optical depth for backlit SSS!)
+    float dIn1 = EvalArchetypeSDF(hitP + rayDir * 0.18, tower, cpTmp, bmTmp);
+    float dIn2 = EvalArchetypeSDF(hitP + rayDir * 0.42, tower, cpTmp, bmTmp);
+    float dIn3 = EvalArchetypeSDF(hitP + rayDir * 0.70, tower, cpTmp, bmTmp);
+    float thickness = saturate((max(0.0, -dIn1) + max(0.0, -dIn2) + max(0.0, -dIn3)) * 1.15);
+
+    float heightGrad = saturate(hitP.y * 0.55 + 0.52);
+    float silRim = saturate(1.0 - saturate(dot(localNormal, -rayDir)));
+    silRim = saturate(max(silRim, 1.0 - alpha));
+
+    _ImpostorColorAtlas[id.xy]  = float4(finalAO, thickness, heightGrad, alpha);
+    _ImpostorNormalAtlas[id.xy] = float4(localNormal * 0.5 + 0.5, silRim);
+}

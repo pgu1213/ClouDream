@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7bb107ae74ec974a86359f806f144965, type: 3}
+  m_Name: Capture Poses
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LayeredClouds.CloudCapturePoses
+  views:
+  - name: hor
+    fieldPosition: {x: 3.1, y: 12, z: 0}
+    yawPitch: {x: 0, y: -4}
+    verticalFov: 38.45
+  - name: among
+    fieldPosition: {x: 20, y: 10, z: -30}
+    yawPitch: {x: 15, y: 5}
+    verticalFov: 38.45
+  - name: high
+    fieldPosition: {x: 3.1, y: 45, z: 0}
+    yawPitch: {x: 0, y: -16}
+    verticalFov: 38.45
+  - name: canyon
+    fieldPosition: {x: 281.49237, y: 2.12674, z: -36.11251}
+    yawPitch: {x: 87.31121, y: 0.80760}
+    verticalFov: 48
+  - name: deck
+    fieldPosition: {x: -21.04445, y: 11.2, z: -21.88636}
+    yawPitch: {x: -31.00696, y: 6.64855}
+    verticalFov: 56
+  - name: under
+    fieldPosition: {x: -298.75632, y: 24, z: 706.77258}
+    yawPitch: {x: 149.99995, y: 13.66321}
+    verticalFov: 48
+  motionOffset: {x: 0.35, y: 0.04, z: 0.15}
+  motionYaw: 0.55

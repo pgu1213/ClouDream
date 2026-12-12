@@ -1,0 +1,287 @@
+{
+  "input": "C:\\Users\\pgu51\\.gemini\\antigravity\\brain\\27681774-2010-4cc6-b103-909a164e6c4b\\.user_uploaded\\media_1795157535335_1d384228.jpg",
+  "overall_pass": true,
+  "summary": {
+    "total_images": 1,
+    "hero_count": 1,
+    "hero_passed": 1,
+    "visual_pass": true,
+    "motion_pass": true,
+    "telemetry_pass": true
+  },
+  "motion": {
+    "available": false,
+    "pass": true
+  },
+  "telemetry": {
+    "available": false,
+    "pass": true
+  },
+  "images": [
+    {
+      "file": "C:\\Users\\pgu51\\.gemini\\antigravity\\brain\\27681774-2010-4cc6-b103-909a164e6c4b\\.user_uploaded\\media_1795157535335_1d384228.jpg",
+      "name": "media_1795157535335_1d384228.jpg",
+      "view_role": "hero",
+      "resolution": [
+        1024,
+        576
+      ],
+      "pass": true,
+      "checks": {
+        "palette_deltaE": {
+          "pass": true,
+          "value": 2.09,
+          "target": "<= 12.0",
+          "detail": "core_mean_dE=2.09, all_mean_dE=2.36"
+        },
+        "shadow_cleanliness": {
+          "pass": true,
+          "value": {
+            "muddy_grey_frac": 0.029,
+            "cyan_hue_frac": 0.9898,
+            "shadow_chroma": 15.32,
+            "shadow_hue_deg": 213.64,
+            "shadow_L": 83.54
+          },
+          "target": "muddy<=0.15, cyan>=0.82, C*>=12, h in [188,242], L in [60,90]"
+        },
+        "edge_sharpness": {
+          "pass": true,
+          "value": {
+            "sobel_L_p90": 0.0587,
+            "sobel_lab_p90": 0.1108,
+            "interior_lab_p50": 0.0223,
+            "bnd_int_ratio": 4.97
+          },
+          "target": "L_p90 in [0.035,0.150], Lab_p90 in [0.065,0.195], int_p50<=0.042, ratio>=2.60"
+        },
+        "lobe_spectrum": {
+          "pass": true,
+          "value": {
+            "fft_med": 0.3458,
+            "fft_fine": 0.1607,
+            "fft_hf_noise": 0.0372,
+            "fft_beta": 2.366,
+            "lap_L2_L3": 0.2943,
+            "lap_L0": 0.0614
+          },
+          "target": "med[0.14,0.46], fine[0.075,0.25], hf<=0.085, beta[1.85,2.95], L2+L3>=0.20, L0<=0.14"
+        },
+        "strata_coverage": {
+          "pass": true,
+          "informational": false,
+          "value": {
+            "cloud_pct": 68.18,
+            "sky_pct": 28.06,
+            "upper_sky_pct": 46.25,
+            "mid_cloud_pct": 69.87,
+            "lower_cloud_pct": 92.6,
+            "corridor_p90_pct": 15.91
+          },
+          "target": "cloud[30,92]%, sky>=8%, upper_sky>=18%, mid_cloud>=30%, lower_cloud>=40%"
+        }
+      },
+      "palette": {
+        "sky_zenith": {
+          "count": 69612,
+          "lab_median": [
+            73.92,
+            -18.64,
+            -22.36
+          ],
+          "chroma_median": 30.16,
+          "hue_deg": 229.87,
+          "deltaE_vs_ref": 2.71,
+          "ref_lab": [
+            71.5,
+            -18.2,
+            -23.5
+          ]
+        },
+        "sky_mid": {
+          "count": 70016,
+          "lab_median": [
+            78.87,
+            -20.3,
+            -17.17
+          ],
+          "chroma_median": 26.83,
+          "hue_deg": 219.83,
+          "deltaE_vs_ref": 1.31,
+          "ref_lab": [
+            78.2,
+            -19.2,
+            -17.4
+          ]
+        },
+        "horizon_haze": {
+          "count": 33078,
+          "lab_median": [
+            80.95,
+            -17.22,
+            -15.0
+          ],
+          "chroma_median": 23.09,
+          "hue_deg": 220.51,
+          "deltaE_vs_ref": 0.8,
+          "ref_lab": [
+            81.3,
+            -17.4,
+            -14.3
+          ]
+        },
+        "cloud_sunlit_crest": {
+          "count": 152453,
+          "lab_median": [
+            95.23,
+            0.88,
+            7.23
+          ],
+          "chroma_median": 8.14,
+          "hue_deg": 85.29,
+          "deltaE_vs_ref": 0.91,
+          "ref_lab": [
+            95.4,
+            1.1,
+            8.1
+          ]
+        },
+        "cloud_warm_terminator": {
+          "count": 69448,
+          "lab_median": [
+            94.36,
+            2.61,
+            7.97
+          ],
+          "chroma_median": 8.65,
+          "hue_deg": 67.6,
+          "deltaE_vs_ref": 1.0,
+          "ref_lab": [
+            93.8,
+            2.9,
+            7.2
+          ]
+        },
+        "cloud_shadow_body": {
+          "count": 133504,
+          "lab_median": [
+            83.54,
+            -12.45,
+            -8.2
+          ],
+          "chroma_median": 15.32,
+          "hue_deg": 213.64,
+          "deltaE_vs_ref": 2.63,
+          "ref_lab": [
+            81.8,
+            -13.6,
+            -9.8
+          ]
+        },
+        "cloud_crevice_ao": {
+          "count": 41026,
+          "lab_median": [
+            77.98,
+            -16.97,
+            -12.42
+          ],
+          "chroma_median": 21.11,
+          "hue_deg": 217.38,
+          "deltaE_vs_ref": 2.91,
+          "ref_lab": [
+            76.0,
+            -18.5,
+            -13.9
+          ]
+        },
+        "lower_deck_top": {
+          "count": 88087,
+          "lab_median": [
+            95.06,
+            1.2,
+            8.36
+          ],
+          "chroma_median": 9.12,
+          "hue_deg": 85.47,
+          "deltaE_vs_ref": 0.74,
+          "ref_lab": [
+            94.4,
+            1.0,
+            8.1
+          ]
+        },
+        "lower_deck_shadow": {
+          "count": 82534,
+          "lab_median": [
+            82.82,
+            -12.61,
+            -8.06
+          ],
+          "chroma_median": 15.31,
+          "hue_deg": 212.75,
+          "deltaE_vs_ref": 5.34,
+          "ref_lab": [
+            79.7,
+            -15.6,
+            -11.2
+          ]
+        },
+        "upper_cirrus": {
+          "count": 65144,
+          "lab_median": [
+            83.58,
+            -10.33,
+            -7.47
+          ],
+          "chroma_median": 13.98,
+          "hue_deg": 201.44,
+          "deltaE_vs_ref": 5.28,
+          "ref_lab": [
+            85.4,
+            -5.7,
+            -5.7
+          ]
+        }
+      },
+      "edge_sharpness": {
+        "boundary_pixels": 48844,
+        "sobel_L_p50": 0.012,
+        "sobel_L_p90": 0.0587,
+        "sobel_L_p98": 0.1445,
+        "sobel_lab_p50": 0.0387,
+        "sobel_lab_p90": 0.1108,
+        "sobel_lab_p98": 0.2124,
+        "interior_sobel_lab_p50": 0.0223,
+        "boundary_to_interior_ratio": 4.97
+      },
+      "fft_lobe_spectrum": {
+        "macro_tower_2_8": 0.377,
+        "medium_lobes_8_24": 0.3458,
+        "fine_cauliflower_24_64": 0.1607,
+        "micro_detail_64_160": 0.0793,
+        "hf_noise_160_512": 0.0372,
+        "spectral_slope_beta": 2.366
+      },
+      "laplacian_pyramid": {
+        "L0_micro": 0.0614,
+        "L1_fine_edge": 0.0752,
+        "L2_fine_bump": 0.1149,
+        "L3_small_lobe": 0.1794,
+        "L4_med_lobe": 0.261,
+        "L5_macro_lobe": 0.308,
+        "cauliflower_L2_L3_sum": 0.2943
+      },
+      "strata_coverage": {
+        "overall_cloud_pct": 68.18,
+        "overall_sky_pct": 28.06,
+        "upper_cloud_pct": 41.36,
+        "upper_sky_pct": 46.25,
+        "mid_cloud_pct": 69.87,
+        "mid_sky_pct": 29.99,
+        "lower_cloud_pct": 92.6,
+        "lower_sky_pct": 7.4,
+        "mid_corridor_width_p90_pct": 15.91
+      }
+    }
+  ]
+}

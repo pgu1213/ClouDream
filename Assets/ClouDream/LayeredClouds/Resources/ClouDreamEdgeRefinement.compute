@@ -1,0 +1,155 @@
+#pragma kernel Classify
+#pragma kernel PrepareDispatch
+#pragma kernel Trace
+#pragma target 5.0
+
+// The cache is monoscopic. Use the same matrices and depth slice as the
+// raster cloud pass, including on APIs where HDRP stores depth in an array.
+// Initialize TextureXR without its default compute-shader stereo override.
+#if defined(SHADER_STAGE_COMPUTE)
+#undef SHADER_STAGE_COMPUTE
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/TextureXR.hlsl"
+#define SHADER_STAGE_COMPUTE 1
+#endif
+
+#include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RenderPass/CustomPass/CustomPassCommon.hlsl"
+#include "../Shaders/LayeredCloudField.hlsl"
+#include "../Shaders/LayeredCloudView.hlsl"
+
+struct EdgeWork
+{
+    uint2 pixel;
+    float sceneDepth;
+    float nearest;
+    float farthest;
+    float alphaLo;
+};
+
+Texture2D<float4> _CloudResolved;
+RWTexture2D<float4> _RefinementOutput;
+AppendStructuredBuffer<EdgeWork> _EdgeAppend;
+StructuredBuffer<EdgeWork> _EdgeList;
+ByteAddressBuffer _EdgeCount;
+RWByteAddressBuffer _EdgeDispatch;
+float4 _EdgePhase; // xy offset, z stride
+uint _EdgeTraceBudget;
+
+[numthreads(8, 8, 1)]
+void Classify(uint3 id : SV_DispatchThreadID)
+{
+    uint2 pixel = id.xy * (uint)_EdgePhase.z + (uint2)_EdgePhase.xy;
+    if (any(pixel >= (uint2)_CloudOutputSize.xy)) return;
+    // Only the scheduled phase is revisited. A pixel that stops being an edge
+    // is cleared; an edge keeps its value so the trace can accumulate into it.
+    float2 screen = pixel + .5;
+    int2 center = (int2)(screen * (_CloudSize.xy * _CloudOutputSize.zw));
+    float depth = LoadCameraDepth(pixel);
+    float scene = depth == UNITY_RAW_FAR_CLIP_VALUE ? OpenSkyDepth : OpaqueDistance(screen, CameraRay(screen));
+    float nearest = _FieldSettings.z, farthest = 0, alphaLo = 1, alphaHi = 0;
+    float keyLo = 1, keyHi = 0;
+    [unroll] for (int y = -1; y <= 1; y++)
+    [unroll] for (int x = -1; x <= 1; x++)
+    {
+        int2 tap = clamp(center + int2(x, y), 0, (int2)_CloudSize.xy - 1);
+        float4 cloud = _CloudResolved.Load(int3(tap, 0));
+        if (!SameSceneDepth(scene, cloud.w)) continue;
+        float alpha = cloud.y;
+        alphaLo = min(alphaLo, alpha);
+        alphaHi = max(alphaHi, alpha);
+        if (alpha < .016) continue;
+        float hit = cloud.z / alpha;
+        if (hit >= scene || hit >= _FieldSettings.z) continue;
+        nearest = min(nearest, hit);
+        farthest = max(farthest, hit);
+        if (alpha > .14)
+        {
+            float key = cloud.x / alpha;
+            keyLo = min(keyLo, key);
+            keyHi = max(keyHi, key);
+        }
+    }
+
+    // Relative coverage catches a faint puff as well as a break in a dense
+    // bank. The 3x3 footprint extends roughly one coarse texel past the edge.
+    bool coverageEdge = alphaHi - alphaLo > max(.045, .26 * alphaHi);
+    bool depthEdge = farthest - nearest > max(.60, .045 * nearest);
+    bool keyEdge = keyHi - keyLo > .11;
+    if (nearest >= _FieldSettings.z || !(coverageEdge || depthEdge || keyEdge))
+    {
+        _RefinementOutput[pixel] = 0;
+        return;
+    }
+
+    EdgeWork edge;
+    edge.pixel = pixel;
+    edge.sceneDepth = scene;
+    edge.nearest = nearest;
+    edge.farthest = farthest;
+    // The rejection threshold in Trace uses this pixel's own interpolated
+    // coverage. A per-quad minimum made whole 2x2 blocks accept or reject
+    // together, which drew a 2-pixel staircase along far sea holes.
+    float4 local = _CloudResolved.SampleLevel(s_linear_clamp_sampler, screen * _CloudOutputSize.zw, 0);
+    edge.alphaLo = min(local.y, max(alphaLo, local.y * .5));
+    _EdgeAppend.Append(edge);
+}
+
+[numthreads(1, 1, 1)]
+void PrepareDispatch(uint3 id : SV_DispatchThreadID)
+{
+    // The maximum candidate count is known from the viewport. Spread it
+    // across y as well so very large render targets fit D3D's dispatch limit.
+    uint groups = (min(_EdgeTraceBudget, _EdgeCount.Load(0)) + 31u) / 32u;
+    _EdgeDispatch.Store3(0, uint3(max(1u, min(groups, 1024u)), max(1u, (groups + 1023u) / 1024u), 1));
+}
+
+[numthreads(32, 1, 1)]
+void Trace(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+{
+    uint index = (group.y * 1024u + group.x) * 32u + lane;
+    uint count = _EdgeCount.Load(0);
+    uint limit = min(_EdgeTraceBudget, count);
+    if (index >= limit) return;
+    // Spread the budget over the whole append list. Rotate within each
+    // stratum on subsequent visits so capped pixels still accumulate.
+    uint visit = (uint)_EdgePhase.w / max(1u, (uint)(_EdgePhase.z * _EdgePhase.z));
+    float rotation = frac((visit + .5) * .61803399);
+    uint sampled = limit == count ? index : min(count - 1, (uint)((index + rotation) * ((float)count / limit)));
+    EdgeWork edge = _EdgeList[sampled];
+    float nearT = edge.nearest;
+    float lower = max(0, nearT - max(1.35, .011 * nearT));
+    float upper = min(edge.farthest, nearT + max(4, .028 * nearT)) + max(3, .014 * nearT);
+    // Each refresh of a pixel uses a new sub-pixel position and march offset
+    // (R2 sequence, decorrelated per pixel), and accumulates below. That
+    // antialiases the native silhouette instead of point-sampling it.
+    uint stride = (uint)_EdgePhase.z;
+    float noise = frac(52.9829189 * frac(dot((float2)edge.pixel, float2(.06711056, .00583715))));
+    float2 subpixel = frac(float2(.7548776662, .5698402910) * (visit + 1) + noise);
+    float3 ray = CameraRay(edge.pixel + subpixel).xzy;
+    float spread = _RaySpread * (_CloudSize.y * _CloudOutputSize.w);
+    uint samples;
+    float removed;
+    int budget = nearT < 90 ? 40 : nearT < 200 ? 30 : 22;
+    float offset = frac(.5 + visit * .61803399 + noise * .37);
+    float4 cloud = MarchCloudRange(ToField(_WorldSpaceCameraPos), ray, edge.sceneDepth, offset,
+        float2(lower, min(upper, _FieldSettings.z)), spread, budget, samples, removed);
+    // Low-coverage misses are useful silhouette samples. Leave incomplete
+    // traces over a solid bank to the smooth reconstruction underneath.
+    if (cloud.y < .04 && (edge.alphaLo > .20 || edge.farthest > upper)) return;
+    if (cloud.y < edge.alphaLo * .72) return;
+    float4 old = _RefinementOutput[edge.pixel];
+    bool stationary = stride == 3u;
+    if (old.w > 0 && SameSceneDepth(old.w, edge.sceneDepth) &&
+        (old.y < .04 || cloud.y < .04 || abs(old.z - cloud.z) < max(1.5, cloud.z * .05)))
+    {
+        // Coverage averages directly (that is the antialiasing); key and hit
+        // distance follow the coverage.
+        float a = stationary ? .2 : .5;
+        float2 weight = float2(old.y * (1 - a), cloud.y * a);
+        float coverage = weight.x + weight.y;
+        float2 surface = coverage > .0005
+            ? (old.xz * weight.x + cloud.xz * weight.y) / coverage
+            : lerp(old.xz, cloud.xz, a);
+        cloud.xyz = float3(surface.x, coverage, surface.y);
+    }
+    _RefinementOutput[edge.pixel] = float4(cloud.xyz, max(.001, edge.sceneDepth));
+}

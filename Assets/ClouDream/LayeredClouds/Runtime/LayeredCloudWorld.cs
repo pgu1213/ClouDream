@@ -1,0 +1,89 @@
+using ClouDream.Runtime.Strata;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace ClouDream.LayeredClouds
+{
+    [ExecuteAlways, DisallowMultipleComponent]
+    public sealed class LayeredCloudWorld : MonoBehaviour
+    {
+        [SerializeField] private bool useLegacyRenderer;
+        [Range(0, 2), SerializeField] private float timeOfDay = 1;
+        [SerializeField] private int dayTheme;
+        public CloudFieldProfile field;
+        public CloudShadingProfile shading;
+        public CloudPaletteProfile[] palettes;
+        public CloudPaletteProfile[] dayThemes;
+        public CloudCapturePoses capturePoses;
+        public UpperCirrusLayer cirrus;
+        public StylizedAtmosphereController atmosphere;
+        public Light directionalLight;
+        public CustomPassVolume layeredPassVolume;
+        public Volume layeredPostVolume;
+        public Behaviour[] legacyComponents;
+        public GameObject[] legacyStrata;
+
+        public bool UseLegacyRenderer
+        {
+            get => useLegacyRenderer;
+            set { useLegacyRenderer = value; ApplyMode(); }
+        }
+
+        public float TimeOfDay
+        {
+            get => timeOfDay;
+            set { timeOfDay = Mathf.Clamp(value, 0, 2); ApplySun(); }
+        }
+
+        public int DayTheme
+        {
+            get => ClampDayTheme(dayTheme);
+            set { dayTheme = ClampDayTheme(value); ApplySun(); }
+        }
+
+        private int ClampDayTheme(int value) => Mathf.Clamp(value, 0, Mathf.Max(0, (dayThemes?.Length ?? 0) - 1));
+
+        public void PalettePair(out CloudPaletteProfile a, out CloudPaletteProfile b, out float blend)
+        {
+            int index = Mathf.Min(Mathf.FloorToInt(timeOfDay), 1);
+            a = palettes?.Length == 3 ? palettes[index] : null;
+            b = palettes?.Length == 3 ? palettes[index + 1] : null;
+            if (index == 0 && dayThemes?.Length > 0 && dayThemes[DayTheme] != null)
+                a = dayThemes[DayTheme];
+            blend = timeOfDay - index;
+        }
+
+        private void OnEnable() => ApplyMode();
+        private void Update() => ApplyMode();
+        private void OnValidate() => dayTheme = DayTheme;
+
+        public void ApplyMode()
+        {
+            if (layeredPassVolume == null) return;
+            bool layered = !useLegacyRenderer;
+            bool changed = layeredPassVolume.enabled != layered;
+            foreach (Behaviour component in legacyComponents)
+                if (component != null && component.enabled != useLegacyRenderer) component.enabled = useLegacyRenderer;
+            foreach (GameObject strata in legacyStrata)
+                if (strata != null && strata.activeSelf != useLegacyRenderer) strata.SetActive(useLegacyRenderer);
+            layeredPassVolume.enabled = layered;
+            if (layeredPostVolume != null) layeredPostVolume.enabled = layered;
+
+            if (layered) ApplySun();
+            else if (changed && atmosphere != null) atmosphere.ApplyAll();
+        }
+
+        private void ApplySun()
+        {
+            if (useLegacyRenderer || directionalLight == null) return;
+            PalettePair(out var a, out var b, out float blend);
+            if (a == null || b == null) return;
+            directionalLight.transform.rotation = Quaternion.LookRotation(-Vector3.Slerp(a.SunDirection, b.SunDirection, blend), Vector3.up);
+            Color irradiance = Color.Lerp(a.sunRadiance, b.sunRadiance, blend);
+            float peak = irradiance.maxColorComponent;
+            directionalLight.color = (irradiance / Mathf.Max(peak, .001f)).gamma;
+            directionalLight.intensity = peak * 1000f;
+        }
+    }
+}

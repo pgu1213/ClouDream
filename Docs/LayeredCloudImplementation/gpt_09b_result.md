@@ -1,0 +1,6 @@
+Implemented Round 9b and updated [STATUS.md](D:/Dev/ClouDream/Docs/LayeredCloudImplementation/STATUS.md).
+
+- **Block artifacts.** The fallback now blends compatible samples continuously. Native rays feather into it, and the wider 3×3 selector catches faint puff edges and sea holes. `DebugBuffers` writes `<view>_refined_mask.png`, with brightness showing the native contribution.
+- **GPU cost.** Refinement now traces a compact GPU work list with shorter windows and distance-based step limits. Stationary frames update the cache in place, eliminating the full-screen resolve. The offline model showed fewer trace groups despite wider edge coverage. C# and all shader entries compiled offline.
+
+**Run next.** Refresh Unity, run `FitAll()`, set `LayeredCloudCapture.DebugBuffers = true`, then run `CaptureAll()`. Inspect the 2× crops and masks, run `sharp.py` against configuration A, and run `measure.py`. Compare `refinementMs` in the same GPU clock mode to verify the **40% reduction** and **3.0 ms total p25** targets.

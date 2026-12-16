@@ -228,6 +228,9 @@ Shader "Hidden/ClouDream/Column"
         float3 group = 0, pending = 0;
         float slice = -1;
         float anchor = -1, last = -1;
+        // The weather field is a guide, not an exact signed distance.
+        // Bracket the first dense sample after each stretch of clear air.
+        float clearT = t, hitT = end;
         [loop] for (int i = 0; i < 320 && t < end && tau > (reference ? .007 : .018); i++)
         {
             float3 p = eye + t * ray;
@@ -238,7 +241,9 @@ Shader "Hidden/ClouDream/Column"
             float bound = (reference ? .49 : .38) * _BoundsKm.w + soft;
             if (d > bound + .1)
             {
-                t += (d - bound) * (reference ? .43 : .57);
+                clearT = t;
+                float skip = min(1.20, (d - bound) * (reference ? .32 : .46));
+                t = min(hitT, t + skip);
                 continue;
             }
             d = Sculpt(p,t,d);
@@ -253,12 +258,29 @@ Shader "Hidden/ClouDream/Column"
                 d = lerp(d, max(d, gap + soft), smoothstep(-feather, 0, gap));
             }
             #endif
-            if (_Technique == 0 && d <= 0)
-                return float4(LightKey(p,ray,t,d,0,reference), 1-smoothstep(21,31,t), t, scene);
-            float stride = max(.004 + .00092*t + mist*.008, (d - soft)*(reference ? .315 : .38));
-            if (d < soft && _Technique != 0)
+            float stepKm = .004 + .00092*t + mist*.008;
+            bool entered = _Technique == 0 ? d <= 0 : d < soft;
+            if (!entered)
             {
-                if (!reference) stride *= 1.18;
+                clearT = t;
+                float skip = max(stepKm, (d - soft) * (reference ? .26 : .35));
+                t = min(hitT, t + skip);
+                continue;
+            }
+            if (t - clearT > stepKm)
+            {
+                // Refine before accumulating opacity or illumination. Keep
+                // the known hit as the upper bound if the midpoint is clear.
+                hitT = t;
+                t = .5 * (clearT + t);
+                continue;
+            }
+            if (_Technique == 0)
+                return float4(LightKey(p,ray,t,d,0,reference), 1-smoothstep(21,31,t), t, scene);
+            // Accumulate only from the resolved front, then start a fresh interval.
+            {
+                hitT = end;
+                float stride = reference ? stepKm : stepKm * 1.18;
                 float4 vapour = Brush(p.zxy * 1.73);
                 float density = smoothstep(0,1,.5 - d*.5/soft);
                 float extinction = lerp(68, 6.2, mist) * (1 + .76*vapour.z*mist);
@@ -318,8 +340,9 @@ Shader "Hidden/ClouDream/Column"
                 }
                 moment += weight * (t + stride*.5);
                 tau -= weight;
+                t += stride;
+                clearT = t;
             }
-            t += stride;
         }
         float alpha = 1-tau;
         if (alpha < .0005) return float4(0,0,31,scene);

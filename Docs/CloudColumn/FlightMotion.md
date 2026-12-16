@@ -107,3 +107,23 @@ unity @cli @tools Flight.Interior --timeout_ms 300000 --args $a
 [Flight.Interior](../../Tools/CloudColumn/Flight.cs)는 폴더, 가로 해상도, 프레임 수, 시각(낮 0, 노을 1, 밤 2), Z축 이동 거리(m), 역방향 여부를 받는다. 구름 내부 개발 플레이어 녹화는 기존 절차에서 경로를 6으로 지정한다.
 
 Unity CLI의 `build-run-test.md`, `projects-templates.md` 및 설치된 Pipeline 패키지의 `scripts.md`, `assets-and-files.md`, `build-and-compilation.md`, `editor-lifecycle-and-observability.md`를 참고했다.
+
+## 접근할 때 구름 벽을 가로지르던 줄무늬
+
+시드 723에서 노을빛을 받는 두꺼운 구름 벽에 접근하면 어두운 띠가 표면을 따라 움직였다. 시간적 안티앨리어싱(TAA)을 꺼도 나타났다. 날씨 필드의 값은 구름까지의 실제 거리보다 클 수 있다. 이 값에 비례해 빈 공간을 건너뛰면 광선이 얇은 표면을 통과해 내부의 빛과 밀도부터 누적할 수 있다.
+
+[CloudColumnView.shader](../../Assets/ClouDream/LayeredClouds/Resources/CloudColumnView.shader)는 빈 공간에서 한 번에 최대 1.2km씩 이동한다. 구름을 발견하면 마지막 빈 지점과 발견 지점 사이를 현재 적분 간격까지 좁힌 뒤 색과 불투명도를 누적한다. 구름을 빠져나갔다가 다시 진입할 때도 같은 규칙을 사용한다. 기존 광선당 최대 반복 횟수는 320회로 유지했다.
+
+* 사용자가 플레이 중 보던 위치를 월드 원점 이동과 바람을 반영한 날씨 좌표로 기록했다. 1280×720, TAA 끔, 프레임당 54m 전진, 총 47프레임으로 비교했다.
+* 진단용 기준은 같은 Game 화질에서 빈 공간 이동 계수를 0.16, 세부 이동 계수를 0.13, 상세 경계 계수를 0.49로 설정하고 반복 한도를 560회로 높였다. 이 기준에서 RGB 각 채널 변화가 3 이하일 때, 비교 화면에서 한 채널이라도 20을 넘게 변한 픽셀은 100만 개당 6,313.49개에서 13.16개로 줄었다. 이 수치는 해당 구간의 측정값이다.
+* TAA를 켠 비행 비교는 `Screenshots/Column/CloudBands-Compare.mp4`에 남겼다. 왼쪽은 `887083a`의 셰이더, 오른쪽은 수정 후다. 1.98km 뒤에서 시작해 프레임당 22m 전진하며 320프레임을 촬영했다. 재생 속도는 60fps다.
+* 에디터에서 1920×1080, 프레임당 32m, 160프레임으로 이전 → 수정 → 수정 → 이전 순서로 GPU 시간을 측정했다. 프레임당 한 번 기록된 `ClouDream Vertical Clouds` 표본만 사용했다. 각 실행의 중앙값은 순서대로 5.23, 4.04, 4.59, 4.31ms였다. 에디터 편차가 있고 이번 수정으로 독립 실행 빌드를 갱신하지 않았다.
+* 아래 명령은 위의 PowerShell 환경에서 편집 모드로 실행한다. 회귀 검사에서는 기본 제공 Reference와 Game 화질을 비교한다. 진단용 기준과 달라 수치는 달라질 수 있다. 중앙 구름 벽의 왼쪽에서 밝은 면을 가로질러 움직이는 줄무늬가 없는지 살펴본다.
+
+```powershell
+foreach ($quality in @(2,0)) {
+    $argsBank = ConvertTo-Json -InputObject @(("$name-bank-$quality"),1280,$false,$quality) -Compress
+    unity @cli @tools Flight.Bank --timeout_ms 300000 --args $argsBank
+}
+python Tools/CloudColumn/compare.py "$folder/$name-bank-2" "$folder/$name-bank-0"
+```

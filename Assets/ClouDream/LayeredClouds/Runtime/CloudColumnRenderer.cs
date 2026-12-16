@@ -26,6 +26,7 @@ namespace ClouDream.LayeredClouds
         private sealed class Grid
         {
             public readonly RenderTexture texture;
+            public float WidthKm => n * spacing;
             private readonly int n;
             private readonly float spacing;
             private Vector3Int origin;
@@ -38,9 +39,18 @@ namespace ClouDream.LayeredClouds
                 texture = Volume(n, GraphicsFormat.R16_SFloat, "Cloud weather " + spacing + " km");
             }
 
+            private Vector3Int Origin(Vector3 eye) => Vector3Int.FloorToInt(eye / spacing) - Vector3Int.one * (n / 2);
+
+            public bool NeedsUpdate(Vector3 eye) => !valid || !texture.IsCreated() || Origin(eye) != origin;
+
             public void Update(CommandBuffer cmd, ComputeShader compute, int kernel, Vector3 eye, bool reset)
             {
-                Vector3Int next = Vector3Int.FloorToInt(eye / spacing) - Vector3Int.one * (n / 2);
+                if (!texture.IsCreated())
+                {
+                    texture.Create();
+                    valid = false;
+                }
+                Vector3Int next = Origin(eye);
                 if (valid && !reset && next == origin) return;
                 cmd.SetComputeTextureParam(compute, kernel, "_FieldOut", texture);
                 Vector3Int size = Vector3Int.one * n;
@@ -81,12 +91,39 @@ namespace ClouDream.LayeredClouds
             public readonly Grid far = new(192, .375f);
             public RenderTexture trace;
             public CloudColumnProfile profile;
-            public int version;
+            public int version, seed;
+            public Vector4 bounds;
+            public float connectedFronts;
             public int lastFrame;
+            private Vector3 wind, origin;
+            private bool hasPrevious;
+            private int smallFrames;
+
+            public Vector3 Motion(LayeredCloudWorld world)
+            {
+                // A camera may render intermittently, or the game may rebase its origin.
+                // Project from the last weather transform seen by this particular camera.
+                var delta = (world.WindOffset - wind) - (world.OriginOffsetMetres - origin);
+                wind = world.WindOffset;
+                origin = world.OriginOffsetMetres;
+                if (hasPrevious) return delta;
+                hasPrevious = true;
+                return Vector3.zero;
+            }
 
             public void Resize(int width, int height)
             {
-                if (trace != null && trace.width == width && trace.height == height) return;
+                if (trace != null && trace.IsCreated() && trace.width >= width && trace.height >= height)
+                {
+                    // Dynamic resolution oscillates. Reuse a larger target and clamp to
+                    // the live texel rectangle until the smaller size persists.
+                    if (2 * width * height >= trace.width * trace.height) smallFrames = 0;
+                    else smallFrames++;
+                    if (smallFrames < 120) return;
+                }
+                smallFrames = 0;
+                width = (width + 31) & ~31;
+                height = (height + 15) & ~15;
                 CoreUtils.Destroy(trace);
                 trace = new RenderTexture(width, height, 0, GraphicsFormat.R16G16B16A16_SFloat)
                 {
@@ -107,19 +144,58 @@ namespace ClouDream.LayeredClouds
         private readonly Dictionary<Camera, View> views = new();
         private readonly List<Camera> expired = new();
         private readonly MaterialPropertyBlock block = new();
-        private readonly Vector4[] biomes = new Vector4[CloudColumnProfile.MaxBiomes];
+        private readonly RenderTargetIdentifier[] targets = new RenderTargetIdentifier[2];
+        private const int MaxClearings = 8;
+        private readonly Vector4[] clearings = new Vector4[MaxClearings];
+        private readonly float[] distances = new float[MaxClearings];
         private readonly ProfilingSampler gpu = new("ClouDream Vertical Clouds");
         private readonly ProfilingSampler fill = new("ClouDream Weather");
         private readonly ProfilingSampler trace = new("ClouDream Trace");
         private readonly ComputeShader compute = Resources.Load<ComputeShader>("CloudColumn");
         private readonly Shader shader = Resources.Load<Shader>("CloudColumnView");
-        private Material material;
+        private Material material, clearingMaterial;
         private RenderTexture brush;
         private int kernel;
 
+        // Anchor islands in scene space, independent of the advected weather.
+        // Pack only the nearest spheres intersecting the view distance.
+        private Material TraceMaterial(LayeredCloudWorld world, Vector3 camera)
+        {
+            int count = 0;
+            foreach (var clearing in world.clearings ?? Array.Empty<LayeredCloudWorld.Clearing>())
+            {
+                if (!clearing.centre || clearing.radiusMetres <= 0) continue;
+                Vector3 relative = (clearing.centre.position - camera) * .001f;
+                float radius = clearing.radiusMetres * .001f;
+                float distance = relative.magnitude - radius;
+                if (distance > 31.5f || (count == MaxClearings && distance >= distances[count - 1])) continue;
+                int j = Math.Min(count, MaxClearings - 1);
+                while (j > 0 && distance < distances[j - 1])
+                {
+                    distances[j] = distances[j - 1];
+                    clearings[j] = clearings[j - 1];
+                    j--;
+                }
+                distances[j] = distance;
+                clearings[j] = new Vector4(relative.x, relative.y, relative.z, radius);
+                count = Math.Min(count + 1, MaxClearings);
+            }
+            if (count == 0) return material;
+            block.SetInt("_ClearingCount", count);
+            block.SetVectorArray("_Clearings", clearings);
+            if (clearingMaterial == null)
+            {
+                clearingMaterial = CoreUtils.CreateEngineMaterial(shader);
+                clearingMaterial.EnableKeyword("CLOUD_CLEARINGS");
+            }
+            return clearingMaterial;
+        }
+
         public bool Render(CustomPassContext ctx, LayeredCloudWorld world)
         {
-            if (compute == null || shader == null || !shader.isSupported) return false;
+            if (compute == null || shader == null || !shader.isSupported ||
+                !SystemInfo.IsFormatSupported(GraphicsFormat.R16_SFloat, GraphicsFormatUsage.LoadStore) ||
+                !SystemInfo.IsFormatSupported(GraphicsFormat.R8G8B8A8_UNorm, GraphicsFormatUsage.LoadStore)) return false;
             world.PalettePair(out var a, out var b, out float blend);
             if (a == null || b == null || a.lut == null || b.lut == null) return false;
             var cmd = ctx.cmd;
@@ -147,44 +223,39 @@ namespace ClouDream.LayeredClouds
             if (!views.TryGetValue(camera, out var view)) views.Add(camera, view = new View());
             view.lastFrame = Time.frameCount;
             int w = ctx.hdCamera.actualWidth, h = ctx.hdCamera.actualHeight;
-            view.Resize(w, h);
+            bool reference = p.quality == CloudQuality.Reference;
+            float scale = p.TraceScale(w, h);
+            int tw = Mathf.CeilToInt(w * scale), th = Mathf.CeilToInt(h * scale);
+            view.Resize(tw, th);
 
-            Vector3 wind = new(p.windMetresPerSecond.x, 0, p.windMetresPerSecond.y);
-            Vector3 eye = (camera.transform.position - wind * (Application.isPlaying ? Time.time : 0)) * .001f;
+            Vector3 eye = (camera.transform.position + world.OriginOffsetMetres - world.WindOffset) * .001f;
             Vector4 bounds = new(p.limitsKm.x, p.limitsKm.y, p.relief, p.detail);
             using var profileScope = new ProfilingScope(cmd, gpu);
-            using (new ProfilingScope(cmd, fill))
+            bool reset = view.profile != p || view.version != p.version || view.seed != p.seed ||
+                view.bounds != bounds || view.connectedFronts != p.connectedFronts;
+            if (reset || view.near.NeedsUpdate(eye) || view.far.NeedsUpdate(eye))
             {
-                int count = Mathf.Min(biomes.Length, p.biomes?.Length ?? 0);
-                for (int i = 0; i < count; i++)
-                {
-                    var item = p.biomes[i].Pack();
-                    int j = i;
-                    while (j > 0 && item.x < biomes[j - 1].x)
-                    {
-                        biomes[j] = biomes[j - 1];
-                        j--;
-                    }
-                    biomes[j] = item;
-                }
-                if (count == 0) biomes[0] = new Vector4(0, .5f, .5f, .3f);
-                cmd.SetComputeVectorArrayParam(compute, "_Biomes", biomes);
-                cmd.SetComputeIntParam(compute, "_BiomeCount", Math.Max(1, count));
-                cmd.SetComputeIntParam(compute, "_Seed", p.seed);
-                cmd.SetComputeVectorParam(compute, "_BoundsKm", bounds);
+                using var fillScope = new ProfilingScope(cmd, fill);
+                p.BindWeather(cmd, compute);
                 cmd.SetComputeTextureParam(compute, kernel, "_Brush", brush);
-                bool reset = view.profile != p || view.version != p.version;
                 view.near.Update(cmd, compute, kernel, eye, reset);
                 view.far.Update(cmd, compute, kernel, eye, reset);
                 view.profile = p;
                 view.version = p.version;
+                view.seed = p.seed;
+                view.bounds = bounds;
+                view.connectedFronts = p.connectedFronts;
             }
 
             block.Clear();
+            var march = TraceMaterial(world, camera.transform.position);
             block.SetVector("_ColumnEye", eye);
-            block.SetVector("_ColumnWind", wind * (Application.isPlaying ? Time.deltaTime : 0));
+            block.SetVector("_ColumnWind", view.Motion(world));
+            block.SetVector("_GridKm", new Vector4(view.near.WidthKm, view.far.WidthKm, 0, 0));
             block.SetVector("_BoundsKm", bounds);
             block.SetVector("_OutputSize", new Vector4(w, h, 1f / w, 1f / h));
+            block.SetVector("_MarchSize", new Vector4(tw, th, 1f / tw, 1f / th));
+            block.SetVector("_TraceTexel", new Vector4(1f / view.trace.width, 1f / view.trace.height, 0, 0));
             block.SetVector("_ViewForward", camera.transform.forward);
             block.SetTexture("_NearField", view.near.texture);
             block.SetTexture("_FarField", view.far.texture);
@@ -202,14 +273,33 @@ namespace ClouDream.LayeredClouds
             using (new ProfilingScope(cmd, trace))
             {
                 cmd.SetRenderTarget(view.trace);
-                cmd.SetViewport(new Rect(0, 0, w, h));
-                CoreUtils.DrawFullScreen(cmd, material, block, 0);
+                cmd.SetViewport(new Rect(0, 0, tw, th));
+                CoreUtils.DrawFullScreen(cmd, march, block, reference ? 3 : 0);
             }
             block.SetTexture("_ColumnTrace", view.trace);
+            var motion = ctx.cameraMotionVectorsBuffer;
+            var color = ctx.cameraColorBuffer;
+            bool writeMotion = motion != null && ctx.hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors);
+            // Share depth-aware upsampling and ray reconstruction across both outputs.
+            var depth = ctx.cameraDepthBuffer;
+            if (writeMotion && SystemInfo.supportsSeparatedRenderTargetsBlend && SystemInfo.supportedRenderTargetCount >= 2 &&
+                color.rt && motion.rt && depth != null && depth.rt && color.rt.width == motion.rt.width &&
+                color.rt.height == motion.rt.height && color.rt.antiAliasing == motion.rt.antiAliasing &&
+                color.rt.width == depth.rt.width && color.rt.height == depth.rt.height &&
+                color.rt.antiAliasing == depth.rt.antiAliasing)
+            {
+                targets[0] = color.nameID;
+                targets[1] = motion.nameID;
+                // A null depth attachment can clip MRT writes to the editor backbuffer.
+                // Scene depth is read from the separate HDRP depth pyramid.
+                CoreUtils.SetRenderTarget(cmd, targets, depth);
+                CoreUtils.DrawFullScreen(cmd, material, block, 4);
+                CoreUtils.SetRenderTarget(cmd, color);
+                return true;
+            }
             CoreUtils.SetRenderTarget(cmd, ctx.cameraColorBuffer);
             CoreUtils.DrawFullScreen(cmd, material, block, 1);
-            if (ctx.cameraMotionVectorsBuffer != null &&
-                ctx.hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors))
+            if (writeMotion)
             {
                 CoreUtils.SetRenderTarget(cmd, ctx.cameraMotionVectorsBuffer);
                 CoreUtils.DrawFullScreen(cmd, material, block, 2);
@@ -224,6 +314,7 @@ namespace ClouDream.LayeredClouds
             views.Clear();
             CoreUtils.Destroy(brush);
             CoreUtils.Destroy(material);
+            CoreUtils.Destroy(clearingMaterial);
             gpu.Dispose();
             fill.Dispose();
             trace.Dispose();

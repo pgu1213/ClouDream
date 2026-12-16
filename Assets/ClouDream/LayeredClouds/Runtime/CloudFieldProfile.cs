@@ -5,7 +5,7 @@ namespace ClouDream.LayeredClouds
     [CreateAssetMenu(menuName = "ClouDream/Layered Cloud Field")]
     public sealed class CloudFieldProfile : ScriptableObject
     {
-        [Tooltip("Optional overrides for the baked atlases in Textures/Resources/ClouDreamSdf.")]
+        [Tooltip("Optional overrides for the baked atlases in Textures/Baked/ClouDreamSdf.")]
         public CloudSdfAtlas towerNear, towerFar, seaNear, seaFar, isleNear, isleFar;
         [Tooltip("Read/write linear texture. R is sea coverage, G is tower density.")]
         public Texture2D coverage;
@@ -67,8 +67,28 @@ namespace ClouDream.LayeredClouds
             }
         }
 
-        private static CloudSdfAtlas Resolve(CloudSdfAtlas atlas, string name) =>
-            atlas != null ? atlas : Resources.Load<CloudSdfAtlas>("ClouDreamSdf/" + name);
+        private static CloudSdfAtlas Resolve(CloudSdfAtlas atlas, string name)
+        {
+#if UNITY_EDITOR
+            if (atlas == null)
+                atlas = UnityEditor.AssetDatabase.LoadAssetAtPath<CloudSdfAtlas>(
+                    "Assets/ClouDream/LayeredClouds/Textures/Baked/ClouDreamSdf/" + name + ".cloudsdf");
+#endif
+            return atlas;
+        }
+
+#if UNITY_EDITOR
+        // Called on a build-only copy, keeping the editor's references lazy.
+        public void BindBakedAtlases()
+        {
+            var a = Atlases;
+            towerNear = a[0]; towerFar = a[1];
+            seaNear = a[2]; seaFar = a[3];
+            isleNear = a[4]; isleFar = a[5];
+            foreach (var atlas in a)
+                if (!atlas) throw new UnityEditor.Build.BuildFailedException("Missing baked ClouDream atlas in " + name);
+        }
+#endif
 
         private void OnValidate()
         {

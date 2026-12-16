@@ -128,7 +128,7 @@ namespace ClouDream.LayeredClouds
         private readonly List<Camera> expired = new();
 #if UNITY_EDITOR
         private static uint shaderImportRevision;
-        private uint materialImportRevision;
+        private uint materialImportRevision, columnImportRevision;
 
         public static void NotifyShaderImport() => shaderImportRevision++;
 #endif
@@ -213,8 +213,26 @@ namespace ClouDream.LayeredClouds
                 SystemInfo.supportsComputeShaders)
             {
                 if (camera.cameraType is CameraType.Preview or CameraType.Reflection) return;
+#if UNITY_EDITOR
+                // A changed compute kernel invalidates the retained clipmap slabs.
+                if (columnImportRevision != shaderImportRevision)
+                {
+                    column?.Dispose();
+                    column = null;
+                    columnImportRevision = shaderImportRevision;
+                }
+#endif
                 column ??= new CloudColumnRenderer();
-                if (column.Render(ctx, world)) return;
+                if (column.Render(ctx, world))
+                {
+                    if (field != null) ReleaseBakedField();
+                    return;
+                }
+            }
+            else if (column != null && (world == null || world.column == null || world.UseLegacyRenderer))
+            {
+                column.Dispose();
+                column = null;
             }
             if (world == null || world.UseLegacyRenderer || world.field == null || world.shading == null ||
                 camera.cameraType is CameraType.Preview or CameraType.Reflection ||
@@ -500,15 +518,20 @@ namespace ClouDream.LayeredClouds
             return history;
         }
 
-        protected override void Cleanup()
+        private void ReleaseBakedField()
         {
-            column?.Dispose();
-            column = null;
             foreach (CameraHistory history in histories.Values) history.Dispose();
             histories.Clear();
             field?.Dispose();
             field = null;
             boundProfile = null;
+        }
+
+        protected override void Cleanup()
+        {
+            column?.Dispose();
+            column = null;
+            ReleaseBakedField();
             sampler?.Dispose();
             sampler = null;
             if (stageSamplers != null)

@@ -17,7 +17,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
-OUTPUT = PROJECT / 'Assets/ClouDream/LayeredClouds/Textures/Resources/ClouDreamSdf'
+OUTPUT = PROJECT / 'Assets/ClouDream/LayeredClouds/Textures/Baked/ClouDreamSdf'
 BUILD = PROJECT / 'Tools/CloudStyle/_build'
 BAND, PUFF_BAND, MASS_BAND = .4, .8, 1.6
 PUFF_SIGMA, MASS_SIGMA = .15, .60

@@ -751,11 +751,11 @@ MonoBehaviour:
   taaSharpenMode: 0
   taaRingingReduction: 0
   taaHistorySharpening: 0.35
-  taaAntiFlicker: 0.5
-  taaMotionVectorRejection: 0
+  taaAntiFlicker: 0.3
+  taaMotionVectorRejection: 0.25
   taaAntiHistoryRinging: 0
-  taaBaseBlendFactor: 0.875
-  taaJitterScale: 1
+  taaBaseBlendFactor: 0.8
+  taaJitterScale: 0.4
   physicalParameters:
     m_Iso: 200
     m_ShutterSpeed: 0.005
@@ -1307,6 +1307,8 @@ MonoBehaviour:
   timeOfDay: 1
   dayTheme: 0
   column: {fileID: 11400000, guid: 1488c3c40b978ba4dbb67daeb3a2b3d2, type: 2}
+  includeBakedFallback: 0
+  clearings: []
   field: {fileID: 11400000, guid: 30468e9b1b7da8b499d7fc7f8200b988, type: 2}
   shading: {fileID: 11400000, guid: 5a8f3ddd5b084a34e835cb628a7cfd76, type: 2}
   palettes:

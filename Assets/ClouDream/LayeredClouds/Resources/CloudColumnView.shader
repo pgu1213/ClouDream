@@ -11,7 +11,9 @@ Shader "Hidden/ClouDream/Column"
     float4 _ColumnEye, _ColumnWind, _OutputSize, _ViewForward, _BoundsKm;
     float4 _SkyTop, _SkyMid, _SkyHorizon, _SkySun, _SunDirCloud;
     float _ThemeBlend, _Dusk;
-    int _Technique;
+    float4 _MarchSize, _GridKm, _TraceTexel;
+    float4 _Clearings[8];
+    int _Technique, _ClearingCount;
 
     float3 Ray(float2 pixel)
     {
@@ -35,8 +37,8 @@ Shader "Hidden/ClouDream/Column"
     {
         float a = smoothstep(3.2, 5.65, t);
         float d = 0;
-        [branch] if (a < 1) d = _NearField.SampleLevel(sampler_Brush, p / 12, 0);
-        [branch] if (a > 0) d = lerp(d, _FarField.SampleLevel(sampler_Brush, p / 72, 0), a);
+        [branch] if (a < 1) d = _NearField.SampleLevel(sampler_Brush, p / _GridKm.x, 0);
+        [branch] if (a > 0) d = lerp(d, _FarField.SampleLevel(sampler_Brush, p / _GridKm.y, 0), a);
         return d;
     }
 
@@ -48,9 +50,14 @@ Shader "Hidden/ClouDream/Column"
         d += _BoundsKm.w * (.70 * billow.x + .31 * w.x);
         float3 r = q + w.yzw * .05;
         float b = Brush(r.yzx * 1.05).x;
-        float c = Brush(r * 2.73).x;
-        float e = Brush(r.zxy * 7.12).x;
-        return d + _BoundsKm.w * (.112 * b + .042 * c + .015 * e);
+        // Retire each small octave smoothly before it breaks up during flight.
+        // The 18 m billows disappear sooner than the 46 m shoulders.
+        float relief = (.112 - .043 * smoothstep(3,18,t)) * b;
+        [branch] if (t < 14)
+            relief += .042 * Brush(r * 2.73).x * (1 - smoothstep(3,14,t));
+        [branch] if (t < 6)
+            relief += .015 * Brush(r.zxy * 7.12).x * (1 - smoothstep(1.6,6,t));
+        return d + _BoundsKm.w * relief;
     }
 
     float Distance(float3 p)
@@ -59,89 +66,211 @@ Shader "Hidden/ClouDream/Column"
         return Sculpt(p, t, Macro(p, t));
     }
 
-    float3 Gradient(float3 p, float w)
+    float LowFrequency(float3 p, bool full)
+    {
+        if (full) return Distance(p);
+        float t = length(p - _ColumnEye.xyz);
+        float4 billow = Brush(p * .15);
+        float3 q = p + billow.yzw * .21;
+        return Macro(p,t) + _BoundsKm.w * (.70 * billow.x + .31 * Brush(q.zxy * .398).x);
+    }
+
+    float3 Gradient(float3 p, float w, bool full)
     {
         float2 k = float2(1,-1);
-        float3 g = k.xyy * Distance(p + k.xyy*w) + k.yyx * Distance(p + k.yyx*w)
-                 + k.yxy * Distance(p + k.yxy*w) + k.xxx * Distance(p + k.xxx*w);
+        float3 g = k.xyy * LowFrequency(p + k.xyy*w,full) + k.yyx * LowFrequency(p + k.yyx*w,full)
+                 + k.yxy * LowFrequency(p + k.yxy*w,full) + k.xxx * LowFrequency(p + k.xxx*w,full);
         return g * rsqrt(max(1e-9, dot(g,g)));
     }
 
     // The cloud shell receives a strong graphic terminator. Inside it, the
     // sun is attenuated along the cone, instead of lighting a solid normal.
-    float LightKey(float3 p, float3 ray, float t, float d, float mist)
+    float LightKey(float3 p, float3 ray, float t, float d, float mist, bool full)
     {
         float3 sun = _SunDirCloud.xyz;
-        float3 coarse = Gradient(p, .12);
-        float3 fine = Gradient(p, .015 + .0012 * t);
-        float3 n = normalize(lerp(coarse, fine, .62) + .0001);
-        float facing = dot(n, sun);
         float shadow = 0;
         float stepKm = .045;
         [unroll] for (int i = 0; i < 8; i++)
         {
-            float height = Distance(p + stepKm * sun);
+            float3 tap = p + stepKm * sun;
+            float height = !full && i >= 5 ? Macro(tap,length(tap - _ColumnEye.xyz)) :
+                LowFrequency(tap,full || i < 2);
             shadow += saturate(.46 - (height - max(0,d)) / (stepKm * .79 + .03)) * (i < 4 ? .21 : .14);
             stepKm *= 1.86;
         }
-        float direct = facing * .54 + .26 - shadow * .98;
-        float day = smoothstep(.10,.27,direct);
-        float skyLight = saturate(.48 + Distance(p + float3(0,.36,0)) * 1.22);
-        float open = saturate(.31 + .34 * n.y - shadow * .21 + .34 * skyLight);
         float back = pow(saturate(dot(ray, sun)), 5);
-        float silver = back * (1 - abs(dot(ray,n)));
-        float key = lerp(.052 + .39 * open, .525 + .43 * saturate(direct) + .085 * open, day);
-        key += .22 * silver + .065 * Brush(p.yzx * 3.7).y;
-        key += .094 * (skyLight - .68) + .072 * (1 - abs(dot(n,ray))) * saturate(facing + .36);
-
         // A diffuse halo, patches of cooler vapour and a warm forward glow.
         // All variation is advected with the weather, even in a whiteout.
         float4 vapour = Brush(p * 1.3);
         float light = exp2(-2.9 * shadow);
-        float veil = .355 + .09*ray.y + .072*vapour.y - .116*vapour.x
+        float veil = .349 + .083*ray.y + .098*vapour.y - .10*vapour.x
                    + (.57 + .38*back) * light + .12*back;
-        return lerp(key, veil, max(mist*.49, smoothstep(0,.13,-d)));
+        // Inside a dense core the visible cues are moving pockets of light.
+        // The same 3D coordinates drive them from both sides of the cloud.
+        [branch] if (d < -.04)
+        {
+            float4 drift = Brush(p.yzx * .65);
+            float4 eddy = Brush(p.zxy * 2.1 + .19 * drift.yzw);
+            float curl = .65 * drift.y - .42 * drift.x + .52 * eddy.z - .48 * eddy.x;
+            float folds = smoothstep(-.23,.24,curl);
+            float inside = .133 + .245 * folds + .08 * drift.w + .075 * ray.y
+                         + .04 * back + (.47 + .18*back) * light;
+            veil = lerp(veil,inside,smoothstep(.04,.24,-d));
+        }
+        // The shell normal has no contribution deep inside a cloud.
+        float key = veil;
+        [branch] if (d > -.13)
+        {
+            float3 coarse = Gradient(p, .188 + .006*t, false);
+            float3 fine = Gradient(p, .015 + .0012 * t, true);
+            float3 n = normalize(lerp(coarse, fine, .46 - .18*smoothstep(2,18,t)) + .0001);
+            float facing = dot(n, sun);
+            float direct = facing * .54 + .28 - shadow * .91;
+            float day = smoothstep(.10,.27,direct);
+            float skyLight = saturate(.48 + LowFrequency(p + float3(0,.36,0),full) * 1.22);
+            float open = saturate(.31 + .34 * n.y - shadow * .21 + .34 * skyLight);
+            float silver = back * (1 - abs(dot(ray,n)));
+            key = lerp(.052 + .39 * open, .525 + .43 * saturate(direct) + .085 * open, day);
+            key += .22 * silver + .065 * Brush(p.yzx * 3.7).y;
+            key += .094 * (skyLight - .68) + .072 * (1 - abs(dot(n,ray))) * saturate(facing + .36);
+        }
+        return lerp(key, veil, max(mist*.68, smoothstep(0,.13,-d)));
     }
 
-    float4 Trace(Varyings input) : SV_Target
+    // Separate weighted samples keep thin vapour in front of a distant
+    // wall without shading hundreds of nearly identical density samples.
+    float LayerLight(float3 layer, float3 eye, float3 ray)
     {
-        float2 pixel = input.positionCS.xy;
+        float key = 0;
+        [branch] if (layer.z > .003)
+        {
+            float2 td = layer.xy / max(.0001,layer.z);
+            float mist = _Technique == 1 ? 1 : 1 - smoothstep(.12, .96, td.x);
+            key = LightKey(eye + ray*td.x,ray,td.x,td.y,mist,false)*layer.z;
+        }
+        return key;
+    }
+
+    float4 Integrate(float2 pixel, bool reference)
+    {
         float3 ray = Ray(pixel);
         float3 eye = _ColumnEye.xyz;
         float scene = SceneRange(pixel,ray);
+        #ifdef CLOUD_CLEARINGS
+        // At an island a tiny hole in a canopy can miss *every* reduced
+        // depth sample. Trace through a mixed texel if the entire foreground
+        // segment is in clear air. The full resolution pass still rejects
+        // sky samples on geometry, including alpha-tested leaves.
+        [branch] if (!reference && scene + length(_Clearings[0].xyz) < _Clearings[0].w)
+        {
+            // The depth pyramid can be larger than the active viewport.
+            uint w, h;
+            #if defined(USE_TEXTURE2D_X_AS_ARRAY)
+                uint layers;
+                _CameraDepthTexture.GetDimensions(w, h, layers);
+            #else
+                _CameraDepthTexture.GetDimensions(w, h);
+            #endif
+            float2 inv = rcp(float2(w,h));
+            float2 extent = min(2, .5*_OutputSize.xy*_MarchSize.zw);
+            float2 lo = max(1,round(pixel-extent));
+            float2 hi = min(_OutputSize.xy-1,round(pixel+extent));
+            float4 a = GATHER_TEXTURE2D_X(_CameraDepthTexture, sampler_LinearClamp, lo*inv);
+            float4 b = GATHER_TEXTURE2D_X(_CameraDepthTexture, sampler_LinearClamp, hi*inv);
+            float4 c = GATHER_TEXTURE2D_X(_CameraDepthTexture, sampler_LinearClamp, float2(lo.x,hi.y)*inv);
+            float4 d = GATHER_TEXTURE2D_X(_CameraDepthTexture, sampler_LinearClamp, float2(hi.x,lo.y)*inv);
+            if (any(a==UNITY_RAW_FAR_CLIP_VALUE) || any(b==UNITY_RAW_FAR_CLIP_VALUE) ||
+                any(c==UNITY_RAW_FAR_CLIP_VALUE) || any(d==UNITY_RAW_FAR_CLIP_VALUE)) scene = 64;
+        }
+        #endif
         float end = min(31,scene);
         float dy = abs(ray.y) > 1e-6 ? ray.y : 1e-6;
         float2 layer = (_BoundsKm.xy - eye.y) / dy;
         float t = max(0, min(layer.x,layer.y));
         end = min(end, max(layer.x,layer.y));
         float tau = 1, moment = 0, keySum = 0;
-        [loop] for (int i = 0; i < 320 && t < end && tau > .007; i++)
+        float3 group = 0, pending = 0;
+        float slice = -1;
+        float anchor = -1, last = -1;
+        [loop] for (int i = 0; i < 320 && t < end && tau > (reference ? .007 : .018); i++)
         {
             float3 p = eye + t * ray;
             float d = Macro(p,t);
             float mist = _Technique == 1 ? 1 : 1 - smoothstep(.12, .96, t);
             float width = .008 + .00083 * t;
-            float soft = width + .084 * mist;
-            float bound = .49 * _BoundsKm.w + soft;
+            float soft = width + .095 * mist;
+            float bound = (reference ? .49 : .325) * _BoundsKm.w + soft;
             if (d > bound + .1)
             {
-                t += (d - bound) * .43;
+                t += (d - bound) * (reference ? .43 : .57);
                 continue;
             }
             d = Sculpt(p,t,d);
+            #ifdef CLOUD_CLEARINGS
+            // Erode the last few metres into a fixed clearance. Keep small
+            // wisps on the outside, and never expose an opaque cut surface.
+            [loop] for (int j = 0; j < _ClearingCount; j++)
+            {
+                float4 area = _Clearings[j];
+                float gap = area.w - length(ray * t - area.xyz);
+                float feather = clamp(area.w * .47, .08, .4);
+                d = lerp(d, max(d, gap + soft), smoothstep(-feather, 0, gap));
+            }
+            #endif
             if (_Technique == 0 && d <= 0)
-                return float4(LightKey(p,ray,t,d,0), 1-smoothstep(21,31,t), t, scene);
-            float stride = max(.004 + .00092*t + mist*.008, (d - soft)*.315);
+                return float4(LightKey(p,ray,t,d,0,reference), 1-smoothstep(21,31,t), t, scene);
+            float stride = max(.004 + .00092*t + mist*.008, (d - soft)*(reference ? .315 : .41));
             if (d < soft && _Technique != 0)
             {
+                if (!reference) stride *= 1.18;
                 float4 vapour = Brush(p.zxy * 1.73);
                 float density = smoothstep(0,1,.5 - d*.5/soft);
                 float extinction = lerp(68, 6.2, mist) * (1 + .76*vapour.z*mist);
                 stride = min(end - t, stride + min(.027,max(0,-d)*.17));
                 float opacity = 1 - exp2(-extinction * density * stride);
                 float weight = tau * opacity;
-                if (weight > .0001)
-                    keySum += weight * LightKey(p,ray,t,d,mist);
+                if (reference)
+                {
+                    if (weight > .0001) keySum += weight * LightKey(p,ray,t,d,mist,true);
+                }
+                else
+                {
+                    // Crossfade adjacent light samples in the vapour. Moving the
+                    // boundary of a hard group causes visible contour steps inside.
+                    float3 sampleMoment = float3(t,d,1)*weight;
+                    if (t < 1.1)
+                    {
+                        float slot = 14*t;
+                        float current = floor(slot);
+                        if (current != slice)
+                        {
+                            keySum += LayerLight(group,eye,ray);
+                            group = pending;
+                            if (current > slice+1)
+                            {
+                                keySum += LayerLight(pending,eye,ray);
+                                group = 0;
+                            }
+                            pending = 0;
+                            slice = current;
+                        }
+                        group += sampleMoment * (1-frac(slot));
+                        pending += sampleMoment * frac(slot);
+                    }
+                    else
+                    {
+                        // Keep isolated ridges apart. The last near sample is
+                        // resolved separately when a ray crosses into the far field.
+                        if (t - last > .045 || t - anchor > .051 + .023 * (1-tau))
+                        {
+                            keySum += LayerLight(group,eye,ray);
+                            group = 0;
+                            anchor = t;
+                        }
+                        last = t;
+                        group += sampleMoment;
+                    }
+                }
                 moment += weight * (t + stride*.5);
                 tau -= weight;
             }
@@ -150,7 +279,67 @@ Shader "Hidden/ClouDream/Column"
         float alpha = 1-tau;
         if (alpha < .0005) return float4(0,0,31,scene);
         float range = moment / alpha;
+        if (!reference)
+            keySum += LayerLight(group,eye,ray) + LayerLight(pending,eye,ray);
         return float4(keySum / alpha, alpha * (1-smoothstep(21,31,range)), range, scene);
+    }
+
+    float4 Trace(Varyings input) : SV_Target
+    {
+        float2 pixel = input.positionCS.xy * _MarchSize.zw * _OutputSize.xy;
+        float4 v = Integrate(pixel,false);
+        v.xz *= v.y;
+        return v;
+    }
+
+    float4 Reference(Varyings input) : SV_Target
+    {
+        float4 v = Integrate(input.positionCS.xy,true);
+        v.xz *= v.y;
+        return v;
+    }
+
+    float4 ReadCloud(float2 pixel, float3 ray)
+    {
+        float2 uv = pixel * _OutputSize.zw;
+        float2 coord = clamp(uv * _MarchSize.xy, .5, _MarchSize.xy - .5);
+        float4 v = _ColumnTrace.SampleLevel(sampler_LinearClamp,coord * _TraceTexel.xy,0);
+        float scene = SceneRange(pixel,ray);
+        // Restrict reconstruction to the same opaque surface. Silhouettes
+        // of foliage and small islands stay at the camera's native resolution.
+        [branch] if (abs(v.w - scene) > max(.002,.02*scene))
+        {
+            float2 p = uv * _MarchSize.xy - .5;
+            int2 base = int2(floor(p));
+            float2 f = frac(p);
+            float4 sum = 0;
+            float total = 0;
+            [unroll] for (int j = 0; j < 4; j++)
+            {
+                int2 off = int2(j&1,j>>1);
+                int2 at = clamp(base + off,0,int2(_MarchSize.xy)-1);
+                float4 s = _ColumnTrace.Load(int3(at,0));
+                float2 w = lerp(1-f,f,off);
+                float weight = abs(s.w - scene) < max(.003,.04*scene) ? w.x*w.y : 0;
+                sum += s*weight;
+                total += weight;
+            }
+            // Thin slivers of sky may have no matching reduced sample. Search
+            // one extra ring only there, rather than leaking the foreground.
+            [branch] if (total < .001 && scene > 63.5)
+            {
+                [unroll] for (int k = 0; k < 4; ++k)
+                {
+                    int2 at = base + int2(k&1,k>>1)*3 - 1;
+                    float4 s = _ColumnTrace.Load(int3(clamp(at,0,int2(_MarchSize.xy)-1),0));
+                    if (s.w > 63.5) { sum += s; total += 1; }
+                }
+            }
+            v = total > .001 ? sum/max(.001,total) : 0;
+        }
+        v.xz /= max(.0001,v.y);
+        v.w = scene;
+        return v;
     }
 
     float3 Sky(float3 ray)
@@ -159,34 +348,45 @@ Shader "Hidden/ClouDream/Column"
         float3 sky = lerp(_SkyHorizon.rgb, _SkyMid.rgb, smoothstep(-.03,.19,ray.y));
         sky = lerp(sky, _SkyTop.rgb, smoothstep(.12,.59,ray.y));
         float3 dusk = lerp(float3(.95,.46,.17),float3(.15,.155,.25),smoothstep(-.025,.155,ray.y));
-        dusk = lerp(dusk, float3(.21,.105,.18), smoothstep(.0,.31,-ray.y));
-        dusk = lerp(dusk, float3(.028,.032,.092), smoothstep(.07,.37,ray.y));
+        dusk = lerp(dusk, float3(.073,.044,.092), smoothstep(.0,.39,-ray.y));
+        dusk = lerp(dusk, float3(.009,.015,.047), smoothstep(.07,.39,ray.y));
         sky = lerp(sky,dusk,_Dusk * .97);
         float disk = smoothstep(.99982, .99989, sun);
         return sky + _SkySun.rgb * (.54 * pow(sun,12) + 1.65 * pow(sun,1200) + 3 * disk);
     }
 
-    float4 Composite(Varyings input) : SV_Target
+    float4 Shade(float4 v, float3 ray)
     {
-        float2 pixel = input.positionCS.xy;
-        float3 ray = Ray(pixel);
-        float4 v = _ColumnTrace.Load(int3(pixel,0));
         float2 uv = float2(saturate(v.x),.5);
         float3 color = lerp(_RampA.SampleLevel(sampler_LinearClamp,uv,0).rgb,
                            _RampB.SampleLevel(sampler_LinearClamp,uv,0).rgb, _ThemeBlend);
         float3 sky = Sky(ray);
-        color *= lerp(float3(1,1,1),lerp(float3(.64,.48,.55),float3(1.20,.87,.80), smoothstep(.06,.75,v.x)),_Dusk);
-        color = lerp(color,sky,1 - exp2(-.045 * v.z));
+        // An amber scatter lobe lifts sunlit vapour where it crosses the
+        // camera. Leave the saturated lavender core in the shade farther out.
+        float light = smoothstep(.06,.75,v.x);
+        float3 dusk = color * lerp(float3(.65,.45,.46),float3(1.31,.88,.89),light);
+        float front = pow(saturate(dot(ray,_SunDirCloud.xyz)),4);
+        float mist = 1 - smoothstep(.13,1.48,v.z);
+        float3 glow = lerp(float3(.24,.121,.165),float3(1.45,.65,.42),saturate(1.16*v.x));
+        dusk = lerp(dusk,glow,mist*.68);
+        dusk += float3(.123,.028,.01) * (mist + .8*front) * saturate(v.x * 1.6);
+        color = lerp(color,dusk,_Dusk);
+        // Distant vapour scatters light through a wider angle than the clear
+        // sky. This keeps the horizon from drawing a stripe across the banks.
+        float3 haze = lerp(float3(.232,.126,.198), float3(.74,.34,.233),
+            1 - smoothstep(-.025,.52,abs(ray.y+.028)));
+        haze = lerp(haze,float3(.062,.055,.137),smoothstep(.04,.53,ray.y));
+        haze += float3(.079,.054,.038) * front;
+        float3 air = lerp(sky,haze,_Dusk * .76);
+        color = lerp(color,air,1 - exp2(-.061 * v.z));
         if (v.w > 63.5) return float4(lerp(sky,color,v.y),1);
         return float4(color * v.y, v.y);
     }
 
-    float4 Motion(Varyings input) : SV_Target
+    float4 Velocity(float4 v, float3 ray)
     {
-        float2 pixel = input.positionCS.xy;
-        float4 v = _ColumnTrace.Load(int3(pixel,0));
-        if (v.y < .015) discard;
-        float3 hit = GetCurrentViewPosition() + Ray(pixel) * (1000 * v.z);
+        if (v.y < .015) return 0;
+        float3 hit = GetCurrentViewPosition() + ray * (1000 * v.z);
         float4 a = mul(UNITY_MATRIX_UNJITTERED_VP, float4(hit,1));
         float4 b = mul(UNITY_MATRIX_PREV_VP, float4(hit - _ColumnWind.xyz,1));
         float2 velocity = a.xy / max(.001,a.w) - b.xy / max(.001,b.w);
@@ -194,6 +394,26 @@ Shader "Hidden/ClouDream/Column"
             velocity.y *= -1;
         #endif
         return float4(clamp(velocity,-.999,.999)*.5,0,v.y);
+    }
+
+    float4 Composite(Varyings input) : SV_Target
+    {
+        float3 ray = Ray(input.positionCS.xy);
+        return Shade(ReadCloud(input.positionCS.xy,ray),ray);
+    }
+
+    float4 Motion(Varyings input) : SV_Target
+    {
+        float3 ray = Ray(input.positionCS.xy);
+        return Velocity(ReadCloud(input.positionCS.xy,ray),ray);
+    }
+
+    void CompositeMotion(Varyings input, out float4 color : SV_Target0, out float4 motion : SV_Target1)
+    {
+        float3 ray = Ray(input.positionCS.xy);
+        float4 v = ReadCloud(input.positionCS.xy,ray);
+        color = Shade(v,ray);
+        motion = Velocity(v,ray);
     }
     ENDHLSL
     SubShader
@@ -206,6 +426,7 @@ Shader "Hidden/ClouDream/Column"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Trace
+            #pragma multi_compile_local_fragment _ CLOUD_CLEARINGS
             ENDHLSL
         }
         Pass
@@ -225,6 +446,26 @@ Shader "Hidden/ClouDream/Column"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Motion
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Full resolution reference"
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Reference
+            #pragma multi_compile_local_fragment _ CLOUD_CLEARINGS
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Cloud color and motion"
+            Blend 0 One OneMinusSrcAlpha
+            Blend 1 SrcAlpha OneMinusSrcAlpha
+            ColorMask RG 1
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment CompositeMotion
             ENDHLSL
         }
     }

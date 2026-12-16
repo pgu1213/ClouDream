@@ -16,36 +16,28 @@ using Object = UnityEngine.Object;
 
 public static class Flight
 {
-    static void Pose(Camera c, int route, float u)
+    // u is normalized route time. A negative stride gives GPU timings only.
+    public static Task<string> Run(string name, int width, int route, int frames, int stride, bool taa, int method, int quality)
+        => Capture(name, width, route, frames, stride, taa, method, quality, 0, 1f / (frames - 1));
+
+    // Sample consecutive frames at a known speed, including motion in the warm-up.
+    public static Task<string> Segment(string name, int width, int route, int frames, int startFrame, int fps, bool taa, int quality)
     {
-        switch (route)
-        {
-            case 0: // 221 m/s along the bank, traversing its rim.
-                c.transform.SetPositionAndRotation(new Vector3(-500 + 2200*u, 4300 + 350*Mathf.Sin(2.8f*u), 2400 + 300*u),
-                    Quaternion.Euler(7 + 6*Mathf.Sin(1.8f*u),82 + 22*Mathf.Sin(1.6f*u),0));
-                break;
-            case 1: // 85 m/s ascent over a low deck.
-                c.transform.SetPositionAndRotation(new Vector3(37,144 + 850*u,0), Quaternion.Euler(4 + u*16, 48*u,0));
-                break;
-            case 2: // Accelerated climb through both limits, turning continuously.
-                c.transform.SetPositionAndRotation(new Vector3(1300,-5500 + 132000*u,-2450),
-                    Quaternion.Euler(Mathf.Lerp(-38,52,u),u*720,0));
-                break;
-            case 3: // Fly out of a dense core while looking toward the light.
-                c.transform.SetPositionAndRotation(new Vector3(1300 + 2600*u, 77000 - 1000*u,-2450),
-                    Quaternion.Euler(-12 + 24*u, 72 + 45*u,0));
-                break;
-            case 4: // Slow orbit near the highest banks.
-                c.transform.SetPositionAndRotation(new Vector3(1300 + 300*u,110000,-2450),
-                    Quaternion.Euler(25,32 + 120*u,0));
-                break;
-            default: throw new ArgumentOutOfRangeException(nameof(route));
-        }
+        if (route < 0 || route >= CloudFlightPath.Count || startFrame < 0 || fps < 1 ||
+            (long)startFrame + frames - 1 > CloudFlightPath.Duration(route) * fps)
+            throw new ArgumentException("Segment lies outside the flight.");
+        return Capture(name, width, route, frames, 1, taa, (int)CloudTechnique.Sculpted, quality,
+            startFrame, 1f / (CloudFlightPath.Duration(route) * fps));
     }
 
-    // u is normalized route time. A negative stride gives GPU timings only.
-    public static async Task<string> Run(string name, int width, int route, int frames, int stride, bool taa, int method)
+    private static async Task<string> Capture(string name, int width, int route, int frames, int stride, bool taa, int method,
+        int quality, int startFrame, float step)
     {
+        if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            name == "." || name == ".." || width < 64 || width > SystemInfo.maxTextureSize ||
+            route < 0 || route >= CloudFlightPath.Count || frames < 2 || stride == 0 ||
+            !Enum.IsDefined(typeof(CloudTechnique), method) || !Enum.IsDefined(typeof(CloudQuality), quality))
+            throw new ArgumentException("Supply a safe output folder, valid dimensions, stride and rendering options.");
         var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
         if (!world || !world.column || world.UseLegacyRenderer || Application.isPlaying)
             throw new InvalidOperationException("Open ClouDreamSky with Cloud Column enabled in Edit mode.");
@@ -54,6 +46,7 @@ public static class Flight
         var volume = world.layeredPassVolume;
         var oldTarget = volume.targetCamera;
         var oldAA = hd.antialiasing;
+        var oldDither = hd.dithering;
         var oldPos = cam.transform.position;
         var oldRot = cam.transform.rotation;
         var oldFov = cam.fieldOfView;
@@ -76,11 +69,13 @@ public static class Flight
             cam.enabled = false;
             volume.targetCamera = cam;
             cam.aspect = rt.width/(float)rt.height;
-            cam.fieldOfView = route == 1 ? 38.45f : 58;
             hd.antialiasing = taa ? HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing : HDAdditionalCameraData.AntialiasingMode.None;
+            if (!taa) hd.dithering = false;
+            HDCamera.GetOrCreate(cam).Reset();
             world.column = profile;
             profile.technique = (CloudTechnique)method;
-            world.TimeOfDay = route == 0 || route == 3 ? 1 : route == 4 ? 2 : 0;
+            profile.quality = (CloudQuality)quality;
+            world.TimeOfDay = CloudFlightPath.TimeOfDay(route);
             rt.Create();
             if (stride < 0)
             {
@@ -93,8 +88,8 @@ public static class Flight
                     for (int j = 0; j < markers.Length; j++)
                         recorders[j] = ProfilerRecorder.StartNew(ProfilerCategory.Render, markers[j], frames + 32,
                             ProfilerRecorderOptions.GpuRecorder | ProfilerRecorderOptions.SumAllSamplesInFrame);
-                float u = Mathf.Max(0,i)/(float)(frames-1);
-                Pose(cam,route,u);
+                float u = Mathf.Max(0, startFrame + i) * step;
+                CloudFlightPath.Pose(cam,route,u);
                 RenderPipeline.SubmitRenderRequest(cam,request);
                 if (stride > 0 && i >= 0 && i % stride == 0)
                 {
@@ -145,6 +140,8 @@ public static class Flight
             cam.ResetAspect();
             if (!Mathf.Approximately(cam.aspect,oldAspect)) cam.aspect = oldAspect;
             hd.antialiasing = oldAA;
+            hd.dithering = oldDither;
+            HDCamera.GetOrCreate(cam).Reset();
             volume.targetCamera = oldTarget;
             world.TimeOfDay = oldTime;
             world.column = oldProfile;

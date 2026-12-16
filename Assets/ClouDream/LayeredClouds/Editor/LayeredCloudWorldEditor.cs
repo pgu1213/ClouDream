@@ -9,7 +9,12 @@ namespace ClouDream.LayeredClouds.Editor
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
-            DrawPropertiesExcluding(serializedObject, "dayTheme");
+            var column = serializedObject.FindProperty(nameof(LayeredCloudWorld.column));
+            bool vertical = column.objectReferenceValue != null && !serializedObject.FindProperty("useLegacyRenderer").boolValue;
+            if (vertical)
+                DrawPropertiesExcluding(serializedObject, "dayTheme", "field", "shading", "capturePoses");
+            else
+                DrawPropertiesExcluding(serializedObject, "dayTheme");
 
             var themes = serializedObject.FindProperty(nameof(LayeredCloudWorld.dayThemes));
             var selected = serializedObject.FindProperty("dayTheme");
@@ -31,6 +36,20 @@ namespace ClouDream.LayeredClouds.Editor
                 if (EditorGUI.EndChangeCheck()) selected.intValue = index;
             }
             EditorGUI.EndProperty();
+
+            if (vertical)
+            {
+                var profile = (CloudColumnProfile)column.objectReferenceValue;
+                if (profile != null)
+                {
+                    EditorGUILayout.Space();
+                    EditorGUILayout.LabelField($"Cloud column   {profile.limitsKm.x:g} to {profile.limitsKm.y:g} km", EditorStyles.boldLabel);
+                    EditorGUILayout.HelpBox("Play Mode • P flies along the banks, V climbs through the full column, T changes the light, 1–9 jump between altitudes. Clear Column for the baked field.", MessageType.Info);
+                    if (GUILayout.Button("Edit cloud quality and biomes")) Selection.activeObject = profile;
+                }
+                serializedObject.ApplyModifiedProperties();
+                return;
+            }
 
             // The original field and its spread-out variant (hills, mounds, higher rafts).
             var field = serializedObject.FindProperty(nameof(LayeredCloudWorld.field));
@@ -62,12 +81,25 @@ namespace ClouDream.LayeredClouds.Editor
         [MenuItem("ClouDream/Layered Clouds/Field Scale/Large")]
         public static void UseLargeField() => UseField(LargeField);
 
+        [MenuItem("ClouDream/Layered Clouds/Vertical field")]
+        public static void UseColumn()
+        {
+            var world = UnityEngine.Object.FindAnyObjectByType<LayeredCloudWorld>();
+            var profile = AssetDatabase.LoadAssetAtPath<CloudColumnProfile>(LayeredCloudSetup.Root + "Data/Cloud Column.asset");
+            if (world == null || profile == null) return;
+            Undo.RecordObject(world, "Use vertical clouds");
+            world.column = profile;
+            world.UseLegacyRenderer = false;
+            EditorUtility.SetDirty(world);
+        }
+
         public static void UseField(string path)
         {
             var world = UnityEngine.Object.FindAnyObjectByType<LayeredCloudWorld>();
             var profile = AssetDatabase.LoadAssetAtPath<CloudFieldProfile>(path);
-            if (world == null || profile == null || world.field == profile) return;
+            if (world == null || profile == null || (world.column == null && world.field == profile)) return;
             Undo.RecordObject(world, "Change cloud field scale");
+            world.column = null;
             world.field = profile;
             EditorUtility.SetDirty(world);
         }

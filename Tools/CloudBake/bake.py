@@ -374,7 +374,7 @@ def inherit_output_permissions(path):
 def main():
     project = Path(__file__).resolve().parents[2]
     args = [a for a in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []) if a != '--isle']
-    output = Path(args[0]).resolve() if args else project / 'Assets/ClouDream/LayeredClouds/Textures/Resources/ClouDreamSdf'
+    output = Path(args[0]).resolve() if args else project / 'Assets/ClouDream/LayeredClouds/Textures/Baked/ClouDreamSdf'
     sheet = Path(args[1]).resolve() if len(args) > 1 else (
         None if args else project / 'Screenshots/LayeredClouds/tower_shapes.png')
     output.mkdir(parents=True, exist_ok=True)

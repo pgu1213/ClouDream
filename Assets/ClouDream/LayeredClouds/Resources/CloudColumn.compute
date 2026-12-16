@@ -9,8 +9,10 @@ SamplerState sampler_Brush;
 RWTexture3D<float> _FieldOut;
 float4 _Region, _Span; // absolute first voxel, spacing / update size, volume size
 float4 _Biomes[16];
+float4 _Centres[8], _InverseRadii[8], _LocalWeather[8];
 float4 _BoundsKm;
-int _Seed, _BiomeCount;
+float _FrontCoverage;
+int _Seed, _BiomeCount, _RegionCount;
 
 uint Hash(uint3 cell)
 {
@@ -125,12 +127,57 @@ float Formations(float3 p, float3 spacing, float3 biome, float wet, float bank)
     return best;
 }
 
+// A long-lived front links short-lived updrafts across the whole depth.
+// Independent knots steer the core at each altitude. The wings can separate
+// and rejoin it, so there is no extruded cross section or shared height map.
+float2 Knot(uint h)
+{
+    return float2(h & 65535, h >> 16) / 32767.5 - 1;
+}
+
+float FrontDistance(float3 p, float3 q, float3 biome, float weather, float crest, float small)
+{
+    const float size = 26.3;
+    int2 tile = (int2)floor(p.xz/size+.5);
+    float2 cell = p.xz - tile*size;
+    uint hash = Hash(uint3(tile.x, _Seed, tile.y));
+    float4 r = float4(hash & 255, (hash>>8)&255, (hash>>16)&255, hash>>24)/255;
+    if (r.w > _FrontCoverage || _FrontCoverage <= 0) return 6;
+    float s = p.y*.066 + r.z*3.1;
+    uint3 index = uint3(tile.x, (int)floor(s), tile.y);
+    float2 drift = lerp(Knot(Hash(index)), Knot(Hash(index+uint3(0,1,0))), smoothstep(0,1,frac(s)));
+    float2 rel = q.xz - tile*size - (r.xy-.5)*6 - drift*3.8;
+    // A unit length base prevents shear from flipping the fan through 180 degrees.
+    float2 axis = normalize(Knot(Hash(index.xzz+832)));
+    axis = normalize(axis + .45*drift.yx);
+    float2 uv = float2(dot(rel,axis),dot(rel,float2(-axis.y,axis.x)));
+    float humid = saturate(.22 + .44*biome.x + .43*weather + .34*crest + .21*small);
+    float radius = 1.38 + 1.36*humid + .32*biome.y;
+    float extent = 1.7 + 3.8*humid + 1.4*biome.z;
+    float spine = length(uv) - radius;
+    float shear = .28*(drift.x+drift.y) + .24*weather;
+    float2 wing = float2(max(0,abs(uv.x)-extent),uv.y - shear*uv.x - .74*crest);
+    float wall = length(wing) - (.46*radius + .38*biome.y + .68*small);
+    float tip = length(float2(uv.x-extent,uv.y-1.6-1.9*crest)*float2(.65,1))
+        - (.96+humid+1.28*small);
+    float bank = min(spine,min(wall,tip));
+    return bank + 6.0*smoothstep(9,13.1,max(abs(cell.x),abs(cell.y)));
+}
+
 float Field(float3 world)
 {
     uint h = Hash(uint3(_Seed, 1741, 931));
     float3 p = world + float3(h & 1023, (h >> 10) & 1023, (h >> 20) & 1023) * .71;
     float weather = Weather(p * float3(.032,.046,.033));
     float3 biome = BiomeAt(world.y + weather * 5.0);
+    float expansion = 0;
+    [loop] for (int i = 0; i < _RegionCount; i++)
+    {
+        float3 r = (world - _Centres[i].xyz) * _InverseRadii[i].xyz;
+        float weight = 1 - smoothstep(.16, 1, dot(r,r));
+        biome = lerp(biome, _LocalWeather[i].xyz, weight);
+        expansion = lerp(expansion, _LocalWeather[i].w, weight);
+    }
     float4 medium = _Brush.SampleLevel(sampler_Brush, p * .026, 0) - .5;
     float3 q = p + medium.yzw * float3(2.4,1.4,2.4);
     q.x += 1.3 * Weather(p.zxy * .10);
@@ -158,13 +205,17 @@ float Field(float3 world)
     float vertical = abs(y+.53) / max(1.2,height);
     float shore = (.55 - .4 * biome.x - lift + .44 * vertical*vertical) * 2.65;
     distanceKm = min(distanceKm, max(shore,abs(y)-5.1));
+    distanceKm = min(distanceKm,FrontDistance(p,q,biome,weather,crest,small));
     float seaY = _BoundsKm.x + 1.98 + .83 * Weather(p.xzz * .10) + .47 * small;
     float sea = max(abs(world.y - seaY) - .84, (weather - .31) * 2.7);
-    distanceKm = min(sea, distanceKm);
+    distanceKm = min(sea, distanceKm) - expansion;
     float4 ridges = _Brush.SampleLevel(sampler_Brush, q * .070, 0) - .5;
     distanceKm += _BoundsKm.z * (medium.x * 1.44 + ridges.x * 1.12 + ridges.y * .18);
     // Roll the ends away before the top and bottom of the world.
-    float edge = min(world.y - _BoundsKm.x, _BoundsKm.y - world.y);
+    float headroom = _BoundsKm.y - world.y;
+    float crown = saturate(1 - headroom / 7);
+    distanceKm += crown*crown * (3.9 - 1.52*regional - 1.28*crest - 1.14*shelf);
+    float edge = min(world.y - _BoundsKm.x, headroom - .92*(1-shelf));
     return max(distanceKm, .7 - edge + .24 * small) + max(0, 1.2 - edge) * .7;
 }
 

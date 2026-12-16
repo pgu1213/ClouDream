@@ -1,5 +1,7 @@
 # Layered cloud field
 
+> The default renderer in ClouDreamSky now uses the [vertical cloud volume](../CloudColumn/README.md). The notes below describe the earlier baked field, available by clearing Column on ClouDream Layered Clouds.
+
 `ClouDreamSky.unity` uses the layered HDRP pass. **ClouDream Layered Clouds** exposes **Use Legacy Renderer** and a **Time Of Day** slider that blends A6 clear summer (0), D1 golden hour (1) and D4 blue night (2). The **Day Theme** picker replaces the day end with D2, D3 or D5. The look follows [the cloud art style](../CloudArtStyle/README.md).
 
 ## Round 15: cloud motion vectors, no motion blur, far simplification tested (supervisor)

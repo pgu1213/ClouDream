@@ -2,6 +2,7 @@ using ClouDream.Core;
 using ClouDream.LayeredClouds;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace ClouDream.Runtime.Navigation
 {
@@ -22,6 +23,9 @@ namespace ClouDream.Runtime.Navigation
         private Vector3 pivot;
         private float heldMoveTime, speedPopupEnd;
         private bool flying;
+        private LayeredCloudWorld preview;
+        private int previewRoute;
+        private float previewTime;
 
         private void OnEnable()
         {
@@ -36,6 +40,7 @@ namespace ClouDream.Runtime.Navigation
 
         private void OnDisable()
         {
+            preview = null;
             if (flying) SetFlying(false);
         }
 
@@ -84,6 +89,32 @@ namespace ClouDream.Runtime.Navigation
             {
                 if (enablePresetKeys)
                 {
+                    bool surf = keys.pKey.wasPressedThisFrame;
+                    bool ascend = keys.vKey.wasPressedThisFrame;
+                    if (surf || ascend || keys.tKey.wasPressedThisFrame)
+                    {
+                        var world = FindAnyObjectByType<LayeredCloudWorld>();
+                        if (world != null && !world.UseLegacyRenderer && world.column != null)
+                        {
+                            if (keys.tKey.wasPressedThisFrame)
+                            {
+                                world.TimeOfDay = (Mathf.RoundToInt(world.TimeOfDay) + 1) % 3;
+                                HDCamera.GetOrCreate(view).Reset();
+                            }
+                            if (surf || ascend)
+                            {
+                                int route = ascend ? CloudFlightPath.Ascent : CloudFlightPath.Surf;
+                                if (preview != null && previewRoute == route) EndPreview();
+                                else
+                                {
+                                    preview = world;
+                                    previewRoute = route;
+                                    previewTime = 0;
+                                    HDCamera.GetOrCreate(view).Reset();
+                                }
+                            }
+                        }
+                    }
                     for (int i = 0; i < 9; i++)
                         if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) JumpToView(i);
                 }
@@ -97,6 +128,26 @@ namespace ClouDream.Runtime.Navigation
             bool alt = keys != null && (keys.leftAltKey.isPressed || keys.rightAltKey.isPressed);
             bool right = mouse != null && mouse.rightButton.isPressed;
             bool pan = mouse != null && mouse.middleButton.isPressed;
+            if (preview != null)
+            {
+                if (alt || right || pan || (mouse != null && mouse.scroll.ReadValue().y != 0) ||
+                    keys != null && (keys.wKey.isPressed || keys.aKey.isPressed || keys.sKey.isPressed ||
+                        keys.dKey.isPressed || keys.eKey.isPressed || keys.qKey.isPressed || keys.escapeKey.isPressed) ||
+                    preview.UseLegacyRenderer || preview.column == null)
+                    EndPreview();
+                else
+                {
+                    if (flying) SetFlying(false);
+                    float u = Mathf.Clamp01(previewTime / CloudFlightPath.Duration(previewRoute));
+                    CloudFlightPath.Pose(view, previewRoute, u);
+                    transform.position += preview.WindOffset - preview.OriginOffsetMetres;
+                    previewTime += Time.deltaTime;
+                    if (u >= 1) preview = null;
+                    ResetPivot();
+                    UpdateStreamingCenter();
+                    return;
+                }
+            }
             bool fly = right && !alt && !pan;
             if (flying != fly) SetFlying(fly);
             if (mouse != null)
@@ -121,12 +172,23 @@ namespace ClouDream.Runtime.Navigation
             UpdateStreamingCenter();
         }
 
+        private void EndPreview()
+        {
+            preview = null;
+            var angles = transform.eulerAngles;
+            transform.rotation = Quaternion.Euler(angles.x, angles.y, 0);
+            ResetPivot();
+        }
+
         private void JumpToView(int index)
         {
+            preview = null;
             var world = FindAnyObjectByType<LayeredCloudWorld>();
             if (world != null && !world.UseLegacyRenderer && world.column != null)
             {
                 CloudColumnProfile.ApplyView(view, index);
+                transform.position += world.WindOffset - world.OriginOffsetMetres;
+                HDCamera.GetOrCreate(view).Reset();
                 focusDistance = DefaultFocusDistance;
                 ResetPivot();
             }

@@ -13,6 +13,17 @@ namespace ClouDream.LayeredClouds
         [SerializeField] private int dayTheme;
         [Tooltip("Clear to compare with the baked layered field.")]
         public CloudColumnProfile column;
+        [Tooltip("Include the older baked field (~185 MiB) in a vertical-cloud player for runtime switching. Always available in the editor.")]
+        public bool includeBakedFallback;
+        [System.Serializable]
+        public struct Clearing
+        {
+            public Transform centre;
+            [Min(0)] public float radiusMetres;
+        }
+
+        [Tooltip("Keep islands and landing areas clear even when wind moves the weather. Up to eight nearby spheres per camera.")]
+        public Clearing[] clearings = System.Array.Empty<Clearing>();
         public CloudFieldProfile field;
         public CloudShadingProfile shading;
         public CloudPaletteProfile[] palettes;
@@ -25,6 +36,10 @@ namespace ClouDream.LayeredClouds
         public Volume layeredPostVolume;
         public Behaviour[] legacyComponents;
         public GameObject[] legacyStrata;
+
+        // World-origin shifts can be accumulated here without moving the weather.
+        public Vector3 OriginOffsetMetres { get; set; }
+        internal Vector3 WindOffset { get; private set; }
 
         public bool UseLegacyRenderer
         {
@@ -57,8 +72,25 @@ namespace ClouDream.LayeredClouds
         }
 
         private void OnEnable() => ApplyMode();
-        private void Update() => ApplyMode();
+        private void Update()
+        {
+            ApplyMode();
+            if (!Application.isPlaying || column == null) return;
+            Vector2 velocity = column.windMetresPerSecond;
+            WindOffset += new Vector3(velocity.x, 0, velocity.y) * Time.deltaTime;
+        }
         private void OnValidate() => dayTheme = DayTheme;
+
+        private void OnDrawGizmosSelected()
+        {
+            if (useLegacyRenderer || column == null || clearings == null) return;
+            var saved = Gizmos.color;
+            Gizmos.color = new Color(.25f, .85f, 1f, .75f);
+            foreach (var clearing in clearings)
+                if (clearing.centre && clearing.radiusMetres > 0)
+                    Gizmos.DrawWireSphere(clearing.centre.position, clearing.radiusMetres);
+            Gizmos.color = saved;
+        }
 
         public void ApplyMode()
         {

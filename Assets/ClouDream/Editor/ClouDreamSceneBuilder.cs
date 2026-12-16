@@ -173,6 +173,12 @@ namespace ClouDream.Editor
 
             StylizedAtmosphereController atmosphere = worldRoot.AddComponent<StylizedAtmosphereController>();
             atmosphere.SetReferences(systemConfig, lightingProfile, sunLight, skyVolume);
+            // VolumeProfile.Add creates transient objects. Persist the sky settings
+            // so a build or scene reload cannot replace them with missing references.
+            volumeProfile.name = "ClouDream_VolumeProfile";
+            foreach (var component in volumeProfile.components)
+                if (component != null && !AssetDatabase.Contains(component))
+                    AssetDatabase.AddObjectToAsset(component, volumeProfile);
             atmosphere.EnsureStrataCustomPassVolumes(worldRoot.transform);
 
             GameObject lowerDeckGo = new GameObject("ClouDream_LowerDeck");

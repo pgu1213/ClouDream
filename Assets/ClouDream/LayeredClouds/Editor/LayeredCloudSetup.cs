@@ -65,10 +65,6 @@ namespace ClouDream.LayeredClouds.Editor
                 throw new InvalidOperationException("Open ClouDreamSky before installing layered clouds.");
 
             CloudFieldProfile field = Asset<CloudFieldProfile>("Cloud Field", out _);
-            field.towerNear = Atlas("TowerNear");
-            field.towerFar = Atlas("TowerFar");
-            field.seaNear = Atlas("SeaNear");
-            field.seaFar = Atlas("SeaFar");
             field.coverage = Coverage();
             EditorUtility.SetDirty(field);
 
@@ -122,7 +118,10 @@ namespace ClouDream.LayeredClouds.Editor
             var postProfile = Asset<VolumeProfile>("Layered Post Effects", out bool newPostProfile);
             if (newPostProfile)
             {
-                postProfile.Add<Tonemapping>(true).mode.Override(TonemappingMode.None);
+                var tonemapping = postProfile.Add<Tonemapping>(true);
+                tonemapping.mode.Override(TonemappingMode.None);
+                if (!AssetDatabase.Contains(tonemapping))
+                    AssetDatabase.AddObjectToAsset(tonemapping, postProfile);
                 EditorUtility.SetDirty(postProfile);
             }
             // HDRP's default motion blur smeared the clouds whenever the
@@ -163,13 +162,6 @@ namespace ClouDream.LayeredClouds.Editor
 
         private static CloudCapturePoses.Pose Pose(string name, Vector3 position, float yaw, float pitch) =>
             new() { name = name, fieldPosition = position, yawPitch = new Vector2(yaw, pitch), verticalFov = 38.45f };
-
-        private static CloudSdfAtlas Atlas(string name)
-        {
-            var atlas = AssetDatabase.LoadAssetAtPath<CloudSdfAtlas>(
-                Root + "Textures/Resources/ClouDreamSdf/" + name + ".cloudsdf");
-            return atlas != null ? atlas : throw new FileNotFoundException("Bake and import " + name + ".cloudsdf first.");
-        }
 
         private static T Asset<T>(string name, out bool created) where T : ScriptableObject
         {
@@ -307,6 +299,6 @@ namespace ClouDream.LayeredClouds.Editor
         }
 
         private static bool IsShader(string path) =>
-            Path.GetExtension(path) is ".shader" or ".hlsl" or ".cginc" or ".shadergraph";
+            Path.GetExtension(path) is ".shader" or ".hlsl" or ".cginc" or ".shadergraph" or ".compute";
     }
 }

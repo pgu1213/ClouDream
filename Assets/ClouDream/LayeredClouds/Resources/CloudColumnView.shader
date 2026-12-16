@@ -83,9 +83,37 @@ Shader "Hidden/ClouDream/Column"
         return g * rsqrt(max(1e-9, dot(g,g)));
     }
 
+    // Spans of drier air bend through the core. Everything lives in weather
+    // space, including the small scallops on the edge of the thicker folds.
+    float CoreGap(float3 p)
+    {
+        float4 flow = Brush(p.zxy * .104);
+        float3 q = p + .34 * flow.yzw;
+        q.y += .21 * flow.x;
+        float4 bank = Brush(q * float3(.155,.30,.178));
+        float4 wisp = Brush(q.yzx * .62 + .13 * bank.yzw);
+        float4 curl = Brush(q.zxy * 1.37 + .18*wisp.yzw);
+        return .105*curl.x + .60 * bank.x + .34 * wisp.x + .19 * flow.z + .24 * bank.w + .10 * wisp.z;
+    }
+
+    float InteriorLight(float3 p, float3 ray, float3 sun)
+    {
+        float gap = CoreGap(p);
+        float nearSun = CoreGap(p + sun*.087);
+        float farSun = CoreGap(p + sun*.28);
+        float sky = CoreGap(p + float3(0,.18,0));
+        float open = smoothstep(-.18,.14, sky);
+        float rim = smoothstep(-.036,.104, nearSun-gap + .26*farSun);
+        float access = smoothstep(-.17,.18, .65*nearSun + .35*farSun);
+        float back = pow(saturate(dot(ray,sun)), 4);
+        float shade = .026 + .114*open + .08*ray.y;
+        return shade + .15*access + .51*rim*(.31+.69*access)
+            + (.065+.19*access)*back + .085*Brush(p*1.05).z;
+    }
+
     // The cloud shell receives a strong graphic terminator. Inside it, the
     // sun is attenuated along the cone, instead of lighting a solid normal.
-    float LightKey(float3 p, float3 ray, float t, float d, float mist, bool full)
+    float ShellLight(float3 p, float3 ray, float t, float d, float mist, bool full)
     {
         float3 sun = _SunDirCloud.xyz;
         float shadow = 0;
@@ -105,36 +133,44 @@ Shader "Hidden/ClouDream/Column"
         float light = exp2(-2.9 * shadow);
         float veil = .349 + .083*ray.y + .098*vapour.y - .10*vapour.x
                    + (.57 + .38*back) * light + .12*back;
-        // Inside a dense core the visible cues are moving pockets of light.
-        // The same 3D coordinates drive them from both sides of the cloud.
-        [branch] if (d < -.04)
-        {
-            float4 drift = Brush(p.yzx * .65);
-            float4 eddy = Brush(p.zxy * 2.1 + .19 * drift.yzw);
-            float curl = .65 * drift.y - .42 * drift.x + .52 * eddy.z - .48 * eddy.x;
-            float folds = smoothstep(-.23,.24,curl);
-            float inside = .133 + .245 * folds + .08 * drift.w + .075 * ray.y
-                         + .04 * back + (.47 + .18*back) * light;
-            veil = lerp(veil,inside,smoothstep(.04,.24,-d));
-        }
         // The shell normal has no contribution deep inside a cloud.
         float key = veil;
         [branch] if (d > -.13)
         {
             float3 coarse = Gradient(p, .188 + .006*t, false);
-            float3 fine = Gradient(p, .015 + .0012 * t, true);
-            float3 n = normalize(lerp(coarse, fine, .46 - .18*smoothstep(2,18,t)) + .0001);
+            float3 fine = Gradient(p, .015 + .00165 * t, true);
+            // Suppress a flipped micro-normal before it can turn one pixel
+            // from a sunlit plane into a dark pit on the next frame.
+            float variance = saturate(.5 - .5*dot(fine,coarse));
+            float weight = (.46 - .18*smoothstep(2,18,t)) * (1 - .62*variance*variance);
+            float3 n = normalize(lerp(coarse, fine, weight) + .0001);
             float facing = dot(n, sun);
             float direct = facing * .54 + .28 - shadow * .91;
-            float day = smoothstep(.10,.27,direct);
+            // The projected footprint includes more small folds at a distance.
+            float footprint = smoothstep(.8,9,t);
+            float penumbra = (.046 + .105*variance) * (.44 + footprint);
+            float day = smoothstep(.10-penumbra,.27+penumbra,direct);
             float skyLight = saturate(.48 + LowFrequency(p + float3(0,.36,0),full) * 1.22);
             float open = saturate(.31 + .34 * n.y - shadow * .21 + .34 * skyLight);
             float silver = back * (1 - abs(dot(ray,n)));
             key = lerp(.052 + .39 * open, .525 + .43 * saturate(direct) + .085 * open, day);
-            key += .22 * silver + .065 * Brush(p.yzx * 3.7).y;
+            key += .22 * silver + .065 * (1 - footprint) * Brush(p.yzx * 3.7).y;
             key += .094 * (skyLight - .68) + .072 * (1 - abs(dot(n,ray))) * saturate(facing + .36);
         }
         return lerp(key, veil, max(mist*.68, smoothstep(0,.13,-d)));
+    }
+
+    float LightKey(float3 p, float3 ray, float t, float d, float mist, bool full)
+    {
+        // The same transition controls lighting and extinction. Deep in a
+        // bank, skip the exterior shadow cone and the two normal estimates.
+        float inside = smoothstep(.125, .31, -d);
+        float key = 0;
+        [branch] if (inside < 1)
+            key = ShellLight(p,ray,t,d,mist,full);
+        [branch] if (inside > 0)
+            key = lerp(key,InteriorLight(p,ray,_SunDirCloud.xyz),inside);
+        return key;
     }
 
     // Separate weighted samples keep thin vapour in front of a distant
@@ -199,7 +235,7 @@ Shader "Hidden/ClouDream/Column"
             float mist = _Technique == 1 ? 1 : 1 - smoothstep(.12, .96, t);
             float width = .008 + .00083 * t;
             float soft = width + .095 * mist;
-            float bound = (reference ? .49 : .325) * _BoundsKm.w + soft;
+            float bound = (reference ? .49 : .38) * _BoundsKm.w + soft;
             if (d > bound + .1)
             {
                 t += (d - bound) * (reference ? .43 : .57);
@@ -219,13 +255,22 @@ Shader "Hidden/ClouDream/Column"
             #endif
             if (_Technique == 0 && d <= 0)
                 return float4(LightKey(p,ray,t,d,0,reference), 1-smoothstep(21,31,t), t, scene);
-            float stride = max(.004 + .00092*t + mist*.008, (d - soft)*(reference ? .315 : .41));
+            float stride = max(.004 + .00092*t + mist*.008, (d - soft)*(reference ? .315 : .38));
             if (d < soft && _Technique != 0)
             {
                 if (!reference) stride *= 1.18;
                 float4 vapour = Brush(p.zxy * 1.73);
                 float density = smoothstep(0,1,.5 - d*.5/soft);
                 float extinction = lerp(68, 6.2, mist) * (1 + .76*vapour.z*mist);
+                // Keep the outer silhouette intact. Let the eye see across a
+                // dry pocket to the next bank, even deep inside a large front.
+                [branch] if (d < -.125)
+                {
+                    float gap = CoreGap(p);
+                    float bank = 1 - smoothstep(-.11,-.03,gap);
+                    float core = .23 + 12.4 * bank * (1 + .50*vapour.z);
+                    extinction = lerp(extinction,core,smoothstep(.125,.31,-d));
+                }
                 stride = min(end - t, stride + min(.027,max(0,-d)*.17));
                 float opacity = 1 - exp2(-extinction * density * stride);
                 float weight = tau * opacity;
@@ -299,6 +344,20 @@ Shader "Hidden/ClouDream/Column"
         return v;
     }
 
+    // Frame displacement of the unjittered cloud point. Both the AA footprint
+    // and the motion pass must follow the wind, including an origin rebase.
+    float2 CloudVelocity(float range, float3 ray)
+    {
+        float3 hit = GetCurrentViewPosition() + ray * (1000 * range);
+        float4 a = mul(UNITY_MATRIX_UNJITTERED_VP, float4(hit,1));
+        float4 b = mul(UNITY_MATRIX_PREV_VP, float4(hit - _ColumnWind.xyz,1));
+        float2 velocity = a.xy / max(.001,a.w) - b.xy / max(.001,b.w);
+        #if UNITY_UV_STARTS_AT_TOP
+        velocity.y *= -1;
+        #endif
+        return clamp(velocity,-.999,.999)*.5;
+    }
+
     float4 ReadCloud(float2 pixel, float3 ray)
     {
         float2 uv = pixel * _OutputSize.zw;
@@ -337,6 +396,29 @@ Shader "Hidden/ClouDream/Column"
             }
             v = total > .001 ? sum/max(.001,total) : 0;
         }
+        // Integrate a short footprint along the projected flight direction.
+        // Only use rays with a clear background, never cross opaque geometry.
+        // Keep depth and coverage intact so the silhouette does not trail.
+        [branch] if (scene > 63.5 && v.y > .01 && _MarchSize.x < _OutputSize.x)
+        {
+            float2 stepPx = CloudVelocity(v.z/v.y,ray) * _MarchSize.xy;
+            float speed = length(stepPx);
+            float amount = smoothstep(1.25,5,speed);
+            [branch] if (amount > 0)
+            {
+                float2 axis = stepPx / max(speed,.001);
+                float2 offset = axis * (.54 + .44*amount);
+                float4 a = _ColumnTrace.SampleLevel(sampler_LinearClamp,
+                    clamp(coord-offset,.5,_MarchSize.xy-.5)*_TraceTexel.xy,0);
+                float4 b = _ColumnTrace.SampleLevel(sampler_LinearClamp,
+                    clamp(coord+offset,.5,_MarchSize.xy-.5)*_TraceTexel.xy,0);
+                if (min(a.w,b.w) > 63.5)
+                {
+                    float mean = (a.x+b.x) / max(.001,a.y+b.y);
+                    v.x = lerp(v.x,mean*v.y,.49*amount*saturate(a.y+b.y));
+                }
+            }
+        }
         v.xz /= max(.0001,v.y);
         v.w = scene;
         return v;
@@ -367,7 +449,7 @@ Shader "Hidden/ClouDream/Column"
         float3 dusk = color * lerp(float3(.65,.45,.46),float3(1.31,.88,.89),light);
         float front = pow(saturate(dot(ray,_SunDirCloud.xyz)),4);
         float mist = 1 - smoothstep(.13,1.48,v.z);
-        float3 glow = lerp(float3(.24,.121,.165),float3(1.45,.65,.42),saturate(1.16*v.x));
+        float3 glow = lerp(float3(.141,.079,.168),float3(1.45,.65,.42),saturate(1.16*v.x));
         dusk = lerp(dusk,glow,mist*.68);
         dusk += float3(.123,.028,.01) * (mist + .8*front) * saturate(v.x * 1.6);
         color = lerp(color,dusk,_Dusk);
@@ -386,14 +468,7 @@ Shader "Hidden/ClouDream/Column"
     float4 Velocity(float4 v, float3 ray)
     {
         if (v.y < .015) return 0;
-        float3 hit = GetCurrentViewPosition() + ray * (1000 * v.z);
-        float4 a = mul(UNITY_MATRIX_UNJITTERED_VP, float4(hit,1));
-        float4 b = mul(UNITY_MATRIX_PREV_VP, float4(hit - _ColumnWind.xyz,1));
-        float2 velocity = a.xy / max(.001,a.w) - b.xy / max(.001,b.w);
-        #if UNITY_UV_STARTS_AT_TOP
-            velocity.y *= -1;
-        #endif
-        return float4(clamp(velocity,-.999,.999)*.5,0,v.y);
+        return float4(CloudVelocity(v.z,ray),0,v.y);
     }
 
     float4 Composite(Varyings input) : SV_Target

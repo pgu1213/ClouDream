@@ -30,8 +30,20 @@ public static class Flight
             startFrame, 1f / (CloudFlightPath.Duration(route) * fps));
     }
 
+    // Same transect, seen from both ends and under different lighting.
+    public static Task<string> Interior(string name, int width, int frames, float timeOfDay,
+        float sideMetres, bool reverse)
+    {
+        if (float.IsNaN(timeOfDay) || timeOfDay < 0 || timeOfDay > 2)
+            throw new ArgumentOutOfRangeException(nameof(timeOfDay));
+        if (float.IsNaN(sideMetres) || float.IsInfinity(sideMetres))
+            throw new ArgumentOutOfRangeException(nameof(sideMetres));
+        return Capture(name, width, CloudFlightPath.Core, frames, 1, true, (int)CloudTechnique.Sculpted,
+            (int)CloudQuality.Game, 0, 1f / (frames - 1), timeOfDay, sideMetres, reverse);
+    }
+
     private static async Task<string> Capture(string name, int width, int route, int frames, int stride, bool taa, int method,
-        int quality, int startFrame, float step)
+        int quality, int startFrame, float step, float? timeOfDay = null, float sideMetres = 0, bool reverse = false)
     {
         if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             name == "." || name == ".." || width < 64 || width > SystemInfo.maxTextureSize ||
@@ -75,7 +87,7 @@ public static class Flight
             world.column = profile;
             profile.technique = (CloudTechnique)method;
             profile.quality = (CloudQuality)quality;
-            world.TimeOfDay = CloudFlightPath.TimeOfDay(route);
+            world.TimeOfDay = timeOfDay ?? CloudFlightPath.TimeOfDay(route);
             rt.Create();
             if (stride < 0)
             {
@@ -89,7 +101,9 @@ public static class Flight
                         recorders[j] = ProfilerRecorder.StartNew(ProfilerCategory.Render, markers[j], frames + 32,
                             ProfilerRecorderOptions.GpuRecorder | ProfilerRecorderOptions.SumAllSamplesInFrame);
                 float u = Mathf.Max(0, startFrame + i) * step;
-                CloudFlightPath.Pose(cam,route,u);
+                CloudFlightPath.Pose(cam,route,reverse ? 1-u : u);
+                if (reverse) cam.transform.rotation = Quaternion.LookRotation(-cam.transform.forward,Vector3.up);
+                cam.transform.position += Vector3.forward * sideMetres;
                 RenderPipeline.SubmitRenderRequest(cam,request);
                 if (stride > 0 && i >= 0 && i % stride == 0)
                 {

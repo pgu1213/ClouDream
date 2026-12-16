@@ -60,7 +60,7 @@ public static class Validate
 
             // Each sign combination changes several faces of both grids at once.
             // Compare incremental motion against forcing complete regeneration.
-            float maxSlabError = 0;
+            float maxSlabError = 0, maxFlightError = 0;
             foreach (var offset in new[] {
                 new Vector3(75.2f, -130.25f, -87.5f),
                 new Vector3(725.1f, 1040, -1350),
@@ -71,11 +71,20 @@ public static class Validate
                 new Vector3(-94000, 104750, -98500),
                 Vector3.zero })
             {
+                // Compare both a moving pair and a settled pair. The directional
+                // light filter depends on the previous pose even with TAA off.
+                Vector3 previous = cam.transform.position;
                 cam.transform.position = start + offset;
-                var moving = Capture();
+                var moving = Capture(inFlight: true);
+                var settled = Capture(inFlight: true);
+                cam.transform.position = previous;
+                RenderPipeline.SubmitRenderRequest(cam, request);
+                cam.transform.position = start + offset;
                 profile.Refresh();
-                maxSlabError = Mathf.Max(maxSlabError, Difference(moving, Capture()));
+                maxFlightError = Mathf.Max(maxFlightError, Difference(moving, Capture(inFlight: true)));
+                maxSlabError = Mathf.Max(maxSlabError, Difference(settled, Capture(inFlight: true)));
             }
+            Check("moving slabs vs full", maxFlightError);
             Check("slabs vs full", maxSlabError);
             Check("return", Difference(initial, Capture()));
 
@@ -205,9 +214,12 @@ public static class Validate
             Object.DestroyImmediate(profile);
         }
 
-        byte[] Capture(int save = -1, Camera source = null)
+        byte[] Capture(int save = -1, Camera source = null, bool inFlight = false)
         {
-            RenderPipeline.SubmitRenderRequest(source ? source : cam, request);
+            // Give static comparisons the same incoming velocity at both visits.
+            var view = source ? source : cam;
+            if (!inFlight) RenderPipeline.SubmitRenderRequest(view, request);
+            RenderPipeline.SubmitRenderRequest(view, request);
             var original = RenderTexture.active;
             try
             {

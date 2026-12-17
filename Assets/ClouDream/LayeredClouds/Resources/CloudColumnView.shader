@@ -82,17 +82,27 @@ Shader "Hidden/ClouDream/Column"
         return d;
     }
 
+    // The 0.83 km puffs and 0.31 km shoulders shared by every tier, including
+    // the light gradients. Unchanged within 10 km. Farther out the shoulders
+    // only render as grain and pitted erosion, so they taper and the lit lobes
+    // stay connected. Symmetric, so mean edges, windows and rims stay put.
+    float Erosion(float billow, float shoulder, float t)
+    {
+        return .70 * billow + .31 * (1 - .4 * smoothstep(10, 31, t)) * shoulder;
+    }
+
     float Sculpt(float3 p, float t, float d)
     {
         float4 billow = Brush(p * .15);
         float3 q = p + billow.yzw * .21;
         float4 w = Brush(q.zxy * .398);
-        d += _BoundsKm.w * (.70 * billow.x + .31 * w.x);
+        d += _BoundsKm.w * Erosion(billow.x, w.x, t);
         float3 r = q + w.yzw * .05;
         float b = Brush(r.yzx * 1.05).x;
         // Retire each small octave smoothly before it breaks up during flight.
-        // The 18 m billows disappear sooner than the 46 m shoulders.
-        float relief = (.112 - .043 * smoothstep(3,18,t)) * b;
+        // The 18 m billows disappear sooner than the 46 m shoulders. The 120 m
+        // relief halves by 31 km, where the far tier has none.
+        float relief = (.112 - .043 * smoothstep(3,18,t)) * (1 - .5 * smoothstep(10,31,t)) * b;
         [branch] if (t < 14)
             relief += .042 * Brush(r * 2.73).x * (1 - smoothstep(3,14,t));
         [branch] if (t < 6)
@@ -112,7 +122,7 @@ Shader "Hidden/ClouDream/Column"
         float t = length(p - _ColumnEye.xyz);
         float4 billow = Brush(p * .15);
         float3 q = p + billow.yzw * .21;
-        return Macro(p,t) + _BoundsKm.w * (.70 * billow.x + .31 * Brush(q.zxy * .398).x);
+        return Macro(p,t) + _BoundsKm.w * Erosion(billow.x, Brush(q.zxy * .398).x, t);
     }
 
     float3 Gradient(float3 p, float w, bool full)
@@ -239,7 +249,8 @@ Shader "Hidden/ClouDream/Column"
         float4 billow = Brush(p * .15);
         float3 q = p + billow.yzw * .21;
         float d = Geography(p, _UltraField.SampleLevel(sampler_Brush, p / _GridKm.z, 0));
-        return d + _BoundsKm.w * (.70 * billow.x + .31 * Brush(q.zxy * .398).x);
+        float t = length(p - _ColumnEye.xyz);
+        return d + _BoundsKm.w * Erosion(billow.x, Brush(q.zxy * .398).x, t);
     }
 
     // The shell lighting of the near tier with fewer, wider taps.
@@ -269,6 +280,51 @@ Shader "Hidden/ClouDream/Column"
             + .072 * (1 - abs(dot(n, ray))) * saturate(facing + .36);
     }
 
+    // Running sums of the far ray. Light is gathered into two crossfaded slots
+    // of fixed range (1.25 km) and shaded once per slot at its weighted centre,
+    // so it moves continuously instead of following the first sample.
+    struct FarSum
+    {
+        float tau, alpha, moment, keySum, keyW, slice;
+        float3 group, pending;
+    };
+
+    void FarLight(inout FarSum s, float3 eye, float3 ray, float3 g, float miss)
+    {
+        // Skipped lighting is renormalised, not counted as black.
+        [branch] if (g.z * miss > .001)
+        {
+            s.keySum += g.z * FarKey(eye + ray * (g.x / g.z), ray, g.y / g.z);
+            s.keyW += g.z;
+        }
+    }
+
+    // Extinction (per km) varies linearly over [from, to], so opacity and depth
+    // stay continuous whatever the phase of the samples.
+    void FarSegment(inout FarSum s, float from, float to, float s0, float s1, float d,
+        float3 eye, float3 ray, float blend, float miss)
+    {
+        float weight = s.tau * (1 - exp2(-.5 * (s0 + s1) * max(0, to - from)));
+        float tm = .5 * (from + to);
+        float vis = weight * blend * (1 - smoothstep(_FarReach - 12, _FarReach, tm));
+        float slot = tm * .8;
+        float k = floor(slot);
+        // Shade the slots this segment has left (at most the last two).
+        [loop] for (int j = 0; j < 2 && k != s.slice; j++)
+        {
+            FarLight(s, eye, ray, s.group, miss);
+            s.group = s.pending;
+            s.pending = 0;
+            s.slice = j == 0 && k > s.slice + 1 ? s.slice + 1 : k;
+        }
+        float3 m = float3(tm, d, 1) * vis;
+        s.group += m * (1 - frac(slot));
+        s.pending += m * frac(slot);
+        s.alpha += vis;
+        s.moment += vis * tm;
+        s.tau -= weight;
+    }
+
     // near: the detailed march, already faded per sample. Its remaining
     // visibility (1 - near.y) includes the foreground and is all this tier may
     // fill, so a volume both tiers see is counted once. The crossfade and the
@@ -282,53 +338,88 @@ Shader "Hidden/ClouDream/Column"
         // An upward ray leaves this tier's medium at the ceiling.
         if (ray.y > 0) end = min(end, (_FarCeiling - eye.y) / ray.y);
         float miss = 1 - near.y, stop = cutoff / miss, blend = FarBlend();
-        float tau = 1, keySum = 0, keyW = 0, alpha = 0, moment = 0;
-        float clearT = t, hitT = end;
+        FarSum s = (FarSum)0;
+        s.tau = 1;
+        s.slice = -1;
         const float soft = .25;
-        [loop] for (int i = 0; i < 96 && t < end && tau > stop; i++)
+        // clear*: last sample in open air. last*: last sample inside the shell,
+        // with its extinction; lastT < 0 while the ray is in open air. Inside
+        // the shell the final sample lands exactly on the scene, layer exit,
+        // ceiling or reach.
+        float clearT = t, clearD = soft, hitT = end;
+        float lastT = -1, lastD = 0, lastS = 0;
+        [loop] for (int i = 0; i < 160 && s.tau > stop && (t < end || (lastT >= 0 && lastT < end)); i++)
         {
             float3 p = eye + t * ray;
             // The tier covers the district's cloud layer up to a world altitude.
             if (p.y > _FarCeiling && ray.y >= 0) break;
             float d = max(FarShape(p), p.y - _FarCeiling);
-            if (d > soft)
+            bool open = d > soft;
+            // Fast in open air, a fraction of a 0.31 km cell near a surface.
+            float skip = clamp((d - soft) * .5, .06 + .003 * t, 4);
+            if (lastT < 0)
             {
-                clearT = t;
-                // The coarse grid needs no step finer than a third of its voxel.
-                t = min(hitT, t + clamp((d - soft) * .5, .15 + .008 * t, 4));
-                continue;
+                if (open)
+                {
+                    clearT = t;
+                    clearD = d;
+                    t = min(hitT, t + skip);
+                    continue;
+                }
+                if (t - clearT > .04 + .002 * t)
+                {
+                    // Bracket the entry more closely than the finest step.
+                    hitT = t;
+                    t = .5 * (clearT + t);
+                    continue;
+                }
             }
-            if (t - clearT > .25)
+            float sigma = open ? 0 : 6.2 * smoothstep(0, 1, .5 - d * .5 / soft) * smoothstep(21, 31, t)
+                * (1 - smoothstep(_FarCeiling - 3, _FarCeiling, p.y));
+            float from = lastT, to = t, s0 = lastS, dm = .5 * (lastD + d), base = t;
+            if (lastT < 0)
             {
-                // Bracket the entry, as in the detailed march.
-                hitT = t;
-                t = .5 * (clearT + t);
+                // Anchor the entry where the field crosses the shell and step from
+                // there, so samples keep their phase on the surface during flight.
+                from = lerp(clearT, t, saturate((clearD - soft) / max(1e-4, clearD - d)));
+                s0 = 0;
+                dm = d;
+                base = from;
+            }
+            else if (open)
+            {
+                // Leaving the shell: end the segment where the field crosses it.
+                to = lerp(lastT, t, saturate((soft - lastD) / max(1e-4, d - lastD)));
+                dm = lastD;
+            }
+            FarSegment(s, from, to, s0, sigma, dm, eye, ray, blend, miss);
+            if (open)
+            {
+                lastT = -1;
+                clearT = t;
+                clearD = d;
+                t = min(hitT, t + skip);
                 continue;
             }
             hitT = end;
-            // The last step ends at the scene, layer exit, ceiling or reach.
-            float stride = min(end - t, .25 + .01 * t);
-            float density = smoothstep(0, 1, .5 - d * .5 / soft);
-            float thin = smoothstep(21, 31, t) * (1 - smoothstep(_FarCeiling - 3, _FarCeiling, p.y));
-            float weight = tau * (1 - exp2(-6.2 * density * stride * thin));
-            float vis = weight * blend * (1 - smoothstep(_FarReach - 12, _FarReach, t));
-            // Skipped lighting is renormalised, not counted as black.
-            [branch] if (vis * miss > .001)
-            {
-                keySum += vis * FarKey(p, ray, d);
-                keyW += vis;
-            }
-            alpha += vis;
-            moment += vis * t;
-            tau -= weight;
-            t += stride;
-            clearT = t;
+            lastT = t;
+            lastD = d;
+            lastS = sigma;
+            // Fine through the shell, coarser where the bank is uniformly dense.
+            float fine = .085 + .002 * t;
+            t = min(end, base + clamp(fine + .5 * (-d - soft), fine, .25 + .01 * t));
         }
-        float add = miss * alpha;
-        if (add < .0005 || keyW <= 0) return near;
+        // Shade the two open slots.
+        [loop] for (int j = 0; j < 2; j++)
+        {
+            FarLight(s, eye, ray, s.group, miss);
+            s.group = s.pending;
+        }
+        float add = miss * s.alpha;
+        if (add < .0005 || s.keyW <= 0) return near;
         float total = near.y + add;
-        return float4((near.x * near.y + keySum / keyW * add) / total, total,
-            (near.z * near.y + moment / alpha * add) / total, near.w);
+        return float4((near.x * near.y + s.keySum / s.keyW * add) / total, total,
+            (near.z * near.y + s.moment / s.alpha * add) / total, near.w);
     }
 
     // near: (key, visible alpha, range, scene) of the detailed tier, faded per

@@ -10,7 +10,7 @@ namespace ClouDream.LayeredClouds
         public static float Duration(int route) => route switch
         {
             Surf => 20,
-            Ascent => 96,
+            Ascent => 30,
             _ => 10
         };
 
@@ -34,16 +34,16 @@ namespace ClouDream.LayeredClouds
                 case 1: // 85 m/s ascent over a low deck.
                     c.transform.SetPositionAndRotation(new Vector3(37,144 + 850*u,0), Quaternion.Euler(4 + u*16, 48*u,0));
                     break;
-                case 2: // Accelerated climb through both limits, turning continuously.
-                    c.transform.SetPositionAndRotation(new Vector3(1300,-5500 + 132000*u,-2450),
+                case 2: // Accelerated climb through both limits, turning continuously. Ends just above the crowns.
+                    c.transform.SetPositionAndRotation(new Vector3(1300,-5500 + 37000*u,-2450),
                         Quaternion.Euler(Mathf.Lerp(-38,52,u),u*720,0));
                     break;
-                case 3: // Fly below the high canopy while looking toward the light.
-                    c.transform.SetPositionAndRotation(new Vector3(1300 + 2600*u, 77000 - 1000*u,-2450),
+                case 3: // Fly under the towering cumuli while looking toward the light.
+                    c.transform.SetPositionAndRotation(new Vector3(1300 + 2600*u, 17000 - 1000*u,-2450),
                         Quaternion.Euler(-12 + 24*u, 72 + 45*u,0));
                     break;
-                case 4: // Slow orbit near the highest banks.
-                    c.transform.SetPositionAndRotation(new Vector3(1300 + 300*u,110000,-2450),
+                case 4: // Slow orbit near the highest crowns.
+                    c.transform.SetPositionAndRotation(new Vector3(1300 + 300*u,24500,-2450),
                         Quaternion.Euler(25,32 + 120*u,0));
                     break;
                 case Surf: // Bank to follow the wall after emerging from the mist.
@@ -61,19 +61,19 @@ namespace ClouDream.LayeredClouds
                     c.transform.SetPositionAndRotation(new Vector3(x,y,z),
                         Quaternion.Euler(pitch, yaw, -7*Mathf.Sin(Mathf.PI*bank)));
                     break;
-                case Core: // Traverse a thunderhead, including a dense central stretch.
-                    c.transform.SetPositionAndRotation(new Vector3(-1275 + 3000*u, 26925, -4350),
+                case Core: // Traverse a cumulus of the middle tier, including a dense central stretch.
+                    c.transform.SetPositionAndRotation(new Vector3(-7300 + 3000*u, 12125, -3800),
                         Quaternion.Euler(6 - 15*Mathf.Sin(3.14f*u), 90, 0));
                     break;
-                case Ascent: // A continuous, uncut climb from the sea to above the crown.
-                    float angle = 120 + 44*Mathf.Sin(4.6f*u) + 49*u;
-                    float radius = 11200 + 1500*Mathf.Sin(12.5f*u);
-                    var eye = new Vector3(6400 - radius*Mathf.Sin(angle*Mathf.Deg2Rad),
-                        Mathf.Lerp(750, 126500, u), -7500 - radius*Mathf.Cos(angle*Mathf.Deg2Rad));
-                    float tilt = Mathf.SmoothStep(-13, 7, u) - 12*Mathf.Sin(u*12)
-                        + 18*Mathf.SmoothStep(0, 1, (u-.87f)/.13f);
-                    c.transform.SetPositionAndRotation(eye, Quaternion.Euler(tilt,
-                        angle + 8*Mathf.Sin(u*17), -4*Mathf.Sin(u*9)*Mathf.Clamp01((1-u)*12)));
+                case Ascent: // A continuous, uncut climb from the sea through every tier. The last
+                             // seconds tip down to overlook the clouds just above the crowns.
+                    float v = Mathf.SmoothStep(0, 1, u), arc = Mathf.Sin(Mathf.PI*u);
+                    c.transform.SetPositionAndRotation(
+                        new Vector3(3700 - 9900*v, 750 + 30750*u, 2400 + 3000*arc),
+                        Quaternion.Euler(
+                            -14 + 25*v + 10*Mathf.Sin(u*12) + 40*Mathf.SmoothStep(0, 1, (u-.8f)/.2f),
+                            235 + 69*Mathf.SmoothStep(0, 1, (u-.35f)/.34f) - 10*arc,
+                            -3*Mathf.Sin(u*2*Mathf.PI)));
                     break;
                 default: throw new ArgumentOutOfRangeException(nameof(route));
             }

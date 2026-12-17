@@ -15,7 +15,8 @@ namespace ClouDream.LayeredClouds
         {
             public string name;
             public float altitudeKm;
-            [Range(0, 1)] public float coverage, towers, shelves;
+            [Range(0, 1), Tooltip("Coverage sets how many weather groups form a cloud, towers how tall the cumuli grow and shelves how broad they spread.")]
+            public float coverage, towers, shelves;
             public Biome(string name, float km, float coverage, float towers, float shelves)
             {
                 this.name = name;
@@ -35,28 +36,28 @@ namespace ClouDream.LayeredClouds
             public Vector3 centreKm;
             [Tooltip("Horizontal and vertical radii. A zero radius disables the region.")]
             public Vector3 radiiKm;
-            [Range(0, 1)] public float coverage, towers, shelves;
-            [Tooltip("Expand or erode the banks at the core of this region, in kilometres.")]
+            [Range(0, 1), Tooltip("Blended over the altitude keys toward the core. Evaluated once at the centre of each weather group, so a group keeps one shape.")]
+            public float coverage, towers, shelves;
+            [Tooltip("Expand or erode every cloud surface inside this region, in kilometres. Blended per voxel.")]
             [Range(-3, 3)] public float expansionKm;
         }
 
         public const int MaxBiomes = 16, MaxRegions = 8;
         public int seed = 723;
-        [Tooltip("World altitude limits in kilometres. One Unity unit is one metre.")]
-        public Vector2 limitsKm = new(-4, 124);
-        [Tooltip("Fraction of weather cells with deep, connected cloud fronts. Zero leaves local banks and updrafts.")]
+        [Tooltip("World altitude limits in kilometres. One Unity unit is one metre. The ground deck floats about 2 km above the lower limit " +
+                 "and the cumuli roll away over the last 7 km below the upper limit.")]
+        public Vector2 limitsKm = new(-4, 30);
+        [Tooltip("How often a weather group links two or three cumuli into a short range. Zero leaves single clouds.")]
         [Range(0, 1)] public float connectedFronts = .82f;
-        [Tooltip("Add up to 16 altitude keys. The field blends them across warped weather fronts.")]
+        [Tooltip("Add up to 16 altitude keys. Each weather group reads them once near its base, so the low, middle and high cumuli keep their own character.")]
         public Biome[] biomes =
         {
-            new("Island sea", 0, .47f, .65f, .12f),
-            new("Open channels", 9, .26f, .54f, .06f),
-            new("Thunderheads", 29, .65f, .95f, .1f),
-            new("Wind shelves", 45, .41f, .18f, .91f),
-            new("Blue gulf", 57, .21f, .42f, .05f),
-            new("Citadels", 77, .63f, 1f, .28f),
-            new("Streamers", 99, .44f, .28f, .82f),
-            new("Crown", 119, .48f, .68f, .22f)
+            new("Low sea", 0, .3f, .3f, .6f),
+            new("Fair cumulus", 8, .42f, .45f, .35f),
+            new("Cumulus field", 13, .56f, .7f, .15f),
+            new("Towering cumulus", 18, .48f, .92f, .08f),
+            new("Thin crowns", 24, .2f, .5f, .3f),
+            new("Clear sky", 30, .05f, .3f, .2f)
         };
         [Tooltip("Local weather overrides. Up to eight ellipsoids, blended in list order.")]
         public Region[] regions = Array.Empty<Region>();
@@ -141,14 +142,14 @@ namespace ClouDream.LayeredClouds
             (Vector3 position, float pitch, float yaw) = index switch
             {
                 1 => (new Vector3(37, 144, 0), 4, 0),
-                2 => (new Vector3(37, 4400, 0), 6, 7),
-                3 => (new Vector3(1300, 16300, -2450), 27, 329),
-                4 => (new Vector3(1300, 34500, -2450), -12, 63),
-                5 => (new Vector3(1300, 55200, -2450), -12, 157),
-                6 => (new Vector3(1300, 77000, -2450), 15, 251),
-                7 => (new Vector3(1300, 110000, -2450), 27, 32),
-                8 => (new Vector3(1300, 126000, -2450), 53, 126),
-                _ => (new Vector3(-500, 4300, 2400), 7, 82)
+                2 => (new Vector3(5000, 4400, 3400), 6, 240),
+                3 => (new Vector3(1300, 8300, -2450), -15, 290),
+                4 => (new Vector3(6200, 12000, -2450), 5, 274),
+                5 => (new Vector3(1300, 16000, -2450), 8, 40),
+                6 => (new Vector3(1300, 20000, -2450), 14, 60),
+                7 => (new Vector3(1300, 24000, -2450), 12, 302),
+                8 => (new Vector3(1300, 31500, -2450), 48, 45),
+                _ => (new Vector3(-250, 4300, 2400), 7, 82)
             };
             camera.transform.SetPositionAndRotation(position, Quaternion.Euler(pitch, yaw, 0));
             camera.fieldOfView = index == 1 ? 38.45f : 58;

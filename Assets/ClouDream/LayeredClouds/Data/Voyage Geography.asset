@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LayeredClouds.CloudGeographyProfile
   seed: 723
   minKm: {x: 66, y: 4, z: -20}
-  maxKm: {x: 176, y: 56, z: 78}
+  maxKm: {x: 176, y: 32, z: 78}
   voxelKm: 0.45
   verticalVoxelKm: 0.65
   farReachKm: 60
@@ -34,7 +34,7 @@ MonoBehaviour:
     - {x: 114, y: 54}
     halfWidthKm: {x: 3.8, y: 6.5}
     floorCeilingKm: {x: 5.8, y: 21.5}
-    flanksKm: {x: 2.6, y: 1.6, z: 10.5, w: 15.5}
+    flanksKm: {x: 7, y: 1.2, z: 12.5, w: 18}
     broken: 0.3
     wobbleKm: 0.6
     endFadeKm: 0
@@ -49,7 +49,7 @@ MonoBehaviour:
     - {x: 91.6, y: 13.1}
     halfWidthKm: {x: 1.2, y: 1.8}
     floorCeilingKm: {x: 5.8, y: 26}
-    flanksKm: {x: 2.6, y: 1.6, z: 12.2, w: 14.5}
+    flanksKm: {x: 4.6, y: 0.6, z: 11.5, w: 15}
     broken: 0
     wobbleKm: 0.3
     endFadeKm: 2.5
@@ -62,7 +62,7 @@ MonoBehaviour:
     radiiKm: {x: 22, y: 60, z: 30}
     yawDegrees: 58.6
     featherKm: 4
-    floorCeilingKm: {x: 8.3, y: 44}
+    floorCeilingKm: {x: 8.3, y: 16.5}
     cellKm: 0
     sizeKm: {x: 0, y: 0}
     crownKm: {x: 0, y: 0}
@@ -100,29 +100,29 @@ MonoBehaviour:
     clearMasses: 1
   - name: Southern mountains
     kind: 2
-    centreKm: {x: 96, y: 16, z: -3}
-    radiiKm: {x: 8, y: 16, z: 7}
-    yawDegrees: 0
+    centreKm: {x: 96, y: 16, z: -4.5}
+    radiiKm: {x: 9, y: 16, z: 7}
+    yawDegrees: 80
     featherKm: 3
-    floorCeilingKm: {x: 0, y: 0}
-    cellKm: 0
-    sizeKm: {x: 0, y: 0}
-    crownKm: {x: 0, y: 0}
-    density: 0
+    floorCeilingKm: {x: 8.6, y: 21.8}
+    cellKm: 7
+    sizeKm: {x: 3, y: 5}
+    crownKm: {x: 12.4, y: 0}
+    density: 0.35
     gapDegrees: 0
     saddleDegrees: 0
     clearMasses: 0
   - name: Eastern mountains
     kind: 2
     centreKm: {x: 161, y: 16, z: 2}
-    radiiKm: {x: 8, y: 16, z: 8}
-    yawDegrees: 0
+    radiiKm: {x: 9, y: 16, z: 7}
+    yawDegrees: -25
     featherKm: 3
-    floorCeilingKm: {x: 0, y: 0}
-    cellKm: 0
-    sizeKm: {x: 0, y: 0}
-    crownKm: {x: 0, y: 0}
-    density: 0
+    floorCeilingKm: {x: 8.8, y: 20.2}
+    cellKm: 6
+    sizeKm: {x: 3, y: 5}
+    crownKm: {x: 12, y: 0}
+    density: 0.7
     gapDegrees: 0
     saddleDegrees: 0
     clearMasses: 0
@@ -133,9 +133,9 @@ MonoBehaviour:
     yawDegrees: -121.5
     featherKm: 2
     floorCeilingKm: {x: 6.6, y: 15}
-    cellKm: 2.6
-    sizeKm: {x: 0.9, y: 1.6}
-    crownKm: {x: 12.5, y: 15.5}
+    cellKm: 6.5
+    sizeKm: {x: 3.4, y: 5}
+    crownKm: {x: 10.8, y: 13.2}
     density: 0.12
     gapDegrees: 42
     saddleDegrees: 72
@@ -149,7 +149,7 @@ MonoBehaviour:
     floorCeilingKm: {x: 0, y: 0}
     cellKm: 8
     sizeKm: {x: 1.6, y: 2}
-    crownKm: {x: 19.5, y: 24}
+    crownKm: {x: 19.5, y: 23}
     density: 0.33
     gapDegrees: 0
     saddleDegrees: 0
@@ -160,7 +160,7 @@ MonoBehaviour:
     radiiKm: {x: 8, y: 60, z: 14}
     yawDegrees: 0
     featherKm: 3
-    floorCeilingKm: {x: 8.4, y: 40}
+    floorCeilingKm: {x: 8.4, y: 18}
     cellKm: 0
     sizeKm: {x: 0, y: 0}
     crownKm: {x: 0, y: 0}
@@ -174,7 +174,7 @@ MonoBehaviour:
     radiiKm: {x: 15, y: 60, z: 6.5}
     yawDegrees: 0
     featherKm: 2.5
-    floorCeilingKm: {x: 14.5, y: 40}
+    floorCeilingKm: {x: 14.5, y: 22}
     cellKm: 0
     sizeKm: {x: 0, y: 0}
     crownKm: {x: 0, y: 0}

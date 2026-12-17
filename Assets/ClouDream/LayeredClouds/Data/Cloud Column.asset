@@ -13,49 +13,39 @@ MonoBehaviour:
   m_Name: Cloud Column
   m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LayeredClouds.CloudColumnProfile
   seed: 723
-  limitsKm: {x: -4, y: 124}
+  limitsKm: {x: -4, y: 30}
   connectedFronts: 0.82
   biomes:
-  - name: Island sea
+  - name: Low sea
     altitudeKm: 0
-    coverage: 0.47
-    towers: 0.65
-    shelves: 0.12
-  - name: Open channels
-    altitudeKm: 9
-    coverage: 0.26
-    towers: 0.54
-    shelves: 0.06
-  - name: Thunderheads
-    altitudeKm: 29
-    coverage: 0.65
-    towers: 0.95
-    shelves: 0.1
-  - name: Wind shelves
-    altitudeKm: 45
-    coverage: 0.41
-    towers: 0.18
-    shelves: 0.91
-  - name: Blue gulf
-    altitudeKm: 57
-    coverage: 0.21
-    towers: 0.42
-    shelves: 0.05
-  - name: Citadels
-    altitudeKm: 77
-    coverage: 0.63
-    towers: 1
-    shelves: 0.28
-  - name: Streamers
-    altitudeKm: 99
-    coverage: 0.44
-    towers: 0.28
-    shelves: 0.82
-  - name: Crown
-    altitudeKm: 119
+    coverage: 0.3
+    towers: 0.3
+    shelves: 0.6
+  - name: Fair cumulus
+    altitudeKm: 8
+    coverage: 0.42
+    towers: 0.45
+    shelves: 0.35
+  - name: Cumulus field
+    altitudeKm: 13
+    coverage: 0.56
+    towers: 0.7
+    shelves: 0.15
+  - name: Towering cumulus
+    altitudeKm: 18
     coverage: 0.48
-    towers: 0.68
-    shelves: 0.22
+    towers: 0.92
+    shelves: 0.08
+  - name: Thin crowns
+    altitudeKm: 24
+    coverage: 0.2
+    towers: 0.5
+    shelves: 0.3
+  - name: Clear sky
+    altitudeKm: 30
+    coverage: 0.05
+    towers: 0.3
+    shelves: 0.2
   regions: []
   geography: {fileID: 11400000, guid: a8bff28904e63d342917b8b8e35ca525, type: 2}
   relief: 1

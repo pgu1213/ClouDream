@@ -1,5 +1,5 @@
 // All spatial inputs are in km. Only the small billow brush tiles. Weather,
-// thermals and the positions of the banks use signed world lattice coordinates.
+// thermals and the positions of the cumuli use signed world lattice coordinates.
 #pragma kernel MakeBrush
 #pragma kernel MakeField
 
@@ -11,7 +11,7 @@ float4 _Region, _Span; // absolute first voxel, spacing / update size, volume si
 float4 _Biomes[16];
 float4 _Centres[8], _InverseRadii[8], _LocalWeather[8];
 float4 _BoundsKm;
-float _FrontCoverage;
+float _FrontCoverage; // how often a weather group links two or three cumuli
 int _Seed, _BiomeCount, _RegionCount;
 
 uint Hash(uint3 cell)
@@ -41,6 +41,28 @@ float Noise(float3 p, uint mask)
 float Weather(float3 p)
 {
     return Noise(p + float3(.31, .65, .27), 0xffffffffu);
+}
+
+float4 Unpack(uint h)
+{
+    return float4(h & 255, (h >> 8) & 255, (h >> 16) & 255, h >> 24) / 255;
+}
+
+float SmoothMax(float a, float b, float k)
+{
+    float h = saturate(.5 + .5 * (a - b) / k);
+    return lerp(b, a, h) + k * h * (1 - h);
+}
+
+float SmoothMin(float a, float b, float k)
+{
+    return -SmoothMax(-a, -b, k);
+}
+
+// Scaled by the smallest radius, so it never overestimates the distance.
+float Ellipsoid(float3 v, float3 radii)
+{
+    return (length(v / radii) - 1) * min(radii.x, min(radii.y, radii.z));
 }
 
 [numthreads(4,4,4)]
@@ -77,91 +99,96 @@ float3 BiomeAt(float y)
     return a.yzw;
 }
 
-// Distance to a family of tilted updrafts. Evaluate neighbours on both
-// sides of the sample. Each centre is jittered, never snapped to its cell.
-float Formations(float3 p, float3 spacing, float3 biome, float wet, float bank)
+// One floating cumulus. v is relative to the centre of its belly, w is the half
+// width and h the height in km. A broad, shallow body with a level belly carries
+// billow lobes that step inward and upward, turning around the cloud, toward an
+// off-centre rounded crown. Low lobes are flat, high lobes are domes.
+float Cumulus(float3 v, float w, float h, uint seed)
 {
-    float3 coord = p / spacing;
-    int3 lower = (int3)floor(coord);
-    float best = 6;
-    [unroll] for (uint k = 0; k < 8; ++k)
+    float3 box = abs(v - float3(0, .6 * h, 0)) - float3(1.3 * w, .6 * h + .4, 1.3 * w);
+    float bound = length(max(box, 0));
+    if (bound > 2) return bound;
+    float4 r = Unpack(Hash(uint3(seed, 51, 7)));
+    float2 crown = float2(cos(6.283 * r.x), sin(6.283 * r.x)) * w * (.15 + .25 * r.y);
+    float d = Ellipsoid(v - float3(0, .29 * h, 0), float3(w, .34 * h, w * (.72 + .28 * r.z)));
+    [loop] for (uint i = 0; i < 5; i++)
     {
-        int3 cell = lower + int3(k & 1, (k >> 1) & 1, k >> 2);
-        uint bits = Hash((uint3)cell);
-        float4 rnd = float4(bits & 255, (bits >> 8) & 255, (bits >> 16) & 255, bits >> 24) / 255;
-        uint bits2 = Hash((uint3)cell + 159);
-        float4 r = float4(bits2 & 255, (bits2 >> 8) & 255, (bits2 >> 16) & 255, bits2 >> 24) / 255;
-        float3 q = coord - cell - .40 * (rnd.xyz - .5);
-        float size = lerp(.115,.30,r.x);
-        float flat = saturate(bank + biome.z * .93 + (r.w-.5)*.55);
-        float3 radii = float3(size, lerp(.105 + biome.y * (.16 + .19*r.y), .045 + .065*r.y, flat),
-                              size * (.63 + .53*r.z));
-        radii.x += flat * .095;
-        q.x += clamp(q.y, -.32,.32) * (r.z-.45)*.52;
-        // A narrower, off-centre summit rises out of a broader skirt.
-        float top = smoothstep(-.26,.35,q.y);
-        radii.xz *= 1.05 - .26 * top;
-        float3 v = q/radii;
-        float d = (length(v)-1) * min(radii.x*spacing.x,radii.y*spacing.y);
-        // Satellites share a root but split the silhouette into steps.
-        float3 arm = float3(r.z-.5,0,r.w-.5);
-        arm *= rsqrt(.002 + dot(arm,arm));
-        float3 side = float3(-arm.z,0,arm.x);
-        float shoulder = min(size * spacing.x, radii.y * spacing.y);
-        float3 u = v - arm * (.66 + .43*r.y);
-        u.y += .28;
-        d = min(d,(length(u * float3(1,1.32,1)) - (.63 + .23*r.w)) * shoulder);
-        u = v + arm * (.88 + .39*r.z) - side*.32;
-        u.y += .42;
-        d = min(d,(length(u * float3(1,1.74,1)) - (.58 + .35*r.y)) * shoulder);
-        u = v + side * .69 + arm * .16;
-        u.y -= r.w * .73 - .23;
-        d = min(d,(length(u * float3(1,1.19,1)) - .67) * shoulder);
-        float gate = rnd.w - (biome.x + .025 + wet);
-        d += max(0,gate) * 8;
-        // Compact support: a ninth neighbour cannot appear at the cell seam.
-        float3 margin = (1-abs(coord - cell))*spacing;
-        d = max(d, 1.5 - min(margin.x,min(margin.y,margin.z)));
-        best = min(best,d);
+        float4 s = Unpack(Hash(uint3(seed, i, 43)));
+        float t = (i + .3 + .4 * s.x) / 5;
+        float a = 6.283 * (r.w + .382 * i);
+        float rad = w * (.56 - .31 * t) * (.82 + .3 * s.y);
+        float2 c = lerp(float2(cos(a), sin(a)) * w * (.5 - .2 * t), crown, t * t);
+        float3 o = float3(c.x, h * (.26 + .52 * t), c.y);
+        d = SmoothMin(d, Ellipsoid(v - o, float3(rad, min(rad * (.75 + .2 * s.z), .42 * h), rad)), .3 * rad);
+    }
+    // Blend to the same bound the early out returns, without flattening the interior.
+    d = SmoothMax(d, -v.y, min(.65, .22 * h));
+    return lerp(d, bound, smoothstep(.5, 2, bound));
+}
+
+// Weather cumuli: a sparse lattice of groups of one to three linked clouds that
+// float above the sea. The tallest member sits a tier higher, so large groups
+// read as ranges of medium clouds. Four neighbours with compact support; every
+// group fits inside its support, so none is clipped at a seam.
+float Cumuli(float2 xz, float y, int band)
+{
+    float size = band == 0 ? 17 : 14;
+    int key = _Seed + band * 1931;
+    float2 coord = xz / size;
+    int2 lower = (int2)floor(coord);
+    float best = 6;
+    [loop] for (int k = 0; k < 4; k++)
+    {
+        int2 cell = lower + int2(k & 1, k >> 1);
+        float4 r = Unpack(Hash(uint3(cell.x, key + 404, cell.y)));
+        float4 s = Unpack(Hash(uint3(cell.x, key + 405, cell.y)));
+        float2 centre = (cell + .36 * (r.xy - .5)) * size;
+        // Regional weather shifts the band and the character across the world.
+        float local = Weather(float3(centre * .045, 3.3));
+        float base = band == 0 ? lerp(8.2, 13.2, s.x) + 1.4 * local :
+                     (band < 0 ? 2.3 : 18.5) + 4 * s.x + local;
+        // Reject high/low slabs before sampling biome keys and region overrides.
+        float dy = y - base;
+        float verticalBound = max(-dy - .5, dy - (band == 0 ? 10.1 : 7.6));
+        if (verticalBound > 2 && _RegionCount == 0) { best = min(best, verticalBound); continue; }
+        float3 biome = BiomeAt(base + (band == 0 ? 3 : 2));
+        // Sample overrides at the anchor. Every voxel of a group must agree on its shape.
+        [loop] for (int i = 0; i < _RegionCount; i++)
+        {
+            float3 delta = (float3(centre.x, base + 1.5, centre.y) - _Centres[i].xyz) * _InverseRadii[i].xyz;
+            biome = lerp(biome, _LocalWeather[i].xyz, 1 - smoothstep(.16, 1, dot(delta,delta)));
+        }
+        if (r.w >= saturate(biome.x * (1.2 + .5 * local))) continue;
+        float2 margin = (1 - abs(coord - cell)) * size;
+        float support = 1.5 - min(margin.x, margin.y);
+        float height = lerp(2.3, 5.6, s.y * (.35 + .65 * biome.y)) * (band == 0 ? 1 : .74);
+        float width = min(band == 0 ? 4.6 : 3.7, height * lerp(1, 1.6, s.z) * (1 + .25 * biome.z));
+        int count = 1 + (s.w < _FrontCoverage * .55 ? 1 : 0) + (s.w < _FrontCoverage * .25 ? 1 : 0);
+        float2 rel = xz - centre;
+        // Include the .3-width lateral jitter as well as the axial offset.
+        float reach = count == 1 ? 1.6 : (count == 2 ? 1.94 : 2.45);
+        float2 box = float2(length(rel) - width * reach,
+                            abs(y - base - .85 * height) - .85 * height - .5);
+        float bound = length(max(box, 0));
+        if (bound > 2) { best = min(best, max(bound, support)); continue; }
+        float2 axis = float2(cos(6.283 * r.z), sin(6.283 * r.z));
+        int lead = (int)(frac(r.w * 7.31) * count);
+        float group = 8;
+        [loop] for (int j = 0; j < count; j++)
+        {
+            float4 m = Unpack(Hash(uint3(cell.x + 8192, key + 406 + j, cell.y)));
+            bool top = j == lead;
+            float hj = height * (top ? 1.2 : .6 + .3 * m.x);
+            float wj = width * (top ? 1 : .7 + .2 * m.z);
+            float2 d = rel - axis * ((j - .5 * (count - 1)) * 1.1 * width)
+                           - float2(-axis.y, axis.x) * ((m.w - .5) * .6 * width);
+            float3 v = float3(d.x, y - base - (top ? .2 * height : .3 * (m.y - .5)), d.y);
+            group = SmoothMin(group, Cumulus(v, wj, hj, Hash(uint3(cell.x, cell.y + 977 * j, key))), .6);
+        }
+        group = lerp(group, bound, smoothstep(.5, 2, bound));
+        best = min(best, max(group, support));
     }
     return best;
-}
-
-// A long-lived front links short-lived updrafts across the whole depth.
-// Independent knots steer the core at each altitude. The wings can separate
-// and rejoin it, so there is no extruded cross section or shared height map.
-float2 Knot(uint h)
-{
-    return float2(h & 65535, h >> 16) / 32767.5 - 1;
-}
-
-float FrontDistance(float3 p, float3 q, float3 biome, float weather, float crest, float small)
-{
-    const float size = 26.3;
-    int2 tile = (int2)floor(p.xz/size+.5);
-    float2 cell = p.xz - tile*size;
-    uint hash = Hash(uint3(tile.x, _Seed, tile.y));
-    float4 r = float4(hash & 255, (hash>>8)&255, (hash>>16)&255, hash>>24)/255;
-    if (r.w > _FrontCoverage || _FrontCoverage <= 0) return 6;
-    float s = p.y*.066 + r.z*3.1;
-    uint3 index = uint3(tile.x, (int)floor(s), tile.y);
-    float2 drift = lerp(Knot(Hash(index)), Knot(Hash(index+uint3(0,1,0))), smoothstep(0,1,frac(s)));
-    float2 rel = q.xz - tile*size - (r.xy-.5)*6 - drift*3.8;
-    // A unit length base prevents shear from flipping the fan through 180 degrees.
-    float2 axis = normalize(Knot(Hash(index.xzz+832)));
-    axis = normalize(axis + .45*drift.yx);
-    float2 uv = float2(dot(rel,axis),dot(rel,float2(-axis.y,axis.x)));
-    float humid = saturate(.22 + .44*biome.x + .43*weather + .34*crest + .21*small);
-    float radius = 1.38 + 1.36*humid + .32*biome.y;
-    float extent = 1.7 + 3.8*humid + 1.4*biome.z;
-    float spine = length(uv) - radius;
-    float shear = .28*(drift.x+drift.y) + .24*weather;
-    float2 wing = float2(max(0,abs(uv.x)-extent),uv.y - shear*uv.x - .74*crest);
-    float wall = length(wing) - (.46*radius + .38*biome.y + .68*small);
-    float tip = length(float2(uv.x-extent,uv.y-1.6-1.9*crest)*float2(.65,1))
-        - (.96+humid+1.28*small);
-    float bank = min(spine,min(wall,tip));
-    return bank + 6.0*smoothstep(9,13.1,max(abs(cell.x),abs(cell.y)));
 }
 
 float Field(float3 world)
@@ -169,43 +196,22 @@ float Field(float3 world)
     uint h = Hash(uint3(_Seed, 1741, 931));
     float3 p = world + float3(h & 1023, (h >> 10) & 1023, (h >> 20) & 1023) * .71;
     float weather = Weather(p * float3(.032,.046,.033));
-    float3 biome = BiomeAt(world.y + weather * 5.0);
     float expansion = 0;
     [loop] for (int i = 0; i < _RegionCount; i++)
     {
         float3 r = (world - _Centres[i].xyz) * _InverseRadii[i].xyz;
-        float weight = 1 - smoothstep(.16, 1, dot(r,r));
-        biome = lerp(biome, _LocalWeather[i].xyz, weight);
-        expansion = lerp(expansion, _LocalWeather[i].w, weight);
+        expansion = lerp(expansion, _LocalWeather[i].w, 1 - smoothstep(.16, 1, dot(r,r)));
     }
     float4 medium = _Brush.SampleLevel(sampler_Brush, p * .026, 0) - .5;
     float3 q = p + medium.yzw * float3(2.4,1.4,2.4);
     q.x += 1.3 * Weather(p.zxy * .10);
-    float body = Formations(q, float3(10.3,16,10.3), biome, weather*.4, 0);
-    float strata = Formations(q.zyx + 24, float3(6.7,8.6,6.7), biome,
-                              weather * .39 - .32, .75);
-    float distanceKm = min(body, strata);
     float small = Weather(q * float3(.38,.46,.38) - 3);
-    // Broad weather fronts bridge separate towers in humid regions.
-    float shelf = Weather(q * float3(.108,.30,.131) + 5.8);
-    float bridge = (.76 - .19 * biome.z - .46 * weather - shelf - small * .23) * 2.76;
-    distanceKm = min(distanceKm, bridge);
-    // Convective banks. A vertically warped weather front grows into long
-    // walls with overhanging shoulders. Dry gaps carry flight paths through
-    // the same feature from the base to the crown.
-    float level = world.y - _BoundsKm.x;
-    float regional = Weather(q.zxx * .051);
-    float rise = level - 6.6 + 2.0 * regional + 1.35 * weather;
-    float band = round(rise / 13.8);
-    float y = rise - 13.8 * band;
-    float front = Weather(float3(q.xz*.154, band*3.54+12.5));
-    float crest = Weather(q * float3(.245,.163,.245));
-    float lift = front * .85 + crest * .31 + small * .20 + .27*weather;
-    float height = 2.7 + 1.9 * biome.y + 1.3 * regional;
-    float vertical = abs(y+.53) / max(1.2,height);
-    float shore = (.55 - .4 * biome.x - lift + .44 * vertical*vertical) * 2.65;
-    distanceKm = min(distanceKm, max(shore,abs(y)-5.1));
-    distanceKm = min(distanceKm,FrontDistance(p,q,biome,weather,crest,small));
+    // Bellies stay level: the cumuli take only a little of the vertical warp.
+    float y = world.y + .5 * medium.z;
+    float distanceKm = 6;
+    [branch] if (y > 2 && y < 27) distanceKm = Cumuli(q.xz, y, 0);
+    [branch] if (y < 18 && y > -4) distanceKm = min(distanceKm, Cumuli(q.xz, y, -1));
+    [branch] if (y > 13 && y < 33) distanceKm = min(distanceKm, Cumuli(q.xz, y, 1));
     float seaY = _BoundsKm.x + 1.98 + .83 * Weather(p.xzz * .10) + .47 * small;
     float sea = max(abs(world.y - seaY) - .84, (weather - .31) * 2.7);
     distanceKm = min(sea, distanceKm) - expansion;
@@ -214,8 +220,8 @@ float Field(float3 world)
     // Roll the ends away before the top and bottom of the world.
     float headroom = _BoundsKm.y - world.y;
     float crown = saturate(1 - headroom / 7);
-    distanceKm += crown*crown * (3.9 - 1.52*regional - 1.28*crest - 1.14*shelf);
-    float edge = min(world.y - _BoundsKm.x, headroom - .92*(1-shelf));
+    distanceKm += crown * crown * (3.4 - 1.3 * small);
+    float edge = min(world.y - _BoundsKm.x, headroom - .5);
     return max(distanceKm, .7 - edge + .24 * small) + max(0, 1.2 - edge) * .7;
 }
 
@@ -246,27 +252,6 @@ float4 _GeoZone[GEO_ZONES * 5], _GeoHoles[GEO_HOLES];
 float4 _GeoSea, _GeoMin, _GeoStep, _GeoMax, _GeoDims;
 int _GeoSeed, _GeoHoleCount, _GeoZoneCount, _GeoTerraces;
 
-float4 Unpack(uint h)
-{
-    return float4(h & 255, (h >> 8) & 255, (h >> 16) & 255, h >> 24) / 255;
-}
-
-float SmoothMax(float a, float b, float k)
-{
-    float h = saturate(.5 + .5 * (a - b) / k);
-    return lerp(b, a, h) + k * h * (1 - h);
-}
-
-float SmoothMin(float a, float b, float k)
-{
-    return -SmoothMax(-a, -b, k);
-}
-
-float Ellipsoid(float3 v, float3 radii)
-{
-    return (length(v / radii) - 1) * min(radii.x, min(radii.y, radii.z));
-}
-
 // Arc length, signed lateral offset and half width at the nearest route point.
 float3 RouteFrame(int route, float2 p)
 {
@@ -289,102 +274,123 @@ float3 RouteFrame(int route, float2 p)
     return frame;
 }
 
-// A rounded column that narrows toward its crown.
-float Bank(float2 local, float y, float radius, float top, float base)
+// Overlapping cumulus banks on both sides of a route, kept outside its lane.
+// A canyon (style 1) roots them just above the sea and lowers them toward both
+// ends; a valley floats them higher with air beneath.
+float Banks(int route, float3 p)
 {
-    float u = saturate((y - base) / max(.1, top - base));
-    float2 q = float2(length(local) - radius * (1.12 - .5 * u * u), abs(y - .5 * (top + base)) - .5 * (top - base));
-    return length(max(q, 0)) + min(max(q.x, q.y), 0);
-}
-
-float Flanks(int route, float3 p, float3 frame)
-{
-    float4 f = _GeoFlank[route], info = _GeoRoute[route];
+    float4 f = _GeoFlank[route], info = _GeoRoute[route], style = _GeoStyle[route];
+    bool canyon = style.x > .5;
     float best = 8;
-    int k0 = (int)floor(frame.x / f.x);
+
     [unroll] for (int s = 0; s < 2; s++)
-    [loop] for (int k = k0 - 1; k <= k0 + 2; k++)
+    [loop] for (int k = 0; k * f.x < info.w; k++)
     {
         float side = s * 2 - 1;
         float4 r = Unpack(Hash(uint3(k + 4096, route * 2 + s, _GeoSeed)));
         float along = (k + .2 + .6 * r.x) * f.x;
         if (along < 0 || along > info.w) continue;
-        float radius = .7 + .8 * r.y;
-        float top = r.w < info.z ? lerp(info.x + 1.1, f.z, r.y * .6) : lerp(f.z, f.w, r.z);
-        float2 local = float2(frame.x - along, frame.y - side * (frame.z + f.y * (.6 + .8 * r.x)));
-        float d = Bank(local, p.y, radius, top, info.x - .6);
-        // A low shoulder steps the silhouette down toward the valley floor.
-        float2 shoulder = local - float2(.42 * f.x * (r.z - .5), -side * radius * .75);
-        d = min(d, Bank(shoulder, p.y, radius * .6, lerp(info.x + .9, top, .35), info.x - .6));
-        best = min(best, d);
+        float base = info.x + (canyon ? .5 + r.y : 1.8 + 2.4 * r.y);
+        float top = r.w < info.z ? lerp(base + 2.2, f.z, .5 * r.y) : lerp(f.z, f.w, r.z);
+        float ends = smoothstep(0, 1, saturate(min(along, info.w - along) / max(.1, style.y)));
+        float h = max(1.4, lerp(1.4, top - base, ends));
+        float w = min(1.5 * f.x, h * (canyon ? .85 + .3 * r.z : 1.1 + .5 * r.z));
+        // Place each cloud once along the spline. Projecting the sample onto
+        // the nearest segment would split a billow across bends and end caps.
+        int lo = route * GEO_SAMPLES, hi = lo + GEO_SAMPLES - 1;
+        [unroll] for (int j = 0; j < 5; j++)
+        {
+            int mid = (lo + hi) >> 1;
+            if (_GeoPath[mid].z < along) lo = mid;
+            else hi = mid;
+        }
+        float4 a = _GeoPath[lo], b = _GeoPath[hi];
+        float4 anchor = lerp(a, b, (along - a.z) / max(.001, b.z - a.z));
+        float2 normal = float2(a.y - b.y, b.x - a.x) / max(.001, b.z - a.z);
+        float lateral = anchor.w + f.y * (.3 + .6 * r.x) + 1.12 * w;
+        float2 centre = anchor.xy + normal * (side * lateral);
+        float3 v = p - float3(centre.x, base, centre.y);
+        best = min(best, Cumulus(v, w, h, Hash(uint3(k + 4096, route * 2 + s, _GeoSeed + 7))));
     }
     return best;
 }
 
-// Continuous canyon walls. The crown rolls along the route and sinks to the
-// floor at both ends, so the mouth and the far end open without a cap.
-float Walls(int route, float3 p, float3 frame, float inner)
-{
-    float4 f = _GeoFlank[route], info = _GeoRoute[route], style = _GeoStyle[route];
-    float side = frame.y < 0 ? -1 : 1;
-    float lump = Weather(float3(frame.x / f.x, side * 3.3 + route * 7.1, p.y * .15));
-    float crown = lerp(f.z, f.w, saturate(.5 + .6 * lump));
-    float ends = smoothstep(0, 1, saturate(min(frame.x, info.w - frame.x) / max(.1, style.y)));
-    float base = info.x - .6;
-    crown = lerp(base - .5, crown, ends);
-    float u = saturate((p.y - base) / max(.1, crown - base));
-    float thick = f.y * (1.1 - .45 * u * u);
-    float2 q = float2(abs(abs(frame.y) - inner - .5 * thick) - .5 * thick, abs(p.y - .5 * (crown + base)) - .5 * max(0, crown - base));
-    return length(max(q, 0)) + min(max(q.x, q.y), 0);
-}
-
 struct RouteSample
 {
-    float open, banks;
+    float open, banks, crossing;
     float3 frame;
 };
 
 RouteSample SampleRoute(int r, float3 p, float wobble, float lift)
 {
     RouteSample s;
-    s.open = -12;
+    s.open = s.crossing = -12;
     s.banks = 8;
     s.frame = float3(0, 1e4, 1);
     float4 info = _GeoRoute[r];
     if (info.w < .5) return s;
     s.frame = RouteFrame(r, p.xz);
-    float4 style = _GeoStyle[r];
-    float inner = s.frame.z + style.z * wobble;
+    float inner = s.frame.z + _GeoStyle[r].z * wobble;
     s.open = min(inner - abs(s.frame.y), min(p.y - info.x, info.y + lift - p.y));
-    s.banks = style.x < .5 ? Flanks(r, p, s.frame) : Walls(r, p, s.frame, inner);
+    // Adjacent banks recede as the air widens overhead. A straight subtraction
+    // here would cut a tall, slot-shaped wall through a cloud at a junction.
+    float rise = p.y - info.x;
+    // Continue along the tangent above 9 km of rise to bound the slope.
+    float bend = clamp(rise, 0, 9);
+    float widening = .18 * rise + .046 * bend * (2 * rise - bend);
+    s.crossing = min(.65 * (inner - abs(s.frame.y) + widening),
+                     min(rise, info.y + lift - p.y));
+    s.banks = SmoothMax(Banks(r, p), s.open - .35, 1.1);
     return s;
 }
 
-// Rounded masses with satellites at scattered heights. Twenty-five cells keep
-// every mass that can reach the sample, so the distance never overshoots.
+// Small floating cumuli at scattered heights. Nine cells hold every cloud that
+// can reach the sample, so the distance never overshoots.
 float Isles(float3 p, int salt, float cell, float2 size, float lo, float hi, float density)
 {
     float best = 4;
     int2 base = (int2)floor(p.xz / cell);
-    [loop] for (int j = -2; j <= 2; j++)
-    [loop] for (int i = -2; i <= 2; i++)
+    [loop] for (int j = -1; j <= 1; j++)
+    [loop] for (int i = -1; i <= 1; i++)
     {
         int2 k = base + int2(i, j);
         float4 r = Unpack(Hash(uint3(k.x + 8192, k.y + 8192, _GeoSeed + salt * 131 + 17)));
         if (r.w > density) continue;
         float4 s = Unpack(Hash(uint3(k.x + 8192, k.y + 8192, _GeoSeed + salt * 131 + 71)));
         float radius = lerp(size.x, size.y, r.z * r.z);
+        float w = radius * (1.3 + .4 * s.y), h = radius * (1.1 + .3 * s.z);
         float2 centre = (k + .15 + .7 * r.xy) * cell;
-        float y = lerp(lo + radius, hi - radius, s.x);
-        float3 v = p - float3(centre.x, y, centre.y);
-        float m = Ellipsoid(v, radius * float3(1, .58 + .22 * s.y, .8 + .35 * s.z));
-        // A domed crown and a low shoulder break the ellipsoid.
-        float3 arm = float3(cos(6.283 * s.w), 0, sin(6.283 * s.w));
-        m = min(m, length(v - arm * radius * .62 - float3(0, radius * .32, 0)) - radius * .52);
-        m = min(m, Ellipsoid(v + arm * radius * .7 + float3(0, radius * .18, 0), radius * float3(.5, .34, .5)));
-        float3 off = float3(-arm.z, 0, arm.x) * radius * (1.55 + .4 * r.x) + float3(0, radius * (.9 * s.y - .45), 0);
-        float satellite = length(v - off) - max(.4, radius * .3);
-        best = min(best, min(m, satellite));
+        float y = lerp(lo, max(lo, hi - h), s.x);
+        best = min(best, Cumulus(p - float3(centre.x, y, centre.y), w, h,
+                                 Hash(uint3(k.x + 8192, k.y + 8192, _GeoSeed + salt * 131 + 23))));
+    }
+    return best;
+}
+
+// A mountain range of overlapping medium cumuli along local x. Members rise in
+// tiers from wide foothills to an off-centre summit, alternate front and back,
+// and keep their own domes, so valleys stay between the crowns.
+// c: base of the foothills (y), summit (z), member count (w).
+// e: member half widths (xy), foothill tops (z). peakAt: summit position 0..1.
+float Massif(float3 q, float y, int salt, float4 b, float4 c, float4 e, float peakAt)
+{
+    int count = clamp((int)round(c.w), 2, 10);
+    int peakIndex = clamp((int)round(lerp(.2, .8, peakAt) * (count - 1)), 0, count - 1);
+    float peak = (peakIndex + .5) * 2 / count - 1;
+    float best = 8;
+    [loop] for (int i = 0; i < count; i++)
+    {
+        float4 r = Unpack(Hash(uint3(i + 300, salt + 60, _GeoSeed)));
+        float s = (i + .2 + .6 * r.x) / count * 2 - 1;
+        float rise = smoothstep(0, 1, 1 - saturate(abs(s - peak) / (s < peak ? 1 + peak : 1 - peak)));
+        // Break the slope into distinct shoulders instead of one blended dome.
+        rise = i == peakIndex ? 1 : rise * (.76 + .18 * r.y);
+        float top = lerp(e.z, c.z, rise);
+        float base = c.y + .46 * (top - c.y) * rise + .5 * (r.z - .5);
+        float w = lerp(e.x, e.y, r.w) * (1.26 - .38 * rise);
+        float depth = ((i & 1) != 0 ? 1.0 : -1.0) * b.z * (.18 + .18 * r.z) * (1 - .42 * rise);
+        float3 v = float3(q.x - s * b.x, y - base, q.z - depth);
+        best = SmoothMin(best, Cumulus(v, w, max(1.5, top - base), Hash(uint3(i, salt + 61, _GeoSeed))), .32);
     }
     return best;
 }
@@ -398,36 +404,33 @@ void Basin(float3 p, float3 q, int salt, float4 b, float4 c, float4 e, float4 g,
     float interior = min((1 - rho) * ring - .6, min(p.y - floorY, ceilY - p.y));
     cut = SmoothMax(cut, interior, .6);
     if (g.z > 0) clip = max(clip, interior - .2);
-    int count = max(6, (int)round(6.283 * ring / c.w));
-    float angle = atan2(q.x, q.z);
-    int k0 = (int)floor((angle / 6.283 + .5) * count);
+    int count = max(5, (int)round(6.283 * ring / c.w));
+    // The complete ring avoids popping at the angle seam and near the centre.
     float best = 8;
-    [loop] for (int k = k0 - 1; k <= k0 + 2; k++)
+    [loop] for (uint slot = 0; slot < (uint)count; slot++)
     {
-        uint slot = (uint)(k + 4 * count) % (uint)count;
         float4 r = Unpack(Hash(uint3(slot + 4096, salt + 50, _GeoSeed)));
         float theta = ((slot + .2 + .6 * r.x) / count - .5) * 6.283;
         float gap = abs(theta);
         if (gap < g.y) continue;
-        float radius = lerp(e.x, e.y, r.y);
         float top = r.w < g.x ? lerp(c.y + 1.4, e.z, r.y * .6) : lerp(e.z, e.w, r.z);
         // Step down toward the gap, and into a low saddle opposite it.
         top = lerp(lerp(c.y + 2.2, e.z, .5), top, smoothstep(g.y, g.y + .5, gap));
         top = lerp(top, c.y + 1.3 + 1.1 * r.z, 1 - smoothstep(g.w * .6, g.w, 3.1416 - gap));
-        float2 centre = float2(sin(theta) * b.x, cos(theta) * b.z) * (1 + .08 * (r.x - .5));
-        float2 local = q.xz - centre;
-        float d = Bank(local, p.y, radius, top, c.y - .6);
-        float2 inward = -normalize(centre);
-        d = min(d, Bank(local - inward * radius * .8, p.y, radius * .6, lerp(c.y + 1, top, .45), c.y - .6));
-        best = min(best, d);
+        // Cumuli float just outside the ring, a little above the floor.
+        float w = lerp(e.x, e.y, r.y);
+        float base = c.y + .5 + .9 * r.z;
+        float2 centre = float2(sin(theta) * (b.x + .9 * w), cos(theta) * (b.z + .9 * w));
+        float3 v = float3(q.x - centre.x, p.y - base, q.z - centre.y);
+        best = min(best, Cumulus(v, w, max(1.5, top - base), Hash(uint3(slot + 4096, salt + 51, _GeoSeed))));
     }
     own = min(own, best);
 }
 
 void Canopy(float3 p, float shell, int salt, float4 c, float4 e, float4 g, inout float cut, inout float clip, inout float own)
 {
-    // e: deck thickness, peak radius, deck top, highest crown. Toward the rim the
-    // deck sinks and thins and the peaks settle into it, so no edge reads as a cliff.
+    // e: deck thickness, dome size, deck top, highest crown. Toward the rim the
+    // deck sinks and thins and the domes settle into it, so no edge reads as a cliff.
     float inner = saturate(-shell / (2 * c.x + 1));
     float rim = 1 - inner;
     float top = e.z + .35 * Weather(float3(p.x * .23, 4.1 + salt, p.z * .23)) + .18 * Weather(float3(p.x * .71, 9.7, p.z * .71))
@@ -442,8 +445,10 @@ void Canopy(float3 p, float shell, int salt, float4 c, float4 e, float4 g, inout
         float4 r = Unpack(Hash(uint3(k.x + 8192, k.y + 8192, _GeoSeed + salt * 131 + 90)));
         if (r.w > g.x) continue;
         float2 centre = (k + .2 + .6 * r.xy) * c.w;
-        float radius = e.y * (.6 + .4 * r.z);
-        m = min(m, Bank(p.xz - centre, p.y, radius, lerp(top, lerp(top + 1, e.w, r.y), smoothstep(.25, .8, inner)), base));
+        float h = .8 + lerp(0, lerp(1, e.w - top, r.y), smoothstep(.25, .8, inner));
+        float3 v = float3(p.x - centre.x, p.y - top + .6, p.z - centre.y);
+        m = SmoothMin(m, Cumulus(v, e.y * (1.4 + .8 * r.z), h,
+                                 Hash(uint3(k.x + 8192, k.y + 8192, _GeoSeed + salt * 131 + 91))), .4);
     }
     own = min(own, SmoothMax(m, shell, .8));
     // Keep the random weather out of the sky above the deck.
@@ -452,7 +457,7 @@ void Canopy(float3 p, float shell, int salt, float4 c, float4 e, float4 g, inout
     clip = max(clip, open - .3);
 }
 
-void Zone(int z, float3 p, inout float cut, inout float clip, inout float cap, inout float own)
+void Zone(int z, float3 p, inout float cut, inout float clip, inout float own)
 {
     float4 a = _GeoZone[z * 5], b = _GeoZone[z * 5 + 1], c = _GeoZone[z * 5 + 2], e = _GeoZone[z * 5 + 3], g = _GeoZone[z * 5 + 4];
     float3 q = p - a.xyz;
@@ -461,8 +466,9 @@ void Zone(int z, float3 p, inout float cut, inout float clip, inout float cap, i
     float salt = z * 3.7 + 1.3;
     float3 warp = float3(Weather(p * .19 + salt), Weather(p * .19 + salt + 11.1), Weather(p * .19 + salt - 9.3));
     float shell = Ellipsoid(q + warp * (.35 * c.x), b.xyz);
-    if (shell > 3 + c.x) return;
     int kind = (int)(a.w + .5);
+    // Basin centres lie OUTSIDE the ring. Include the furthest outward lobe.
+    if (shell > 3 + c.x + (kind == 3 ? 2.2 * e.y : 0)) return;
     float n = Weather(p * .37 + salt * 2.1);
     float floorY = c.y + .3 * c.x * n, ceilY = c.z + .3 * c.x * n;
     if (kind == 0 || kind == 1)
@@ -472,14 +478,17 @@ void Zone(int z, float3 p, inout float cut, inout float clip, inout float cap, i
         if (kind == 1 || g.z > 0) clip = max(clip, open - .3);
         // Masses stand between the crowns when they are given, else in the open air.
         bool crowns = e.w > e.z;
-        [branch] if (kind == 1 && shell < 1.5)
-            own = min(own, max(Isles(p, z, c.w, e.xy, crowns ? e.z : floorY, crowns ? e.w : ceilY, g.x), shell));
+        [branch] if (kind == 1 && shell < 3)
+            own = min(own, SmoothMax(Isles(p, z, c.w, e.xy, crowns ? e.z : floorY, crowns ? e.w : ceilY, g.x), shell, 1.8));
     }
     else if (kind == 2)
     {
-        // The seed weather stays untouched inside, authored masses give way.
-        cap = min(cap, shell - .8);
-        clip = max(clip, -shell - .4);
+        if (e.x <= 0 || c.w < 2) return; // Unconfigured legacy mountain zone.
+        // An authored range. The random weather stays out of it.
+        float open = min(-shell, p.y - c.y + 1.2);
+        cut = SmoothMax(cut, open, .6);
+        if (g.z > 0) clip = max(clip, open - .3);
+        own = min(own, SmoothMax(Massif(q, p.y, z, b, c, e, g.x), shell - 1.5, 2));
     }
     else if (kind == 3) Basin(p, q, z, b, c, e, g, floorY, ceilY, cut, clip, own);
     else Canopy(p, shell, z, c, e, g, cut, clip, own);
@@ -495,22 +504,22 @@ void MakeGeography(uint3 id : SV_DispatchThreadID)
     RouteSample a = SampleRoute(0, p, wobble, lift), b = SampleRoute(1, p, wobble, lift), c = SampleRoute(2, p, wobble, lift);
     // Banks of one route never stand in the open air of another.
     float cut = max(a.open, max(b.open, c.open));
-    float mass = min(max(a.banks, max(b.open, c.open)), min(max(b.banks, max(a.open, c.open)), max(c.banks, max(a.open, b.open))));
+    float mass = min(SmoothMax(a.banks, max(b.crossing, c.crossing), 2.6),
+                 min(SmoothMax(b.banks, max(a.crossing, c.crossing), 2.6),
+                     SmoothMax(c.banks, max(a.crossing, b.crossing), 2.6)));
     // An undulating low sea that rises in soft terraces away from the first route.
     float steps = max(0, abs(a.frame.y) - a.frame.z) / _GeoSea.w + .35 * wobble;
     float terrace = min(_GeoTerraces, floor(steps) + smoothstep(.7, 1, frac(steps)));
     float height = _GeoSea.x + _GeoSea.y * (Weather(float3(p.x * .37, 7.3, p.z * .37)) + .45 * Weather(float3(p.x * 1.1, 2.1, p.z * 1.1)))
         + _GeoSea.z * terrace;
     mass = min(mass, max(p.y - height, height - 1.1 - p.y) * .8);
-    float clip = -12, cap = 12, own = 8;
+    float clip = -12, own = 8;
     [loop] for (int z = 0; z < _GeoZoneCount; z++)
-        Zone(z, p, cut, clip, cap, own);
+        Zone(z, p, cut, clip, own);
     mass = SmoothMin(SmoothMax(mass, clip, .5), own, .35);
-    // High towers would close every view into a roof. An undulating sky floor
-    // keeps the district open above it, mountain zones keep their full height.
+    // An undulating sky floor keeps the district open above the cumuli.
     if (_GeoMax.w > 0)
         cut = max(cut, .7 * (p.y - _GeoMax.w - 1.4 * Weather(float3(p.x * .11, 5.3, p.z * .11))));
-    cut = min(cut, cap);
     [loop] for (int j = 0; j < _GeoHoleCount; j++)
     {
         float hole = _GeoHoles[j].w - length(p - _GeoHoles[j].xyz);

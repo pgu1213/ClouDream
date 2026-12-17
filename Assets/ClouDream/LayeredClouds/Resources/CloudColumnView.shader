@@ -385,10 +385,11 @@ Shader "Hidden/ClouDream/Column"
             // three (one stride from the entry plus two), then every three
             // (~0.45 km at 35 km). Never across open air: flush at the exit.
             seg = lastT < 0 ? 0 : seg + 1;
-            [branch] if (open || (seg > 0 && seg % 3 == 0))
+            [branch] if (open || seg == 3)
             {
                 FarLight(s, eye, ray, s.group, miss);
                 s.group = 0;
+                seg = 0;
             }
             if (open)
             {

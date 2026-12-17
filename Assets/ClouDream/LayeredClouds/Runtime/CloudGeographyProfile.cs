@@ -18,7 +18,7 @@ namespace ClouDream.LayeredClouds
         public struct Route
         {
             public string name;
-            [Tooltip("Valley: separate flanking banks. Canyon: continuous walls that sink to the floor at both ends.")]
+            [Tooltip("Valley: broad cumulus banks that float well above the floor with air beneath. Canyon: narrower banks rooted just above the floor.")]
             public RouteStyle style;
             [Tooltip("Control points (x, z) in world km. The air follows a smooth curve through them.")]
             public Vector2[] pointsKm;
@@ -26,13 +26,13 @@ namespace ClouDream.LayeredClouds
             public Vector2 halfWidthKm;
             [Tooltip("Open air between these altitudes, km. The ceiling undulates.")]
             public Vector2 floorCeilingKm;
-            [Tooltip("Valley: bank spacing, outward offset, lowest and highest crown. Canyon: crown wavelength, wall thickness, lowest and highest crown. km.")]
+            [Tooltip("Bank spacing along the route, extra outward offset from the open air, lowest and highest crown. km.")]
             public Vector4 flanksKm;
-            [Range(0, 1), Tooltip("Valley: share of banks broken down to low stumps.")]
+            [Range(0, 1), Tooltip("Share of banks broken down to low stumps.")]
             public float broken;
             [Tooltip("Organic sway of the open edge, km.")]
             public float wobbleKm;
-            [Tooltip("Canyon: the walls sink to the floor over this length at each end, km.")]
+            [Tooltip("The banks sink to low stumps over this length at each end, km. Zero keeps them full height.")]
             public float endFadeKm;
         }
 
@@ -40,32 +40,36 @@ namespace ClouDream.LayeredClouds
         public struct Zone
         {
             public string name;
-            [Tooltip("Open: clear sky. Archipelago: clear sky with scattered rounded masses. Mountains: keeps the seed weather untouched. " +
+            [Tooltip("Open: clear sky. Archipelago: clear sky with scattered rounded masses. Mountains: a range of medium cumuli that climbs from foothills " +
+                     "to an off-centre summit and keeps the seed weather out, or leaves it untouched without a size. " +
                      "Basin: ring of high banks around open air. Canopy: high overcast deck with sparse peaks and protected sky above.")]
             public ZoneKind kind;
             [Tooltip("Centre in world km.")]
             public Vector3 centreKm;
-            [Tooltip("Ellipsoid radii in km: across, up, along the yaw. Basin: the ring follows the horizontal radii.")]
+            [Tooltip("Ellipsoid radii in km: across, up, along the yaw. Basin: the ring follows the horizontal radii. Mountains: the range runs across.")]
             public Vector3 radiiKm;
             [Range(-180, 180), Tooltip("Turns the zone. Basin: the gap faces this direction.")]
             public float yawDegrees;
             [Tooltip("Width of the organic border, km. Applies to the floor and ceiling too.")]
             public float featherKm;
-            [Tooltip("Open air (or the ring base) between these altitudes, km.")]
+            [Tooltip("Open air (or the ring base) between these altitudes, km. Mountains: foothill base and summit.")]
             public Vector2 floorCeilingKm;
-            [Tooltip("Archipelago: mass spacing. Basin: bank spacing on the ring. Canopy: peak spacing. km.")]
+            [Tooltip("Archipelago: mass spacing, km. Basin: bank spacing on the ring, km. Canopy: peak spacing, km. Mountains: member count, 2 to 10.")]
             public float cellKm;
-            [Tooltip("Archipelago: smallest and largest mass radius. Basin: bank radius range. Canopy: deck thickness and peak radius. km.")]
+            [Tooltip("Archipelago: smallest and largest mass radius. Basin: bank radius range. Canopy: deck thickness and peak radius. " +
+                     "Mountains: member half width range. km.")]
             public Vector2 sizeKm;
-            [Tooltip("Basin: lowest and highest crown. Canopy: deck top and highest peak. km.")]
+            [Tooltip("Archipelago: band that holds the masses, else floor to ceiling. Basin: lowest and highest crown. Canopy: deck top and highest peak. " +
+                     "Mountains: foothill tops (x). km.")]
             public Vector2 crownKm;
-            [Range(0, 1), Tooltip("Archipelago: occupied share of cells. Basin: broken banks. Canopy: share of cells with a peak.")]
+            [Range(0, 1), Tooltip("Archipelago: occupied share of cells. Basin: broken banks. Canopy: share of cells with a peak. " +
+                                  "Mountains: summit position along the range.")]
             public float density;
             [Range(0, 180), Tooltip("Basin: half angle of the open gap.")]
             public float gapDegrees;
             [Range(0, 180), Tooltip("Basin: half angle of the low saddle opposite the gap, so a town reads against the sky.")]
             public float saddleDegrees;
-            [Range(0, 1), Tooltip("Open and basin: also remove authored banks and sea above the floor.")]
+            [Range(0, 1), Tooltip("Open, basin and mountains: also remove authored banks and sea above the floor.")]
             public float clearMasses;
         }
 
@@ -134,7 +138,8 @@ namespace ClouDream.LayeredClouds
 
         [Header("Volume")]
         public int seed = 723;
-        public Vector3 minKm = new(66, 4, -20), maxKm = new(176, 56, 78);
+        [Tooltip("Baked box in world km. Toward its sides, top and bottom the geography hands back to the open weather.")]
+        public Vector3 minKm = new(66, 4, -20), maxKm = new(176, 32, 78);
         [Range(.2f, .6f), Tooltip("Horizontal voxel size, km.")]
         public float voxelKm = .45f;
         [Range(.2f, 1), Tooltip("Vertical voxel size, km.")]
@@ -143,7 +148,8 @@ namespace ClouDream.LayeredClouds
         public float farReachKm = 60;
         [Tooltip("World altitude where the far tier fades out, km. Higher weather keeps the near range only, so the upper sky stays clean.")]
         public float farCeilingKm = 23;
-        [Tooltip("Inside the volume the sky above this altitude stays clear, except in mountain zones, so no roof of towers closes the views. km, zero keeps the weather.")]
+        [Tooltip("Inside the volume the seed weather stays below this undulating altitude, so no roof of towers closes the views. " +
+                 "Authored masses keep their shape. km, zero keeps the weather.")]
         public float skyClearKm = 26;
 
         [Header("Air and banks")]
@@ -153,14 +159,14 @@ namespace ClouDream.LayeredClouds
             {
                 name = "Bell valley", style = RouteStyle.Valley,
                 pointsKm = new Vector2[] { new(113, -9), new(112.4f, 2), new(111.2f, 8), new(111.9f, 13), new(110.6f, 19.5f), new(111.6f, 28), new(115.5f, 38), new(114, 54) },
-                halfWidthKm = new(3.8f, 6.5f), floorCeilingKm = new(5.8f, 21.5f), flanksKm = new(2.6f, 1.6f, 10.5f, 15.5f), broken = .3f, wobbleKm = .6f
+                halfWidthKm = new(3.8f, 6.5f), floorCeilingKm = new(5.8f, 21.5f), flanksKm = new(7, 1.2f, 12.5f, 18), broken = .3f, wobbleKm = .6f
             },
             new()
             {
                 // One bend near the mouth, then a long straight reach that ends at the hermitage.
                 name = "Hermit canyon", style = RouteStyle.Canyon,
                 pointsKm = new Vector2[] { new(111.3f, 8.3f), new(107.6f, 10.6f), new(104.2f, 9.5f), new(100.4f, 10.4f), new(95.8f, 11.7f), new(91.6f, 13.1f) },
-                halfWidthKm = new(1.2f, 1.8f), floorCeilingKm = new(5.8f, 26), flanksKm = new(2.6f, 1.6f, 12.2f, 14.5f), wobbleKm = .3f, endFadeKm = 2.5f
+                halfWidthKm = new(1.2f, 1.8f), floorCeilingKm = new(5.8f, 26), flanksKm = new(4.6f, .6f, 11.5f, 15), wobbleKm = .3f, endFadeKm = 2.5f
             }
         };
         [Tooltip("Low sea: base altitude, undulation, terrace rise and terrace width, km. Terraces climb away from the first route.")]
@@ -170,25 +176,28 @@ namespace ClouDream.LayeredClouds
         {
             // From the north lookout to past the town: open sea below, open sky above.
             new() { name = "Open expanse", kind = ZoneKind.Open, centreKm = new(134.8f, 24, 40.3f), radiiKm = new(22, 60, 30), yawDegrees = 58.6f,
-                    featherKm = 4, floorCeilingKm = new(8.3f, 44), clearMasses = 1 },
+                    featherKm = 4, floorCeilingKm = new(8.3f, 16.5f), clearMasses = 1 },
             // Separate masses afloat in clear air, high above the sea and clear of the valley banks.
             new() { name = "Archipelago", kind = ZoneKind.Archipelago, centreKm = new(138, 14, 4), radiiKm = new(16, 60, 15), yawDegrees = 15,
                     featherKm = 3, floorCeilingKm = new(8, 40), cellKm = 6.5f, sizeKm = new(1.3f, 2.4f), crownKm = new(10.5f, 15.5f), density = .5f },
             // Hollow around the hermitage that rises as a wide chimney to the canopy.
             new() { name = "Hermit hollow", kind = ZoneKind.Open, centreKm = new(89, 22, 18), radiiKm = new(7.5f, 60, 8.5f), featherKm = 2,
                     floorCeilingKm = new(7.4f, 40), clearMasses = 1 },
-            new() { name = "Southern mountains", kind = ZoneKind.Mountains, centreKm = new(96, 16, -3), radiiKm = new(8, 16, 7), featherKm = 3 },
-            new() { name = "Eastern mountains", kind = ZoneKind.Mountains, centreKm = new(161, 16, 2), radiiKm = new(8, 16, 8), featherKm = 3 },
+            // Ranges of seven and six medium cumuli that climb from foothills to an off-centre summit.
+            new() { name = "Southern mountains", kind = ZoneKind.Mountains, centreKm = new(96, 16, -4.5f), radiiKm = new(9, 16, 7), yawDegrees = 80,
+                    featherKm = 3, floorCeilingKm = new(8.6f, 21.8f), cellKm = 7, sizeKm = new(3, 5), crownKm = new(12.4f, 0), density = .35f },
+            new() { name = "Eastern mountains", kind = ZoneKind.Mountains, centreKm = new(161, 16, 2), radiiKm = new(9, 16, 7), yawDegrees = -25,
+                    featherKm = 3, floorCeilingKm = new(8.8f, 20.2f), cellKm = 6, sizeKm = new(3, 5), crownKm = new(12, 0), density = .7f },
             new() { name = "Crown basin", kind = ZoneKind.Basin, centreKm = new(144, 10, 46), radiiKm = new(6.5f, 5, 6.5f), yawDegrees = -121.5f,
-                    featherKm = 2, floorCeilingKm = new(6.6f, 15), cellKm = 2.6f, sizeKm = new(.9f, 1.6f), crownKm = new(12.5f, 15.5f), density = .12f,
+                    featherKm = 2, floorCeilingKm = new(6.6f, 15), cellKm = 6.5f, sizeKm = new(3.4f, 5), crownKm = new(10.8f, 13.2f), density = .12f,
                     gapDegrees = 42, saddleDegrees = 72, clearMasses = 1 },
             new() { name = "High canopy", kind = ZoneKind.Canopy, centreKm = new(88, 30, 45), radiiKm = new(17, 60, 20), featherKm = 3,
-                    cellKm = 8, sizeKm = new(1.6f, 2), crownKm = new(19.5f, 24), density = .33f },
+                    cellKm = 8, sizeKm = new(1.6f, 2), crownKm = new(19.5f, 23), density = .33f },
             new() { name = "East passage", kind = ZoneKind.Open, centreKm = new(146, 20, 18), radiiKm = new(8, 60, 14), featherKm = 3,
-                    floorCeilingKm = new(8.4f, 40) },
+                    floorCeilingKm = new(8.4f, 18) },
             // Above the valley banks, from the isles across to the southern massif.
             new() { name = "West passage", kind = ZoneKind.Open, centreKm = new(111, 20, -1), radiiKm = new(15, 60, 6.5f), featherKm = 2.5f,
-                    floorCeilingKm = new(14.5f, 40) }
+                    floorCeilingKm = new(14.5f, 22) }
         };
 
         [Header("Landmarks and places")]

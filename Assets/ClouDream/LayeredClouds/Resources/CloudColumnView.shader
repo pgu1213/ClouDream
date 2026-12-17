@@ -14,6 +14,8 @@ Shader "Hidden/ClouDream/Column"
     float4 _MarchSize, _GridKm, _TraceTexel;
     float4 _Clearings[8];
     int _Technique, _ClearingCount;
+    Texture3D<float2> _Geography;
+    float4 _GeoBoxMin, _GeoBoxInv, _GeoShift;
 
     float3 Ray(float2 pixel)
     {
@@ -39,6 +41,18 @@ Shader "Hidden/ClouDream/Column"
         float d = 0;
         [branch] if (a < 1) d = _NearField.SampleLevel(sampler_Brush, p / _GridKm.x, 0);
         [branch] if (a > 0) d = lerp(d, _FarField.SampleLevel(sampler_Brush, p / _GridKm.y, 0), a);
+        #ifdef CLOUD_GEOGRAPHY
+        // Fixed geography in world km. The weather may not enter the clearance,
+        // authored banks join it smoothly and keep the same sculpting.
+        float3 g = (p + _GeoShift.xyz - _GeoBoxMin.xyz) * _GeoBoxInv.xyz;
+        [branch] if (all(g == saturate(g)))
+        {
+            float2 v = _Geography.SampleLevel(sampler_LinearClamp, g, 0);
+            d = max(d, v.y);
+            float h = saturate(.5 + .5 * (v.x - d) / .3);
+            d = lerp(v.x, d, h) - .3 * h * (1 - h);
+        }
+        #endif
         return d;
     }
 
@@ -525,6 +539,7 @@ Shader "Hidden/ClouDream/Column"
             #pragma vertex Vert
             #pragma fragment Trace
             #pragma multi_compile_local_fragment _ CLOUD_CLEARINGS
+            #pragma multi_compile_local_fragment _ CLOUD_GEOGRAPHY
             ENDHLSL
         }
         Pass
@@ -553,6 +568,7 @@ Shader "Hidden/ClouDream/Column"
             #pragma vertex Vert
             #pragma fragment Reference
             #pragma multi_compile_local_fragment _ CLOUD_CLEARINGS
+            #pragma multi_compile_local_fragment _ CLOUD_GEOGRAPHY
             ENDHLSL
         }
         Pass

@@ -153,14 +153,55 @@ namespace ClouDream.LayeredClouds
         private readonly ProfilingSampler trace = new("ClouDream Trace");
         private readonly ComputeShader compute = Resources.Load<ComputeShader>("CloudColumn");
         private readonly Shader shader = Resources.Load<Shader>("CloudColumnView");
-        private Material material, clearingMaterial;
-        private RenderTexture brush;
-        private int kernel;
+        private Material material;
+        // Trace variants: bit 0 clearings, bit 1 world-fixed geography.
+        private readonly Material[] variants = new Material[4];
+        private RenderTexture brush, geography;
+        private CloudGeographyProfile geographySource;
+        private int kernel, geographyVersion;
+
+        private Material Variant(int index)
+        {
+            if (index == 0) return material;
+            if (variants[index] == null)
+            {
+                variants[index] = CoreUtils.CreateEngineMaterial(shader);
+                if ((index & 1) != 0) variants[index].EnableKeyword("CLOUD_CLEARINGS");
+                if ((index & 2) != 0) variants[index].EnableKeyword("CLOUD_GEOGRAPHY");
+            }
+            return variants[index];
+        }
+
+        // Bake once per profile edit. The weather rings are not refilled.
+        private bool BakeGeography(CommandBuffer cmd, CloudGeographyProfile geo)
+        {
+            if (geo == null || !SystemInfo.IsFormatSupported(GraphicsFormat.R16G16_SFloat, GraphicsFormatUsage.LoadStore)) return false;
+            var size = geo.Resolution;
+            bool fresh = geography != null && geography.IsCreated() && geography.width == size.x &&
+                         geography.height == size.y && geography.volumeDepth == size.z;
+            if (fresh && geographySource == geo && geographyVersion == geo.version) return true;
+            if (!fresh)
+            {
+                CoreUtils.Destroy(geography);
+                geography = new RenderTexture(size.x, size.y, 0, GraphicsFormat.R16G16_SFloat)
+                {
+                    dimension = TextureDimension.Tex3D, volumeDepth = size.z, enableRandomWrite = true,
+                    filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
+                    name = "Cloud geography", hideFlags = HideFlags.HideAndDontSave
+                };
+                geography.Create();
+            }
+            geo.Bake(cmd, compute, geography);
+            geographySource = geo;
+            geographyVersion = geo.version;
+            return true;
+        }
 
         // Anchor islands in scene space, independent of the advected weather.
         // Pack only the nearest spheres intersecting the view distance.
-        private Material TraceMaterial(LayeredCloudWorld world, Vector3 camera)
+        private Material TraceMaterial(LayeredCloudWorld world, Vector3 camera, bool fixedGeography)
         {
+            int variant = fixedGeography ? 2 : 0;
             int count = 0;
             foreach (var clearing in world.clearings ?? Array.Empty<LayeredCloudWorld.Clearing>())
             {
@@ -180,15 +221,10 @@ namespace ClouDream.LayeredClouds
                 clearings[j] = new Vector4(relative.x, relative.y, relative.z, radius);
                 count = Math.Min(count + 1, MaxClearings);
             }
-            if (count == 0) return material;
+            if (count == 0) return Variant(variant);
             block.SetInt("_ClearingCount", count);
             block.SetVectorArray("_Clearings", clearings);
-            if (clearingMaterial == null)
-            {
-                clearingMaterial = CoreUtils.CreateEngineMaterial(shader);
-                clearingMaterial.EnableKeyword("CLOUD_CLEARINGS");
-            }
-            return clearingMaterial;
+            return Variant(variant | 1);
         }
 
         public bool Render(CustomPassContext ctx, LayeredCloudWorld world)
@@ -248,7 +284,16 @@ namespace ClouDream.LayeredClouds
             }
 
             block.Clear();
-            var march = TraceMaterial(world, camera.transform.position);
+            bool fixedGeography = BakeGeography(cmd, p.geography);
+            var march = TraceMaterial(world, camera.transform.position, fixedGeography);
+            if (fixedGeography)
+            {
+                block.SetTexture("_Geography", geography);
+                block.SetVector("_GeoBoxMin", p.geography.minKm);
+                block.SetVector("_GeoBoxInv", p.geography.InverseExtent);
+                // Weather km plus the wind travelled gives fixed world km.
+                block.SetVector("_GeoShift", world.WindOffset * .001f);
+            }
             block.SetVector("_ColumnEye", eye);
             block.SetVector("_ColumnWind", view.Motion(world));
             block.SetVector("_GridKm", new Vector4(view.near.WidthKm, view.far.WidthKm, 0, 0));
@@ -314,7 +359,8 @@ namespace ClouDream.LayeredClouds
             views.Clear();
             CoreUtils.Destroy(brush);
             CoreUtils.Destroy(material);
-            CoreUtils.Destroy(clearingMaterial);
+            for (int i = 1; i < variants.Length; i++) CoreUtils.Destroy(variants[i]);
+            CoreUtils.Destroy(geography);
             gpu.Dispose();
             fill.Dispose();
             trace.Dispose();

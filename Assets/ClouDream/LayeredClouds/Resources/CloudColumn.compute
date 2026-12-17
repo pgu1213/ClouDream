@@ -228,3 +228,100 @@ void MakeField(uint3 id : SV_DispatchThreadID)
     int3 address = cell - (int3)floor((float3)cell / n) * n;
     _FieldOut[address] = Field((cell + .5) * _Region.w);
 }
+
+// ---------------------------------------------------------------------------
+// World-fixed geography. Baked once into a small volume in world km, outside
+// the advected weather cache. R: authored masses, G: clearance that the
+// weather may not enter. Both are distance bounds so empty-space skips hold.
+#pragma kernel MakeGeography
+RWTexture3D<float2> _GeoOut;
+float4 _GeoPath[48], _GeoRoute[2], _GeoFlank[2], _GeoSea, _GeoHoles[4], _GeoMin, _GeoMax, _GeoDims;
+int _GeoSeed, _GeoHoleCount;
+
+// Arc length, signed lateral offset and half width at the nearest route point.
+float3 RouteFrame(int route, float2 p)
+{
+    float best = 1e9;
+    float3 frame = float3(0, 1e4, 1);
+    [loop] for (int i = route * 24; i < route * 24 + 23; i++)
+    {
+        float4 a = _GeoPath[i], b = _GeoPath[i + 1];
+        float2 ab = b.xy - a.xy, ap = p - a.xy;
+        float h = saturate(dot(ap, ab) / max(1e-6, dot(ab, ab)));
+        float2 r = ap - ab * h;
+        float dist = dot(r, r);
+        if (dist < best)
+        {
+            best = dist;
+            float side = ab.x * r.y - ab.y * r.x < 0 ? -1 : 1;
+            frame = float3(lerp(a.z, b.z, h), side * sqrt(dist), lerp(a.w, b.w, h));
+        }
+    }
+    return frame;
+}
+
+// A rounded column that narrows toward its crown.
+float Bank(float2 local, float y, float radius, float top, float base)
+{
+    float u = saturate((y - base) / max(.1, top - base));
+    float2 q = float2(length(local) - radius * (1.12 - .5 * u * u), abs(y - .5 * (top + base)) - .5 * (top - base));
+    return length(max(q, 0)) + min(max(q.x, q.y), 0);
+}
+
+float Flanks(int route, float3 p, float3 frame)
+{
+    float4 f = _GeoFlank[route], info = _GeoRoute[route];
+    float best = 8;
+    int k0 = (int)floor(frame.x / f.x);
+    [unroll] for (int s = 0; s < 2; s++)
+    [loop] for (int k = k0 - 1; k <= k0 + 2; k++)
+    {
+        float side = s * 2 - 1;
+        uint h = Hash(uint3(k + 4096, route * 2 + s, _GeoSeed));
+        float4 r = float4(h & 255, (h >> 8) & 255, (h >> 16) & 255, h >> 24) / 255;
+        float along = (k + .2 + .6 * r.x) * f.x;
+        if (along < 0 || along > info.w) continue;
+        float radius = .7 + .8 * r.y;
+        float top = r.w < info.z ? lerp(info.x + 1.1, f.z, r.y * .6) : lerp(f.z, f.w, r.z);
+        float2 local = float2(frame.x - along, frame.y - side * (frame.z + f.y * (.6 + .8 * r.x)));
+        float d = Bank(local, p.y, radius, top, info.x - .6);
+        // A low shoulder steps the silhouette down toward the valley floor.
+        float2 shoulder = local - float2(.42 * f.x * (r.z - .5), -side * radius * .75);
+        d = min(d, Bank(shoulder, p.y, radius * .6, lerp(info.x + .9, top, .35), info.x - .6));
+        best = min(best, d);
+    }
+    return best;
+}
+
+[numthreads(4,4,4)]
+void MakeGeography(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id >= (uint3)_GeoDims.xyz)) return;
+    float3 p = _GeoMin.xyz + (id + .5) * _GeoMin.w;
+    float wobble = Weather(p * float3(.31, .2, .31) + _GeoSeed * .013);
+    float3 main = RouteFrame(0, p.xz), branch = RouteFrame(1, p.xz);
+    float4 a = _GeoRoute[0], b = _GeoRoute[1];
+    float openA = a.w < .5 ? -12 : min(main.z + .6 * wobble - abs(main.y), min(p.y - a.x, a.y - p.y));
+    float openB = b.w < .5 ? -12 : min(branch.z + .6 * wobble - abs(branch.y), min(p.y - b.x, b.y - p.y));
+    float bankA = a.w < .5 ? 8 : Flanks(0, p, main);
+    float bankB = b.w < .5 ? 8 : Flanks(1, p, branch);
+    // Banks of one route never stand in the open air of the other.
+    float cut = max(openA, openB);
+    float banks = min(max(bankA, openB), max(bankB, openA));
+    [loop] for (int j = 0; j < _GeoHoleCount; j++)
+    {
+        float hole = _GeoHoles[j].w - length(p - _GeoHoles[j].xyz);
+        cut = max(cut, hole);
+        banks = max(banks, hole);
+    }
+    // An undulating low sea that rises in soft terraces away from the valley.
+    float steps = max(0, abs(main.y) - main.z) / _GeoSea.w + .35 * wobble;
+    float terrace = min(6, floor(steps) + smoothstep(.7, 1, frac(steps)));
+    float height = _GeoSea.x + _GeoSea.y * (Weather(float3(p.x * .37, 7.3, p.z * .37)) + .45 * Weather(float3(p.x * 1.1, 2.1, p.z * 1.1)))
+        + _GeoSea.z * terrace;
+    float sea = max(p.y - height, height - 1.1 - p.y) * .8;
+    // Hand back to the open weather near the district edges.
+    float2 e = min(p.xz - _GeoMin.xz, _GeoMax.xz - p.xz);
+    float edge = saturate(1 - min(e.x, e.y) / 4);
+    _GeoOut[id] = float2(min(banks, sea) + edge * 8, cut - edge * 14);
+}

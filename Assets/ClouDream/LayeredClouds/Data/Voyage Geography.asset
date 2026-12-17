@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d44a17bd90c466448f31b64e94b0007, type: 3}
+  m_Name: Voyage Geography
+  m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LayeredClouds.CloudGeographyProfile
+  seed: 723
+  minKm: {x: 86, y: 2, z: -10}
+  maxKm: {x: 140, y: 18, z: 58}
+  voxelKm: 0.3
+  valley:
+    pointsKm:
+    - {x: 113, y: -9}
+    - {x: 112.4, y: 2}
+    - {x: 111.2, y: 8}
+    - {x: 111.9, y: 13}
+    - {x: 110.6, y: 19.5}
+    - {x: 111.6, y: 28}
+    - {x: 115.5, y: 38}
+    - {x: 114, y: 54}
+    halfWidthKm: {x: 3.8, y: 6.5}
+    floorCeilingKm: {x: 5.8, y: 16}
+    flanksKm: {x: 2.6, y: 1.6, z: 10.5, w: 15.5}
+    broken: 0.3
+  sideRoute:
+    pointsKm:
+    - {x: 111.3, y: 8.3}
+    - {x: 107.5, y: 10.5}
+    - {x: 104.5, y: 8}
+    - {x: 101, y: 11.5}
+    - {x: 95, y: 10}
+    halfWidthKm: {x: 1.6, y: 2.2}
+    floorCeilingKm: {x: 5.8, y: 13}
+    flanksKm: {x: 2.2, y: 1.1, z: 9, w: 13}
+    broken: 0.4
+  seaKm: {x: 6.35, y: 0.42, z: 0.34, w: 2.6}
+  holesKm:
+  - {x: 110.5, y: 8.35, z: 19.5, w: 1.9}
+  - {x: 112.1, y: 9.3, z: 4.2, w: 0.7}
+  villageKm: {x: 110.5, y: 8.9, z: 19.5}
+  overlookKm: {x: 112.1, y: 9.35, z: 4.2}

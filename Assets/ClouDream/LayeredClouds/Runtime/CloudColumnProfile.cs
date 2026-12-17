@@ -60,6 +60,8 @@ namespace ClouDream.LayeredClouds
         };
         [Tooltip("Local weather overrides. Up to eight ellipsoids, blended in list order.")]
         public Region[] regions = Array.Empty<Region>();
+        [Tooltip("Optional world-fixed geography. Empty keeps the open weather column unchanged.")]
+        public CloudGeographyProfile geography;
         [Range(0, 2)] public float relief = 1;
         [Range(0, 2)] public float detail = 1;
         public Vector2 windMetresPerSecond = new(4, 1.5f);

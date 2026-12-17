@@ -43,6 +43,8 @@ namespace ClouDream.LayeredClouds
 
             public bool NeedsUpdate(Vector3 eye) => !valid || !texture.IsCreated() || Origin(eye) != origin;
 
+            public void Invalidate() => valid = false;
+
             public void Update(CommandBuffer cmd, ComputeShader compute, int kernel, Vector3 eye, bool reset)
             {
                 if (!texture.IsCreated())
@@ -89,6 +91,8 @@ namespace ClouDream.LayeredClouds
         {
             public readonly Grid near = new(160, .075f);
             public readonly Grid far = new(192, .375f);
+            // Coarse ring for the far tier, allocated only near a fixed geography.
+            public Grid ultra;
             public RenderTexture trace;
             public CloudColumnProfile profile;
             public int version, seed;
@@ -137,6 +141,7 @@ namespace ClouDream.LayeredClouds
             {
                 CoreUtils.Destroy(near.texture);
                 CoreUtils.Destroy(far.texture);
+                if (ultra != null) CoreUtils.Destroy(ultra.texture);
                 CoreUtils.Destroy(trace);
             }
         }
@@ -266,16 +271,32 @@ namespace ClouDream.LayeredClouds
 
             Vector3 eye = (camera.transform.position + world.OriginOffsetMetres - world.WindOffset) * .001f;
             Vector4 bounds = new(p.limitsKm.x, p.limitsKm.y, p.relief, p.detail);
+            // The fixed geography and its far tier exist only near the authored district.
+            // Farther away the trace is the unchanged default, at the default cost.
+            var geo = p.geography;
+            float reach = 31;
+            bool district = false;
+            if (geo != null)
+            {
+                float outside = geo.DistanceKm((camera.transform.position + world.OriginOffsetMetres) * .001f);
+                float f = Mathf.Clamp01(outside / 20);
+                district = outside < 32;
+                reach = Mathf.Lerp(Mathf.Max(31, geo.farReachKm), 31, f * f * (3 - 2 * f));
+            }
+            bool farTier = district && reach > 31.5f;
+            if (farTier && view.ultra == null) view.ultra = new Grid(128, .95f);
             using var profileScope = new ProfilingScope(cmd, gpu);
             bool reset = view.profile != p || view.version != p.version || view.seed != p.seed ||
                 view.bounds != bounds || view.connectedFronts != p.connectedFronts;
-            if (reset || view.near.NeedsUpdate(eye) || view.far.NeedsUpdate(eye))
+            if (reset || view.near.NeedsUpdate(eye) || view.far.NeedsUpdate(eye) || (farTier && view.ultra.NeedsUpdate(eye)))
             {
                 using var fillScope = new ProfilingScope(cmd, fill);
                 p.BindWeather(cmd, compute);
                 cmd.SetComputeTextureParam(compute, kernel, "_Brush", brush);
                 view.near.Update(cmd, compute, kernel, eye, reset);
                 view.far.Update(cmd, compute, kernel, eye, reset);
+                if (farTier) view.ultra.Update(cmd, compute, kernel, eye, reset);
+                else if (reset) view.ultra?.Invalidate();
                 view.profile = p;
                 view.version = p.version;
                 view.seed = p.seed;
@@ -284,19 +305,22 @@ namespace ClouDream.LayeredClouds
             }
 
             block.Clear();
-            bool fixedGeography = BakeGeography(cmd, p.geography);
+            bool fixedGeography = district && BakeGeography(cmd, geo);
             var march = TraceMaterial(world, camera.transform.position, fixedGeography);
             if (fixedGeography)
             {
                 block.SetTexture("_Geography", geography);
-                block.SetVector("_GeoBoxMin", p.geography.minKm);
-                block.SetVector("_GeoBoxInv", p.geography.InverseExtent);
+                block.SetVector("_GeoBoxMin", geo.minKm);
+                block.SetVector("_GeoBoxInv", geo.InverseExtent);
                 // Weather km plus the wind travelled gives fixed world km.
                 block.SetVector("_GeoShift", world.WindOffset * .001f);
+                block.SetFloat("_FarReach", farTier ? reach : 31);
+                block.SetFloat("_FarCeiling", geo.farCeilingKm);
+                block.SetTexture("_UltraField", farTier ? view.ultra.texture : view.far.texture);
             }
             block.SetVector("_ColumnEye", eye);
             block.SetVector("_ColumnWind", view.Motion(world));
-            block.SetVector("_GridKm", new Vector4(view.near.WidthKm, view.far.WidthKm, 0, 0));
+            block.SetVector("_GridKm", new Vector4(view.near.WidthKm, view.far.WidthKm, farTier ? view.ultra.WidthKm : view.far.WidthKm, 0));
             block.SetVector("_BoundsKm", bounds);
             block.SetVector("_OutputSize", new Vector4(w, h, 1f / w, 1f / h));
             block.SetVector("_MarchSize", new Vector4(tw, th, 1f / tw, 1f / th));

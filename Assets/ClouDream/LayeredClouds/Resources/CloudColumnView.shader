@@ -15,7 +15,9 @@ Shader "Hidden/ClouDream/Column"
     float4 _Clearings[8];
     int _Technique, _ClearingCount;
     Texture3D<float2> _Geography;
+    Texture3D<float> _UltraField;
     float4 _GeoBoxMin, _GeoBoxInv, _GeoShift;
+    float _FarReach, _FarCeiling;
 
     float3 Ray(float2 pixel)
     {
@@ -35,15 +37,12 @@ Shader "Hidden/ClouDream/Column"
         return _Brush.SampleLevel(sampler_Brush, p, 0) - .5;
     }
 
-    float Macro(float3 p, float t)
+    #ifdef CLOUD_GEOGRAPHY
+    // Fixed geography in world km. The weather may not enter the clearance, whose
+    // border is warped and rounded in the bake. Authored banks join smoothly and
+    // keep the same sculpting.
+    float Geography(float3 p, float d)
     {
-        float a = smoothstep(3.2, 5.65, t);
-        float d = 0;
-        [branch] if (a < 1) d = _NearField.SampleLevel(sampler_Brush, p / _GridKm.x, 0);
-        [branch] if (a > 0) d = lerp(d, _FarField.SampleLevel(sampler_Brush, p / _GridKm.y, 0), a);
-        #ifdef CLOUD_GEOGRAPHY
-        // Fixed geography in world km. The weather may not enter the clearance,
-        // authored banks join it smoothly and keep the same sculpting.
         float3 g = (p + _GeoShift.xyz - _GeoBoxMin.xyz) * _GeoBoxInv.xyz;
         [branch] if (all(g == saturate(g)))
         {
@@ -52,6 +51,18 @@ Shader "Hidden/ClouDream/Column"
             float h = saturate(.5 + .5 * (v.x - d) / .3);
             d = lerp(v.x, d, h) - .3 * h * (1 - h);
         }
+        return d;
+    }
+    #endif
+
+    float Macro(float3 p, float t)
+    {
+        float a = smoothstep(3.2, 5.65, t);
+        float d = 0;
+        [branch] if (a < 1) d = _NearField.SampleLevel(sampler_Brush, p / _GridKm.x, 0);
+        [branch] if (a > 0) d = lerp(d, _FarField.SampleLevel(sampler_Brush, p / _GridKm.y, 0), a);
+        #ifdef CLOUD_GEOGRAPHY
+        d = Geography(p, d);
         #endif
         return d;
     }
@@ -201,6 +212,95 @@ Shader "Hidden/ClouDream/Column"
         return key;
     }
 
+    #ifdef CLOUD_GEOGRAPHY
+    // Far tier inside the authored district. Coarse weather (0.95 km) and the fixed
+    // geography continue the trace from 21 km to _FarReach. It crossfades with the
+    // detailed march over 21-31 km and fades before its own end.
+    float FarShape(float3 p)
+    {
+        float4 billow = Brush(p * .15);
+        float3 q = p + billow.yzw * .21;
+        float d = Geography(p, _UltraField.SampleLevel(sampler_Brush, p / _GridKm.z, 0));
+        return d + _BoundsKm.w * (.70 * billow.x + .31 * Brush(q.zxy * .398).x);
+    }
+
+    // The shell lighting of the near tier with fewer, wider taps.
+    float FarKey(float3 p, float3 ray, float d)
+    {
+        float3 sun = _SunDirCloud.xyz;
+        float shadow = 0, stepKm = .35;
+        [unroll] for (int i = 0; i < 3; i++)
+        {
+            float h = FarShape(p + sun * stepKm);
+            shadow += saturate(.46 - (h - max(0, d)) / (stepKm * .79 + .03)) * .4;
+            stepKm *= 2.6;
+        }
+        float2 k = float2(1, -1);
+        float w = .5;
+        float3 g = k.xyy * FarShape(p + k.xyy * w) + k.yyx * FarShape(p + k.yyx * w)
+                 + k.yxy * FarShape(p + k.yxy * w) + k.xxx * FarShape(p + k.xxx * w);
+        float3 n = g * rsqrt(max(1e-9, dot(g, g)));
+        float facing = dot(n, sun);
+        float direct = facing * .54 + .28 - shadow * .91;
+        float day = smoothstep(-.05, .42, direct);
+        float skyLight = saturate(.48 + FarShape(p + float3(0, .6, 0)) * 1.22);
+        float open = saturate(.31 + .34 * n.y - shadow * .21 + .34 * skyLight);
+        float back = pow(saturate(dot(ray, sun)), 5);
+        float key = lerp(.052 + .39 * open, .525 + .43 * saturate(direct) + .085 * open, day);
+        return key + .22 * back * (1 - abs(dot(ray, n))) + .094 * (skyLight - .68)
+            + .072 * (1 - abs(dot(n, ray))) * saturate(facing + .36);
+    }
+
+    // near: the faded result of the detailed march. clear: its transmittance
+    // in front of 21 km, where this tier starts.
+    float4 AddFar(float4 near, float3 eye, float3 ray, float2 layer, float clear)
+    {
+        float t = max(21, max(0, min(layer.x, layer.y)));
+        float end = min(min(_FarReach, near.w), max(layer.x, layer.y));
+        float tau = 1, keySum = 0, alpha = 0, moment = 0;
+        float clearT = t, hitT = end;
+        const float soft = .25;
+        [loop] for (int i = 0; i < 96 && t < end && tau > .02; i++)
+        {
+            float3 p = eye + t * ray;
+            // The tier covers the district's cloud layer up to a world altitude.
+            if (p.y > _FarCeiling && ray.y >= 0) break;
+            float d = max(FarShape(p), p.y - _FarCeiling);
+            if (d > soft)
+            {
+                clearT = t;
+                // The coarse grid needs no step finer than a third of its voxel.
+                t = min(hitT, t + clamp((d - soft) * .5, .15 + .008 * t, 4));
+                continue;
+            }
+            if (t - clearT > .25)
+            {
+                // Bracket the entry, as in the detailed march.
+                hitT = t;
+                t = .5 * (clearT + t);
+                continue;
+            }
+            hitT = end;
+            float stride = .25 + .01 * t;
+            float density = smoothstep(0, 1, .5 - d * .5 / soft);
+            float weight = tau * (1 - exp2(-6.2 * density * stride));
+            float fade = weight * smoothstep(21, 31, t) * (1 - smoothstep(_FarReach - 12, _FarReach, t))
+                * (1 - smoothstep(_FarCeiling - 3, _FarCeiling, p.y));
+            [branch] if (fade > .0005) keySum += fade * FarKey(p, ray, d);
+            alpha += fade;
+            moment += fade * t;
+            tau -= weight;
+            t += stride;
+            clearT = t;
+        }
+        float add = min(1 - near.y, clear * alpha);
+        if (add < .0005) return near;
+        float total = near.y + add;
+        return float4((near.x * near.y + keySum / alpha * add) / total, total,
+            (near.z * near.y + moment / alpha * add) / total, near.w);
+    }
+    #endif
+
     float4 Integrate(float2 pixel, bool reference)
     {
         float3 ray = Ray(pixel);
@@ -245,6 +345,9 @@ Shader "Hidden/ClouDream/Column"
         // The weather field is a guide, not an exact signed distance.
         // Bracket the first dense sample after each stretch of clear air.
         float clearT = t, hitT = end;
+        #ifdef CLOUD_GEOGRAPHY
+        float clear21 = 1;
+        #endif
         [loop] for (int i = 0; i < 320 && t < end && tau > (reference ? .007 : .018); i++)
         {
             float3 p = eye + t * ray;
@@ -354,16 +457,33 @@ Shader "Hidden/ClouDream/Column"
                 }
                 moment += weight * (t + stride*.5);
                 tau -= weight;
+                #ifdef CLOUD_GEOGRAPHY
+                if (t < 21) clear21 = tau;
+                #endif
                 t += stride;
                 clearT = t;
             }
         }
         float alpha = 1-tau;
+        #ifdef CLOUD_GEOGRAPHY
+        float4 result = float4(0,0,31,scene);
+        if (alpha >= .0005)
+        {
+            float range = moment / alpha;
+            if (!reference)
+                keySum += LayerLight(group,eye,ray) + LayerLight(pending,eye,ray);
+            result = float4(keySum / alpha, alpha * (1-smoothstep(21,31,range)), range, scene);
+        }
+        [branch] if (_FarReach > 31.5 && tau > (reference ? .007 : .018) && clear21 > .002)
+            result = AddFar(result, eye, ray, layer, clear21);
+        return result;
+        #else
         if (alpha < .0005) return float4(0,0,31,scene);
         float range = moment / alpha;
         if (!reference)
             keySum += LayerLight(group,eye,ray) + LayerLight(pending,eye,ray);
         return float4(keySum / alpha, alpha * (1-smoothstep(21,31,range)), range, scene);
+        #endif
     }
 
     float4 Trace(Varyings input) : SV_Target
@@ -497,7 +617,9 @@ Shader "Hidden/ClouDream/Column"
         haze = lerp(haze,float3(.062,.055,.137),smoothstep(.04,.53,ray.y));
         haze += float3(.079,.054,.038) * front;
         float3 air = lerp(sky,haze,_Dusk * .76);
-        color = lerp(color,air,1 - exp2(-.061 * v.z));
+        // Beyond the detailed march (far tier only) the air thickens more slowly,
+        // so distant masses keep a faint silhouette instead of a hard end.
+        color = lerp(color,air,1 - exp2(-.061 * min(v.z,31) - .032 * max(0,v.z - 31)));
         if (v.w > 63.5) return float4(lerp(sky,color,v.y),1);
         return float4(color * v.y, v.y);
     }

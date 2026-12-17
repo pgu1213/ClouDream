@@ -232,18 +232,47 @@ void MakeField(uint3 id : SV_DispatchThreadID)
 // ---------------------------------------------------------------------------
 // World-fixed geography. Baked once into a small volume in world km, outside
 // the advected weather cache. R: authored masses, G: clearance that the
-// weather may not enter. Both are distance bounds so empty-space skips hold.
+// weather may not enter. Both stay close to distance bounds, so the empty-space
+// skips of the trace hold. Every border is warped and rounded, none is carved
+// along a straight line.
 #pragma kernel MakeGeography
+#define GEO_ROUTES 3
+#define GEO_SAMPLES 24
+#define GEO_ZONES 12
+#define GEO_HOLES 12
 RWTexture3D<float2> _GeoOut;
-float4 _GeoPath[48], _GeoRoute[2], _GeoFlank[2], _GeoSea, _GeoHoles[4], _GeoMin, _GeoMax, _GeoDims;
-int _GeoSeed, _GeoHoleCount;
+float4 _GeoPath[GEO_ROUTES * GEO_SAMPLES], _GeoRoute[GEO_ROUTES], _GeoFlank[GEO_ROUTES], _GeoStyle[GEO_ROUTES];
+float4 _GeoZone[GEO_ZONES * 5], _GeoHoles[GEO_HOLES];
+float4 _GeoSea, _GeoMin, _GeoStep, _GeoMax, _GeoDims;
+int _GeoSeed, _GeoHoleCount, _GeoZoneCount, _GeoTerraces;
+
+float4 Unpack(uint h)
+{
+    return float4(h & 255, (h >> 8) & 255, (h >> 16) & 255, h >> 24) / 255;
+}
+
+float SmoothMax(float a, float b, float k)
+{
+    float h = saturate(.5 + .5 * (a - b) / k);
+    return lerp(b, a, h) + k * h * (1 - h);
+}
+
+float SmoothMin(float a, float b, float k)
+{
+    return -SmoothMax(-a, -b, k);
+}
+
+float Ellipsoid(float3 v, float3 radii)
+{
+    return (length(v / radii) - 1) * min(radii.x, min(radii.y, radii.z));
+}
 
 // Arc length, signed lateral offset and half width at the nearest route point.
 float3 RouteFrame(int route, float2 p)
 {
     float best = 1e9;
     float3 frame = float3(0, 1e4, 1);
-    [loop] for (int i = route * 24; i < route * 24 + 23; i++)
+    [loop] for (int i = route * GEO_SAMPLES; i < route * GEO_SAMPLES + GEO_SAMPLES - 1; i++)
     {
         float4 a = _GeoPath[i], b = _GeoPath[i + 1];
         float2 ab = b.xy - a.xy, ap = p - a.xy;
@@ -277,8 +306,7 @@ float Flanks(int route, float3 p, float3 frame)
     [loop] for (int k = k0 - 1; k <= k0 + 2; k++)
     {
         float side = s * 2 - 1;
-        uint h = Hash(uint3(k + 4096, route * 2 + s, _GeoSeed));
-        float4 r = float4(h & 255, (h >> 8) & 255, (h >> 16) & 255, h >> 24) / 255;
+        float4 r = Unpack(Hash(uint3(k + 4096, route * 2 + s, _GeoSeed)));
         float along = (k + .2 + .6 * r.x) * f.x;
         if (along < 0 || along > info.w) continue;
         float radius = .7 + .8 * r.y;
@@ -293,35 +321,204 @@ float Flanks(int route, float3 p, float3 frame)
     return best;
 }
 
+// Continuous canyon walls. The crown rolls along the route and sinks to the
+// floor at both ends, so the mouth and the far end open without a cap.
+float Walls(int route, float3 p, float3 frame, float inner)
+{
+    float4 f = _GeoFlank[route], info = _GeoRoute[route], style = _GeoStyle[route];
+    float side = frame.y < 0 ? -1 : 1;
+    float lump = Weather(float3(frame.x / f.x, side * 3.3 + route * 7.1, p.y * .15));
+    float crown = lerp(f.z, f.w, saturate(.5 + .6 * lump));
+    float ends = smoothstep(0, 1, saturate(min(frame.x, info.w - frame.x) / max(.1, style.y)));
+    float base = info.x - .6;
+    crown = lerp(base - .5, crown, ends);
+    float u = saturate((p.y - base) / max(.1, crown - base));
+    float thick = f.y * (1.1 - .45 * u * u);
+    float2 q = float2(abs(abs(frame.y) - inner - .5 * thick) - .5 * thick, abs(p.y - .5 * (crown + base)) - .5 * max(0, crown - base));
+    return length(max(q, 0)) + min(max(q.x, q.y), 0);
+}
+
+struct RouteSample
+{
+    float open, banks;
+    float3 frame;
+};
+
+RouteSample SampleRoute(int r, float3 p, float wobble, float lift)
+{
+    RouteSample s;
+    s.open = -12;
+    s.banks = 8;
+    s.frame = float3(0, 1e4, 1);
+    float4 info = _GeoRoute[r];
+    if (info.w < .5) return s;
+    s.frame = RouteFrame(r, p.xz);
+    float4 style = _GeoStyle[r];
+    float inner = s.frame.z + style.z * wobble;
+    s.open = min(inner - abs(s.frame.y), min(p.y - info.x, info.y + lift - p.y));
+    s.banks = style.x < .5 ? Flanks(r, p, s.frame) : Walls(r, p, s.frame, inner);
+    return s;
+}
+
+// Rounded masses with satellites at scattered heights. Twenty-five cells keep
+// every mass that can reach the sample, so the distance never overshoots.
+float Isles(float3 p, int salt, float cell, float2 size, float lo, float hi, float density)
+{
+    float best = 4;
+    int2 base = (int2)floor(p.xz / cell);
+    [loop] for (int j = -2; j <= 2; j++)
+    [loop] for (int i = -2; i <= 2; i++)
+    {
+        int2 k = base + int2(i, j);
+        float4 r = Unpack(Hash(uint3(k.x + 8192, k.y + 8192, _GeoSeed + salt * 131 + 17)));
+        if (r.w > density) continue;
+        float4 s = Unpack(Hash(uint3(k.x + 8192, k.y + 8192, _GeoSeed + salt * 131 + 71)));
+        float radius = lerp(size.x, size.y, r.z * r.z);
+        float2 centre = (k + .15 + .7 * r.xy) * cell;
+        float y = lerp(lo + radius, hi - radius, s.x);
+        float3 v = p - float3(centre.x, y, centre.y);
+        float m = Ellipsoid(v, radius * float3(1, .58 + .22 * s.y, .8 + .35 * s.z));
+        // A domed crown and a low shoulder break the ellipsoid.
+        float3 arm = float3(cos(6.283 * s.w), 0, sin(6.283 * s.w));
+        m = min(m, length(v - arm * radius * .62 - float3(0, radius * .32, 0)) - radius * .52);
+        m = min(m, Ellipsoid(v + arm * radius * .7 + float3(0, radius * .18, 0), radius * float3(.5, .34, .5)));
+        float3 off = float3(-arm.z, 0, arm.x) * radius * (1.55 + .4 * r.x) + float3(0, radius * (.9 * s.y - .45), 0);
+        float satellite = length(v - off) - max(.4, radius * .3);
+        best = min(best, min(m, satellite));
+    }
+    return best;
+}
+
+void Basin(float3 p, float3 q, int salt, float4 b, float4 c, float4 e, float4 g, float floorY, float ceilY,
+    inout float cut, inout float clip, inout float own)
+{
+    // Local +z faces the gap. The ring follows the horizontal radii.
+    float rho = length(q.xz / b.xz);
+    float ring = min(b.x, b.z);
+    float interior = min((1 - rho) * ring - .6, min(p.y - floorY, ceilY - p.y));
+    cut = SmoothMax(cut, interior, .6);
+    if (g.z > 0) clip = max(clip, interior - .2);
+    int count = max(6, (int)round(6.283 * ring / c.w));
+    float angle = atan2(q.x, q.z);
+    int k0 = (int)floor((angle / 6.283 + .5) * count);
+    float best = 8;
+    [loop] for (int k = k0 - 1; k <= k0 + 2; k++)
+    {
+        uint slot = (uint)(k + 4 * count) % (uint)count;
+        float4 r = Unpack(Hash(uint3(slot + 4096, salt + 50, _GeoSeed)));
+        float theta = ((slot + .2 + .6 * r.x) / count - .5) * 6.283;
+        float gap = abs(theta);
+        if (gap < g.y) continue;
+        float radius = lerp(e.x, e.y, r.y);
+        float top = r.w < g.x ? lerp(c.y + 1.4, e.z, r.y * .6) : lerp(e.z, e.w, r.z);
+        // Step down toward the gap, and into a low saddle opposite it.
+        top = lerp(lerp(c.y + 2.2, e.z, .5), top, smoothstep(g.y, g.y + .5, gap));
+        top = lerp(top, c.y + 1.3 + 1.1 * r.z, 1 - smoothstep(g.w * .6, g.w, 3.1416 - gap));
+        float2 centre = float2(sin(theta) * b.x, cos(theta) * b.z) * (1 + .08 * (r.x - .5));
+        float2 local = q.xz - centre;
+        float d = Bank(local, p.y, radius, top, c.y - .6);
+        float2 inward = -normalize(centre);
+        d = min(d, Bank(local - inward * radius * .8, p.y, radius * .6, lerp(c.y + 1, top, .45), c.y - .6));
+        best = min(best, d);
+    }
+    own = min(own, best);
+}
+
+void Canopy(float3 p, float shell, int salt, float4 c, float4 e, float4 g, inout float cut, inout float clip, inout float own)
+{
+    // e: deck thickness, peak radius, deck top, highest crown. Toward the rim the
+    // deck sinks and thins and the peaks settle into it, so no edge reads as a cliff.
+    float inner = saturate(-shell / (2 * c.x + 1));
+    float rim = 1 - inner;
+    float top = e.z + .35 * Weather(float3(p.x * .23, 4.1 + salt, p.z * .23)) + .18 * Weather(float3(p.x * .71, 9.7, p.z * .71))
+        - 2.4 * rim * rim;
+    float base = top - e.x * lerp(.3, 1, inner);
+    float m = max(p.y - top, base - p.y) * .8;
+    int2 cellBase = (int2)floor(p.xz / c.w);
+    [loop] for (int j = -1; j <= 1; j++)
+    [loop] for (int i = -1; i <= 1; i++)
+    {
+        int2 k = cellBase + int2(i, j);
+        float4 r = Unpack(Hash(uint3(k.x + 8192, k.y + 8192, _GeoSeed + salt * 131 + 90)));
+        if (r.w > g.x) continue;
+        float2 centre = (k + .2 + .6 * r.xy) * c.w;
+        float radius = e.y * (.6 + .4 * r.z);
+        m = min(m, Bank(p.xz - centre, p.y, radius, lerp(top, lerp(top + 1, e.w, r.y), smoothstep(.25, .8, inner)), base));
+    }
+    own = min(own, SmoothMax(m, shell, .8));
+    // Keep the random weather out of the sky above the deck.
+    float open = min(-shell, p.y - base + .3);
+    cut = SmoothMax(cut, open, .6);
+    clip = max(clip, open - .3);
+}
+
+void Zone(int z, float3 p, inout float cut, inout float clip, inout float cap, inout float own)
+{
+    float4 a = _GeoZone[z * 5], b = _GeoZone[z * 5 + 1], c = _GeoZone[z * 5 + 2], e = _GeoZone[z * 5 + 3], g = _GeoZone[z * 5 + 4];
+    float3 q = p - a.xyz;
+    float cs = cos(b.w), sn = sin(b.w);
+    q.xz = float2(cs * q.x - sn * q.z, sn * q.x + cs * q.z);
+    float salt = z * 3.7 + 1.3;
+    float3 warp = float3(Weather(p * .19 + salt), Weather(p * .19 + salt + 11.1), Weather(p * .19 + salt - 9.3));
+    float shell = Ellipsoid(q + warp * (.35 * c.x), b.xyz);
+    if (shell > 3 + c.x) return;
+    int kind = (int)(a.w + .5);
+    float n = Weather(p * .37 + salt * 2.1);
+    float floorY = c.y + .3 * c.x * n, ceilY = c.z + .3 * c.x * n;
+    if (kind == 0 || kind == 1)
+    {
+        float open = min(-shell, min(p.y - floorY, ceilY - p.y));
+        cut = SmoothMax(cut, open, .6);
+        if (kind == 1 || g.z > 0) clip = max(clip, open - .3);
+        // Masses stand between the crowns when they are given, else in the open air.
+        bool crowns = e.w > e.z;
+        [branch] if (kind == 1 && shell < 1.5)
+            own = min(own, max(Isles(p, z, c.w, e.xy, crowns ? e.z : floorY, crowns ? e.w : ceilY, g.x), shell));
+    }
+    else if (kind == 2)
+    {
+        // The seed weather stays untouched inside, authored masses give way.
+        cap = min(cap, shell - .8);
+        clip = max(clip, -shell - .4);
+    }
+    else if (kind == 3) Basin(p, q, z, b, c, e, g, floorY, ceilY, cut, clip, own);
+    else Canopy(p, shell, z, c, e, g, cut, clip, own);
+}
+
 [numthreads(4,4,4)]
 void MakeGeography(uint3 id : SV_DispatchThreadID)
 {
     if (any(id >= (uint3)_GeoDims.xyz)) return;
-    float3 p = _GeoMin.xyz + (id + .5) * _GeoMin.w;
+    float3 p = _GeoMin.xyz + (id + .5) * _GeoStep.xyz;
     float wobble = Weather(p * float3(.31, .2, .31) + _GeoSeed * .013);
-    float3 main = RouteFrame(0, p.xz), branch = RouteFrame(1, p.xz);
-    float4 a = _GeoRoute[0], b = _GeoRoute[1];
-    float openA = a.w < .5 ? -12 : min(main.z + .6 * wobble - abs(main.y), min(p.y - a.x, a.y - p.y));
-    float openB = b.w < .5 ? -12 : min(branch.z + .6 * wobble - abs(branch.y), min(p.y - b.x, b.y - p.y));
-    float bankA = a.w < .5 ? 8 : Flanks(0, p, main);
-    float bankB = b.w < .5 ? 8 : Flanks(1, p, branch);
-    // Banks of one route never stand in the open air of the other.
-    float cut = max(openA, openB);
-    float banks = min(max(bankA, openB), max(bankB, openA));
+    float lift = 1.1 * Weather(p * .21 + 7.7);
+    RouteSample a = SampleRoute(0, p, wobble, lift), b = SampleRoute(1, p, wobble, lift), c = SampleRoute(2, p, wobble, lift);
+    // Banks of one route never stand in the open air of another.
+    float cut = max(a.open, max(b.open, c.open));
+    float mass = min(max(a.banks, max(b.open, c.open)), min(max(b.banks, max(a.open, c.open)), max(c.banks, max(a.open, b.open))));
+    // An undulating low sea that rises in soft terraces away from the first route.
+    float steps = max(0, abs(a.frame.y) - a.frame.z) / _GeoSea.w + .35 * wobble;
+    float terrace = min(_GeoTerraces, floor(steps) + smoothstep(.7, 1, frac(steps)));
+    float height = _GeoSea.x + _GeoSea.y * (Weather(float3(p.x * .37, 7.3, p.z * .37)) + .45 * Weather(float3(p.x * 1.1, 2.1, p.z * 1.1)))
+        + _GeoSea.z * terrace;
+    mass = min(mass, max(p.y - height, height - 1.1 - p.y) * .8);
+    float clip = -12, cap = 12, own = 8;
+    [loop] for (int z = 0; z < _GeoZoneCount; z++)
+        Zone(z, p, cut, clip, cap, own);
+    mass = SmoothMin(SmoothMax(mass, clip, .5), own, .35);
+    // High towers would close every view into a roof. An undulating sky floor
+    // keeps the district open above it, mountain zones keep their full height.
+    if (_GeoMax.w > 0)
+        cut = max(cut, .7 * (p.y - _GeoMax.w - 1.4 * Weather(float3(p.x * .11, 5.3, p.z * .11))));
+    cut = min(cut, cap);
     [loop] for (int j = 0; j < _GeoHoleCount; j++)
     {
         float hole = _GeoHoles[j].w - length(p - _GeoHoles[j].xyz);
         cut = max(cut, hole);
-        banks = max(banks, hole);
+        mass = max(mass, hole);
     }
-    // An undulating low sea that rises in soft terraces away from the valley.
-    float steps = max(0, abs(main.y) - main.z) / _GeoSea.w + .35 * wobble;
-    float terrace = min(6, floor(steps) + smoothstep(.7, 1, frac(steps)));
-    float height = _GeoSea.x + _GeoSea.y * (Weather(float3(p.x * .37, 7.3, p.z * .37)) + .45 * Weather(float3(p.x * 1.1, 2.1, p.z * 1.1)))
-        + _GeoSea.z * terrace;
-    float sea = max(p.y - height, height - 1.1 - p.y) * .8;
-    // Hand back to the open weather near the district edges.
+    // Hand back to the open weather near the district edges, top and bottom.
     float2 e = min(p.xz - _GeoMin.xz, _GeoMax.xz - p.xz);
-    float edge = saturate(1 - min(e.x, e.y) / 4);
-    _GeoOut[id] = float2(min(banks, sea) + edge * 8, cut - edge * 14);
+    float edge = saturate(1 - min(min(e.x, e.y), min((_GeoMax.y - p.y) * 1.6, (p.y - _GeoMin.y) * 4)) / 4);
+    _GeoOut[id] = float2(mass + edge * 8, cut - edge * 14);
 }

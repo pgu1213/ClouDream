@@ -57,6 +57,7 @@ MonoBehaviour:
     towers: 0.68
     shelves: 0.22
   regions: []
+  geography: {fileID: 11400000, guid: a8bff28904e63d342917b8b8e35ca525, type: 2}
   relief: 1
   detail: 1
   windMetresPerSecond: {x: 4, y: 1.5}

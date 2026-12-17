@@ -13,10 +13,16 @@ MonoBehaviour:
   m_Name: Voyage Geography
   m_EditorClassIdentifier: Assembly-CSharp::ClouDream.LayeredClouds.CloudGeographyProfile
   seed: 723
-  minKm: {x: 86, y: 2, z: -10}
-  maxKm: {x: 140, y: 18, z: 58}
-  voxelKm: 0.3
-  valley:
+  minKm: {x: 66, y: 4, z: -20}
+  maxKm: {x: 176, y: 56, z: 78}
+  voxelKm: 0.45
+  verticalVoxelKm: 0.65
+  farReachKm: 60
+  farCeilingKm: 23
+  skyClearKm: 26
+  routes:
+  - name: Bell valley
+    style: 0
     pointsKm:
     - {x: 113, y: -9}
     - {x: 112.4, y: 2}
@@ -27,23 +33,560 @@ MonoBehaviour:
     - {x: 115.5, y: 38}
     - {x: 114, y: 54}
     halfWidthKm: {x: 3.8, y: 6.5}
-    floorCeilingKm: {x: 5.8, y: 16}
+    floorCeilingKm: {x: 5.8, y: 21.5}
     flanksKm: {x: 2.6, y: 1.6, z: 10.5, w: 15.5}
     broken: 0.3
-  sideRoute:
+    wobbleKm: 0.6
+    endFadeKm: 0
+  - name: Hermit canyon
+    style: 1
     pointsKm:
     - {x: 111.3, y: 8.3}
-    - {x: 107.5, y: 10.5}
-    - {x: 104.5, y: 8}
-    - {x: 101, y: 11.5}
-    - {x: 95, y: 10}
-    halfWidthKm: {x: 1.6, y: 2.2}
-    floorCeilingKm: {x: 5.8, y: 13}
-    flanksKm: {x: 2.2, y: 1.1, z: 9, w: 13}
-    broken: 0.4
+    - {x: 107.6, y: 10.6}
+    - {x: 104.2, y: 9.5}
+    - {x: 100.4, y: 10.4}
+    - {x: 95.8, y: 11.7}
+    - {x: 91.6, y: 13.1}
+    halfWidthKm: {x: 1.2, y: 1.8}
+    floorCeilingKm: {x: 5.8, y: 26}
+    flanksKm: {x: 2.6, y: 1.6, z: 12.2, w: 14.5}
+    broken: 0
+    wobbleKm: 0.3
+    endFadeKm: 2.5
   seaKm: {x: 6.35, y: 0.42, z: 0.34, w: 2.6}
-  holesKm:
-  - {x: 110.5, y: 8.35, z: 19.5, w: 1.9}
-  - {x: 112.1, y: 9.3, z: 4.2, w: 0.7}
-  villageKm: {x: 110.5, y: 8.9, z: 19.5}
-  overlookKm: {x: 112.1, y: 9.35, z: 4.2}
+  seaTerraces: 4
+  zones:
+  - name: Open expanse
+    kind: 0
+    centreKm: {x: 134.8, y: 24, z: 40.3}
+    radiiKm: {x: 22, y: 60, z: 30}
+    yawDegrees: 58.6
+    featherKm: 4
+    floorCeilingKm: {x: 8.3, y: 44}
+    cellKm: 0
+    sizeKm: {x: 0, y: 0}
+    crownKm: {x: 0, y: 0}
+    density: 0
+    gapDegrees: 0
+    saddleDegrees: 0
+    clearMasses: 1
+  - name: Archipelago
+    kind: 1
+    centreKm: {x: 138, y: 14, z: 4}
+    radiiKm: {x: 16, y: 60, z: 15}
+    yawDegrees: 15
+    featherKm: 3
+    floorCeilingKm: {x: 8, y: 40}
+    cellKm: 6.5
+    sizeKm: {x: 1.3, y: 2.4}
+    crownKm: {x: 10.5, y: 15.5}
+    density: 0.5
+    gapDegrees: 0
+    saddleDegrees: 0
+    clearMasses: 0
+  - name: Hermit hollow
+    kind: 0
+    centreKm: {x: 89, y: 22, z: 18}
+    radiiKm: {x: 7.5, y: 60, z: 8.5}
+    yawDegrees: 0
+    featherKm: 2
+    floorCeilingKm: {x: 7.4, y: 40}
+    cellKm: 0
+    sizeKm: {x: 0, y: 0}
+    crownKm: {x: 0, y: 0}
+    density: 0
+    gapDegrees: 0
+    saddleDegrees: 0
+    clearMasses: 1
+  - name: Southern mountains
+    kind: 2
+    centreKm: {x: 96, y: 16, z: -3}
+    radiiKm: {x: 8, y: 16, z: 7}
+    yawDegrees: 0
+    featherKm: 3
+    floorCeilingKm: {x: 0, y: 0}
+    cellKm: 0
+    sizeKm: {x: 0, y: 0}
+    crownKm: {x: 0, y: 0}
+    density: 0
+    gapDegrees: 0
+    saddleDegrees: 0
+    clearMasses: 0
+  - name: Eastern mountains
+    kind: 2
+    centreKm: {x: 161, y: 16, z: 2}
+    radiiKm: {x: 8, y: 16, z: 8}
+    yawDegrees: 0
+    featherKm: 3
+    floorCeilingKm: {x: 0, y: 0}
+    cellKm: 0
+    sizeKm: {x: 0, y: 0}
+    crownKm: {x: 0, y: 0}
+    density: 0
+    gapDegrees: 0
+    saddleDegrees: 0
+    clearMasses: 0
+  - name: Crown basin
+    kind: 3
+    centreKm: {x: 144, y: 10, z: 46}
+    radiiKm: {x: 6.5, y: 5, z: 6.5}
+    yawDegrees: -121.5
+    featherKm: 2
+    floorCeilingKm: {x: 6.6, y: 15}
+    cellKm: 2.6
+    sizeKm: {x: 0.9, y: 1.6}
+    crownKm: {x: 12.5, y: 15.5}
+    density: 0.12
+    gapDegrees: 42
+    saddleDegrees: 72
+    clearMasses: 1
+  - name: High canopy
+    kind: 4
+    centreKm: {x: 88, y: 30, z: 45}
+    radiiKm: {x: 17, y: 60, z: 20}
+    yawDegrees: 0
+    featherKm: 3
+    floorCeilingKm: {x: 0, y: 0}
+    cellKm: 8
+    sizeKm: {x: 1.6, y: 2}
+    crownKm: {x: 19.5, y: 24}
+    density: 0.33
+    gapDegrees: 0
+    saddleDegrees: 0
+    clearMasses: 0
+  - name: East passage
+    kind: 0
+    centreKm: {x: 146, y: 20, z: 18}
+    radiiKm: {x: 8, y: 60, z: 14}
+    yawDegrees: 0
+    featherKm: 3
+    floorCeilingKm: {x: 8.4, y: 40}
+    cellKm: 0
+    sizeKm: {x: 0, y: 0}
+    crownKm: {x: 0, y: 0}
+    density: 0
+    gapDegrees: 0
+    saddleDegrees: 0
+    clearMasses: 0
+  - name: West passage
+    kind: 0
+    centreKm: {x: 111, y: 20, z: -1}
+    radiiKm: {x: 15, y: 60, z: 6.5}
+    yawDegrees: 0
+    featherKm: 2.5
+    floorCeilingKm: {x: 14.5, y: 40}
+    cellKm: 0
+    sizeKm: {x: 0, y: 0}
+    crownKm: {x: 0, y: 0}
+    density: 0
+    gapDegrees: 0
+    saddleDegrees: 0
+    clearMasses: 0
+  landmarks:
+  - name: Launch overlook
+    kind: 1
+    seed: 723
+    positionKm: {x: 112.1, y: 9.35, z: 4.2}
+    face: 1
+    facingDegrees: 0
+    radiusMetres: 240
+    depthMetres: 330
+    houses: 0
+    trees: 8
+    treeScale: 2.2
+    hazePerKm: 0.045
+    clearKm: {x: 0.05, y: 0.7}
+  - name: Bell village
+    kind: 0
+    seed: 723
+    positionKm: {x: 110.5, y: 8.9, z: 19.5}
+    face: 0
+    facingDegrees: 0
+    radiusMetres: 1150
+    depthMetres: 1550
+    houses: 30
+    trees: 90
+    treeScale: 6
+    hazePerKm: 0.045
+    clearKm: {x: 0.55, y: 1.9}
+  - name: North lookout
+    kind: 1
+    seed: 1291
+    positionKm: {x: 112.6, y: 9.95, z: 26.8}
+    face: 3
+    facingDegrees: 0
+    radiusMetres: 260
+    depthMetres: 420
+    houses: 0
+    trees: 6
+    treeScale: 2.4
+    hazePerKm: 0.045
+    clearKm: {x: 0.05, y: 0.75}
+  - name: Crown town
+    kind: 0
+    seed: 911
+    positionKm: {x: 144, y: 10.4, z: 46}
+    face: 2
+    facingDegrees: 0
+    radiusMetres: 1350
+    depthMetres: 2600
+    houses: 40
+    trees: 70
+    treeScale: 6.5
+    hazePerKm: 0.012
+    clearKm: {x: 0.9, y: 2.5}
+  - name: Canyon hermitage
+    kind: 0
+    seed: 4127
+    positionKm: {x: 88.7, y: 9.6, z: 14.1}
+    face: -1
+    facingDegrees: 108
+    radiusMetres: 480
+    depthMetres: 820
+    houses: 6
+    trees: 26
+    treeScale: 3.6
+    hazePerKm: 0.045
+    clearKm: {x: 0.35, y: 1.1}
+  - name: Isle rock
+    kind: 1
+    seed: 377
+    positionKm: {x: 136.5, y: 12.2, z: 9.5}
+    face: 0
+    facingDegrees: 0
+    radiusMetres: 260
+    depthMetres: 520
+    houses: 0
+    trees: 6
+    treeScale: 2.2
+    hazePerKm: 0.045
+    clearKm: {x: 0.2, y: 1.4}
+  - name: Canopy perch
+    kind: 1
+    seed: 5303
+    positionKm: {x: 93, y: 21.2, z: 34}
+    face: -1
+    facingDegrees: -16
+    radiusMetres: 230
+    depthMetres: 520
+    houses: 0
+    trees: 7
+    treeScale: 2.4
+    hazePerKm: 0.045
+    clearKm: {x: 0.1, y: 0.9}
+  - name: Expanse waymark
+    kind: 1
+    seed: 2203
+    positionKm: {x: 121.5, y: 10.7, z: 35.5}
+    face: 3
+    facingDegrees: 0
+    radiusMetres: 170
+    depthMetres: 340
+    houses: 0
+    trees: 4
+    treeScale: 2
+    hazePerKm: 0.045
+    clearKm: {x: 0.08, y: 0.5}
+  - name: Canyon gate
+    kind: 1
+    seed: 61
+    positionKm: {x: 107.2, y: 11.2, z: 10.3}
+    face: 4
+    facingDegrees: 0
+    radiusMetres: 130
+    depthMetres: 300
+    houses: 0
+    trees: 3
+    treeScale: 1.8
+    hazePerKm: 0.045
+    clearKm: {x: 0.08, y: 0.6}
+  places:
+  - name: Launch
+    from: 0
+    to: 1
+    eyeKm: {x: 0, y: 0, z: 0}
+    targetKm: {x: 0, y: 0, z: 0}
+    lookoutMetres: 16
+    along: 0
+    offsetMetres: {x: 0, y: 0, z: 0}
+    orbitDegrees: 0
+    targetLiftMetres: 120
+    fieldOfView: 42
+    biasDegrees: {x: -3, y: 5}
+  - name: Bell valley
+    from: 0
+    to: 1
+    eyeKm: {x: 0, y: 0, z: 0}
+    targetKm: {x: 0, y: 0, z: 0}
+    lookoutMetres: 16
+    along: 0.5
+    offsetMetres: {x: -900, y: 350, z: 0}
+    orbitDegrees: 0
+    targetLiftMetres: 120
+    fieldOfView: 50
+    biasDegrees: {x: 0, y: 0}
+  - name: Bell village
+    from: 0
+    to: 1
+    eyeKm: {x: 0, y: 0, z: 0}
+    targetKm: {x: 0, y: 0, z: 0}
+    lookoutMetres: 16
+    along: 1
+    offsetMetres: {x: 0, y: 260, z: 2700}
+    orbitDegrees: 28
+    targetLiftMetres: 40
+    fieldOfView: 52
+    biasDegrees: {x: 0, y: 0}
+  - name: North vista
+    from: 2
+    to: 3
+    eyeKm: {x: 0, y: 0, z: 0}
+    targetKm: {x: 0, y: 0, z: 0}
+    lookoutMetres: 16
+    along: 0.003
+    offsetMetres: {x: 0, y: 0, z: 0}
+    orbitDegrees: 0
+    targetLiftMetres: 250
+    fieldOfView: 34
+    biasDegrees: {x: 0, y: 0}
+  - name: Open expanse
+    from: -1
+    to: 3
+    eyeKm: {x: 122, y: 13.6, z: 31.5}
+    targetKm: {x: 0, y: 0, z: 0}
+    lookoutMetres: 0
+    along: 0
+    offsetMetres: {x: 0, y: 0, z: 0}
+    orbitDegrees: 0
+    targetLiftMetres: 300
+    fieldOfView: 64
+    biasDegrees: {x: 0, y: 0}
+  - name: Crown town
+    from: 2
+    to: 3
+    eyeKm: {x: 0, y: 0, z: 0}
+    targetKm: {x: 0, y: 0, z: 0}
+    lookoutMetres: 16
+    along: 1
+    offsetMetres: {x: 0, y: 600, z: 3800}
+    orbitDegrees: -15
+    targetLiftMetres: 120
+    fieldOfView: 44
+    biasDegrees: {x: 0, y: 0}
+  - name: Archipelago
+    from: -1
+    to: -1
+    eyeKm: {x: 147, y: 15.5, z: -3}
+    targetKm: {x: 131, y: 13.5, z: 10}
+    lookoutMetres: 0
+    along: 0
+    offsetMetres: {x: 0, y: 0, z: 0}
+    orbitDegrees: 0
+    targetLiftMetres: 0
+    fieldOfView: 60
+    biasDegrees: {x: 0, y: 0}
+  - name: Hermit canyon
+    from: -1
+    to: 4
+    eyeKm: {x: 99.6, y: 9.95, z: 10.6}
+    targetKm: {x: 0, y: 0, z: 0}
+    lookoutMetres: 0
+    along: 0
+    offsetMetres: {x: 0, y: 0, z: 0}
+    orbitDegrees: 0
+    targetLiftMetres: 150
+    fieldOfView: 58
+    biasDegrees: {x: 0, y: 0}
+  - name: Canyon hermitage
+    from: -1
+    to: 4
+    eyeKm: {x: 90.65, y: 10.3, z: 13.1}
+    targetKm: {x: 0, y: 0, z: 0}
+    lookoutMetres: 0
+    along: 0
+    offsetMetres: {x: 0, y: 0, z: 0}
+    orbitDegrees: 0
+    targetLiftMetres: 40
+    fieldOfView: 50
+    biasDegrees: {x: 0, y: 0}
+  - name: High canopy
+    from: 6
+    to: -1
+    eyeKm: {x: 0, y: 0, z: 0}
+    targetKm: {x: 85, y: 20.2, z: 62}
+    lookoutMetres: 10
+    along: 0
+    offsetMetres: {x: 0, y: 60, z: -120}
+    orbitDegrees: 0
+    targetLiftMetres: 0
+    fieldOfView: 62
+    biasDegrees: {x: 0, y: 0}
+  - name: Cloud mountains
+    from: -1
+    to: -1
+    eyeKm: {x: 114.5, y: 17, z: -3.5}
+    targetKm: {x: 96, y: 17, z: -3}
+    lookoutMetres: 0
+    along: 0
+    offsetMetres: {x: 0, y: 0, z: 0}
+    orbitDegrees: 0
+    targetLiftMetres: 0
+    fieldOfView: 52
+    biasDegrees: {x: 0, y: 0}
+  launchPlace: 0
+  tourStops:
+  - place: 0
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 3.5
+    kmPerSecond: 0
+  - place: 1
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: 2
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: -1
+    eyeKm: {x: 110.8, y: 9.45, z: 20.2}
+    lookKm: {x: 112.6, y: 10.2, z: 26.8}
+    fieldOfView: 50
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: -1
+    eyeKm: {x: 111.95, y: 10.25, z: 26.35}
+    lookKm: {x: 144, y: 10.65, z: 46}
+    fieldOfView: 40
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: 3
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 4
+    kmPerSecond: 0
+  - place: 4
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: 5
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 0
+    kmPerSecond: 1.3
+  - place: -1
+    eyeKm: {x: 144.4, y: 11.1, z: 46.6}
+    lookKm: {x: 153, y: 11.8, z: 45}
+    fieldOfView: 50
+    dwellSeconds: 0
+    kmPerSecond: 1.3
+  - place: -1
+    eyeKm: {x: 150.6, y: 11.9, z: 44.2}
+    lookKm: {x: 150, y: 12.5, z: 30}
+    fieldOfView: 54
+    dwellSeconds: 0
+    kmPerSecond: 1.7
+  - place: -1
+    eyeKm: {x: 151, y: 13.5, z: 30}
+    lookKm: {x: 148, y: 15, z: 6}
+    fieldOfView: 56
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: -1
+    eyeKm: {x: 151, y: 15, z: 13}
+    lookKm: {x: 146, y: 15, z: -3}
+    fieldOfView: 58
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: -1
+    eyeKm: {x: 150.5, y: 15.5, z: -0.5}
+    lookKm: {x: 131, y: 14, z: 6}
+    fieldOfView: 58
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: 6
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: -1
+    eyeKm: {x: 130, y: 19, z: 2}
+    lookKm: {x: 100, y: 17, z: -3}
+    fieldOfView: 56
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: 10
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: -1
+    eyeKm: {x: 111.6, y: 13.6, z: 2.5}
+    lookKm: {x: 100, y: 10.5, z: 10.5}
+    fieldOfView: 56
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: -1
+    eyeKm: {x: 109, y: 10.6, z: 9.6}
+    lookKm: {x: 96, y: 10, z: 11.4}
+    fieldOfView: 58
+    dwellSeconds: 0
+    kmPerSecond: 1.3
+  - place: -1
+    eyeKm: {x: 104.2, y: 10.25, z: 9.6}
+    lookKm: {x: 96, y: 10, z: 11.4}
+    fieldOfView: 58
+    dwellSeconds: 0
+    kmPerSecond: 1.3
+  - place: 7
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 0
+    kmPerSecond: 1.3
+  - place: 8
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 0
+    kmPerSecond: 1.3
+  - place: -1
+    eyeKm: {x: 86.5, y: 13.8, z: 17}
+    lookKm: {x: 89, y: 18, z: 30}
+    fieldOfView: 58
+    dwellSeconds: 0
+    kmPerSecond: 1.4
+  - place: -1
+    eyeKm: {x: 86.5, y: 17.8, z: 22.5}
+    lookKm: {x: 91, y: 20.5, z: 40}
+    fieldOfView: 60
+    dwellSeconds: 0
+    kmPerSecond: 1.4
+  - place: -1
+    eyeKm: {x: 89.5, y: 20.4, z: 28}
+    lookKm: {x: 87, y: 20.5, z: 55}
+    fieldOfView: 60
+    dwellSeconds: 0
+    kmPerSecond: 0
+  - place: 9
+    eyeKm: {x: 0, y: 0, z: 0}
+    lookKm: {x: 0, y: 0, z: 0}
+    fieldOfView: 0
+    dwellSeconds: 5
+    kmPerSecond: 0
+  spawnInPlay: 1
+  startAtLaunch: 1
+  farClipKm: 65
+  tourKmPerSecond: 2
+  tourDwellSeconds: 3

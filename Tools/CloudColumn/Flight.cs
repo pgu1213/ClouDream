@@ -56,113 +56,148 @@ public static class Flight
             });
     }
 
-    // Look review of the world-fixed geography slice: launch (0), mid valley (1), arrival (2).
+    // Voyage views on the production spawn: launch (0), valley (1), bell village (2).
     // The islands are HideAndDontSave, the column profile is a copy, the far clip is restored.
-    public static async Task<string> Voyage(string name, int width, int view, float timeOfDay)
+    public static Task<string> Voyage(string name, int width, int view, float timeOfDay)
     {
         if (view < 0 || view > 2) throw new ArgumentOutOfRangeException(nameof(view));
+        return Place(name, width, view, 2, 1, timeOfDay);
+    }
+
+    // Any authored place, held still for the given frames. A negative stride returns GPU timings.
+    public static Task<string> Place(string name, int width, int place, int frames, int stride, float timeOfDay) =>
+        Journey(name, width, frames, stride, timeOfDay, 0, (voyage, frame) =>
+        {
+            if (!voyage.TryPose(place, out var position, out var rotation, out float fov))
+                throw new ArgumentOutOfRangeException(nameof(place), $"The geography has {voyage.PlaceCount} places.");
+            return (position, rotation, fov);
+        });
+
+    // The guided flight of the geography, sampled at fps from a start second, with
+    // motion through the warm-up frames. A negative stride returns GPU timings.
+    public static Task<string> Tour(string name, int width, float startSecond, int frames, int fps, int stride, float timeOfDay)
+    {
+        if (fps < 1 || startSecond < 0) throw new ArgumentOutOfRangeException(nameof(fps));
+        return Journey(name, width, frames, stride, timeOfDay, 24, (voyage, frame) =>
+        {
+            float seconds = Mathf.Max(0, startSecond + (frame - 24f) / fps);
+            if (!voyage.TourPose(Mathf.Min(seconds, voyage.TourSeconds - .01f), out var position, out var rotation, out float fov))
+                throw new InvalidOperationException("The geography has no guided flight.");
+            return (position, rotation, fov);
+        });
+    }
+
+    // Samples the guided flight at 20 Hz without rendering: island clearance (grass and
+    // rock, overlook eyes stand 16 m above their grass by design), pitch, turn rate and speed.
+    public static string TourCheck()
+    {
+        var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
+        if (!world || !world.column || Application.isPlaying)
+            throw new InvalidOperationException("Open ClouDreamSky with Cloud Column enabled in Edit mode.");
+        var geo = world.column.geography
+            ? world.column.geography
+            : UnityEditor.AssetDatabase.LoadAssetAtPath<CloudGeographyProfile>("Assets/ClouDream/LayeredClouds/Data/Voyage Geography.asset");
+        if (!geo) throw new InvalidOperationException("Assign a Cloud geography to the column profile.");
+        var voyage = CloudVoyage.Spawn(world, geo, HideFlags.HideAndDontSave);
+        try
+        {
+            var islands = voyage.GetComponentsInChildren<CloudVoyageIsland>();
+            float length = voyage.TourSeconds, dt = .05f;
+            var report = new System.Text.StringBuilder();
+            report.AppendLine(F($"tour {length:0.0} s, {islands.Length} islands"));
+            report.AppendLine("arrivals " + string.Join(", ", voyage.TourArrivals().Select(a => F($"{a.place}@{a.seconds:0.0}"))));
+            var worst = new (float clearance, float t)[islands.Length];
+            for (int i = 0; i < worst.Length; i++) worst[i] = (float.MaxValue, 0);
+            float maxPitch = 0, pitchAt = 0, maxYaw = 0, yawAt = 0, maxSpeed = 0, speedAt = 0, maxPitchRate = 0, pitchRateAt = 0;
+            Vector3 lastPosition = default;
+            Vector2 lastAngles = default;
+            for (int k = 0; k * dt <= length; k++)
+            {
+                float t = k * dt;
+                if (!voyage.TourPose(t, out var position, out var rotation, out _)) continue;
+                for (int i = 0; i < islands.Length; i++)
+                {
+                    float c = Clearance(islands[i], position);
+                    if (c < worst[i].clearance) worst[i] = (c, t);
+                }
+                Vector3 forward = rotation * Vector3.forward;
+                var angles = new Vector2(Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg, Mathf.Asin(Mathf.Clamp(forward.y, -1, 1)) * Mathf.Rad2Deg);
+                if (Mathf.Abs(angles.y) > maxPitch) (maxPitch, pitchAt) = (Mathf.Abs(angles.y), t);
+                if (k > 0)
+                {
+                    float yawRate = Mathf.Abs(Mathf.DeltaAngle(lastAngles.x, angles.x)) / dt;
+                    float pitchRate = Mathf.Abs(angles.y - lastAngles.y) / dt;
+                    float speed = Vector3.Distance(position, lastPosition) / dt * .001f;
+                    if (yawRate > maxYaw) (maxYaw, yawAt) = (yawRate, t);
+                    if (pitchRate > maxPitchRate) (maxPitchRate, pitchRateAt) = (pitchRate, t);
+                    if (speed > maxSpeed) (maxSpeed, speedAt) = (speed, t);
+                }
+                lastPosition = position;
+                lastAngles = angles;
+            }
+            report.AppendLine(F($"max |pitch| {maxPitch:0.0} deg at {pitchAt:0.0} s, max turn {maxYaw:0.0} deg/s at {yawAt:0.0} s"));
+            report.AppendLine(F($"max pitch rate {maxPitchRate:0.0} deg/s at {pitchRateAt:0.0} s, max speed {maxSpeed:0.00} km/s at {speedAt:0.0} s"));
+            for (int i = 0; i < islands.Length; i++)
+                report.AppendLine(F($"{islands[i].name}: min clearance {worst[i].clearance:0} m at {worst[i].t:0.0} s (place {voyage.TourPlace(worst[i].t)})"));
+            return report.ToString();
+        }
+        finally
+        {
+            voyage.Release();
+        }
+    }
+
+    // Metres from a point to an island: above the grass, beside the rim or below the rock.
+    private static float Clearance(CloudVoyageIsland island, Vector3 point)
+    {
+        Vector3 o = island.transform.position;
+        var local = new Vector2(point.x - o.x, point.z - o.z);
+        float r = local.magnitude, rim = island.radiusMetres;
+        float top = r < rim ? island.Ground(local).y : o.y;
+        float bottom = o.y - island.depthMetres;
+        float vertical = point.y >= top ? point.y - top : point.y <= bottom ? bottom - point.y : -Mathf.Min(top - point.y, point.y - bottom);
+        if (r < rim) return vertical;
+        return vertical < 0 ? r - rim : Mathf.Sqrt((r - rim) * (r - rim) + vertical * vertical);
+    }
+
+    private static string F(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
+
+    private static async Task<string> Journey(string name, int width, int frames, int stride, float timeOfDay, int startFrame,
+        Func<CloudVoyage, int, (Vector3 position, Quaternion rotation, float fov)> pose)
+    {
+        if (float.IsNaN(timeOfDay) || timeOfDay < 0 || timeOfDay > 2) throw new ArgumentOutOfRangeException(nameof(timeOfDay));
         var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
         var cam = Camera.main;
         if (!world || !world.column || !cam || Application.isPlaying)
             throw new InvalidOperationException("Open ClouDreamSky with Cloud Column enabled in Edit mode.");
-        const string path = "Assets/ClouDream/LayeredClouds/Data/Voyage Geography.asset";
-        var geo = UnityEditor.AssetDatabase.LoadAssetAtPath<CloudGeographyProfile>(path);
-        if (!geo)
-        {
-            geo = ScriptableObject.CreateInstance<CloudGeographyProfile>();
-            UnityEditor.AssetDatabase.CreateAsset(geo, path);
-        }
+        // The shipped column profile carries the geography. Fall back to the asset if it was switched off.
+        var geo = world.column.geography
+            ? world.column.geography
+            : UnityEditor.AssetDatabase.LoadAssetAtPath<CloudGeographyProfile>("Assets/ClouDream/LayeredClouds/Data/Voyage Geography.asset");
+        if (!geo) throw new InvalidOperationException("Assign a Cloud geography to the column profile.");
         var original = world.column;
-        var oldFar = cam.farClipPlane;
         var profile = Object.Instantiate(original);
         profile.geography = geo;
-        GameObject village = null, overlook = null;
+        CloudVoyage voyage = null;
         try
         {
-            Vector3 v = geo.villageKm * 1000 - world.OriginOffsetMetres, o = geo.overlookKm * 1000 - world.OriginOffsetMetres;
-            var toward = Vector3.ProjectOnPlane(v - o, Vector3.up).normalized;
-            village = Island("Voyage village", CloudVoyageIsland.Kind.Village, v, -toward, 1150, 1550, 30, 90, 6);
-            overlook = Island("Voyage overlook", CloudVoyageIsland.Kind.Overlook, o, toward, 240, 330, 0, 8, 2.2f);
-            var eye = overlook.GetComponent<CloudVoyageIsland>().Lookout(16);
-            Vector3 position, target = v + Vector3.up * 120;
-            float fov;
-            Quaternion bias = Quaternion.identity;
-            switch (view)
-            {
-                case 0: position = eye; fov = 42; bias = Quaternion.Euler(-3, 5, 0); break;
-                case 1: position = Vector3.Lerp(eye, v, .5f) - Vector3.Cross(Vector3.up, toward) * 900 + Vector3.up * 350; fov = 50; break;
-                default: position = v - Quaternion.Euler(0, 28, 0) * toward * 2700 + Vector3.up * 260; target = v + Vector3.up * 40; fov = 52; break;
-            }
-            var rotation = Quaternion.LookRotation(target - position) * bias;
-            cam.farClipPlane = 80000;
             world.column = profile;
-            return await Capture(name, width, 0, 2, 1, true, (int)CloudTechnique.Sculpted, (int)CloudQuality.Game, 0, 1,
-                timeOfDay: timeOfDay, customPose: (camera, frame) =>
+            voyage = CloudVoyage.Spawn(world, geo, HideFlags.HideAndDontSave);
+            voyage.Attach(cam);
+            return await Capture(name, width, 0, frames, stride, true, (int)CloudTechnique.Sculpted, (int)CloudQuality.Game,
+                startFrame, 1, timeOfDay: timeOfDay, customPose: (camera, frame) =>
                 {
-                    camera.fieldOfView = fov;
-                    camera.transform.SetPositionAndRotation(position, rotation);
+                    var p = pose(voyage, frame);
+                    camera.fieldOfView = p.fov;
+                    camera.transform.SetPositionAndRotation(p.position, p.rotation);
                 });
         }
         finally
         {
             world.column = original;
-            cam.farClipPlane = oldFar;
-            if (village) Object.DestroyImmediate(village);
-            if (overlook) Object.DestroyImmediate(overlook);
+            if (voyage) voyage.Release();
             Object.DestroyImmediate(profile);
         }
-    }
-
-    // Free pose (km, degrees) over the slice, with or without the fixed geography.
-    public static async Task<string> VoyageProbe(string name, int width, float x, float y, float z, float pitch, float yaw,
-        float fov, bool geography, float timeOfDay)
-    {
-        var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
-        var cam = Camera.main;
-        if (!world || !world.column || !cam || Application.isPlaying)
-            throw new InvalidOperationException("Open ClouDreamSky with Cloud Column enabled in Edit mode.");
-        var geo = UnityEditor.AssetDatabase.LoadAssetAtPath<CloudGeographyProfile>("Assets/ClouDream/LayeredClouds/Data/Voyage Geography.asset");
-        var original = world.column;
-        var oldFar = cam.farClipPlane;
-        var profile = Object.Instantiate(original);
-        profile.geography = geography ? geo : null;
-        try
-        {
-            cam.farClipPlane = 80000;
-            world.column = profile;
-            var position = new Vector3(x, y, z) * 1000 - world.OriginOffsetMetres;
-            var rotation = Quaternion.Euler(pitch, yaw, 0);
-            return await Capture(name, width, 0, 2, 1, true, (int)CloudTechnique.Sculpted, (int)CloudQuality.Game, 0, 1,
-                timeOfDay: timeOfDay, customPose: (camera, frame) =>
-                {
-                    camera.fieldOfView = fov;
-                    camera.transform.SetPositionAndRotation(position, rotation);
-                });
-        }
-        finally
-        {
-            world.column = original;
-            cam.farClipPlane = oldFar;
-            Object.DestroyImmediate(profile);
-        }
-    }
-
-    private static GameObject Island(string name, CloudVoyageIsland.Kind kind, Vector3 position, Vector3 facing,
-        float radius, float depth, int houses, int trees, float treeScale)
-    {
-        var go = new GameObject(name) { hideFlags = HideFlags.HideAndDontSave };
-        go.SetActive(false);
-        go.transform.position = position;
-        var island = go.AddComponent<CloudVoyageIsland>();
-        island.kind = kind;
-        island.facing = facing;
-        island.radiusMetres = radius;
-        island.depthMetres = depth;
-        island.houses = houses;
-        island.trees = trees;
-        island.treeScale = treeScale;
-        go.SetActive(true);
-        return go;
     }
 
     private static async Task<string> Capture(string name, int width, int route, int frames, int stride, bool taa, int method,

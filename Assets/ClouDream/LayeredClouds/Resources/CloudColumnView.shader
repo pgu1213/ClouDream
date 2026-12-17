@@ -53,6 +53,21 @@ Shader "Hidden/ClouDream/Column"
         }
         return d;
     }
+
+    // 1 while the far tier owns everything past 31 km, 0 once its reach has
+    // shrunk to 31.5 km near the district edge. Ramps both tiers together, so
+    // neither the reach gate nor the variant switch outside the box can pop.
+    float FarBlend()
+    {
+        return saturate((_FarReach - 31.5) * .25);
+    }
+
+    // Per-sample fade of the detailed tier over 21-31 km. The far tier supplies
+    // exactly the visible opacity this gives up.
+    float NearFade(float t)
+    {
+        return 1 - FarBlend() * smoothstep(21, 31, t);
+    }
     #endif
 
     float Macro(float3 p, float t)
@@ -208,6 +223,9 @@ Shader "Hidden/ClouDream/Column"
             float2 td = layer.xy / max(.0001,layer.z);
             float mist = _Technique == 1 ? 1 : 1 - smoothstep(.12, .96, td.x);
             key = LightKey(eye + ray*td.x,ray,td.x,td.y,mist,false)*layer.z;
+            #ifdef CLOUD_GEOGRAPHY
+            key *= NearFade(td.x);
+            #endif
         }
         return key;
     }
@@ -251,16 +269,23 @@ Shader "Hidden/ClouDream/Column"
             + .072 * (1 - abs(dot(n, ray))) * saturate(facing + .36);
     }
 
-    // near: the faded result of the detailed march. clear: its transmittance
-    // in front of 21 km, where this tier starts.
-    float4 AddFar(float4 near, float3 eye, float3 ray, float2 layer, float clear)
+    // near: the detailed march, already faded per sample. Its remaining
+    // visibility (1 - near.y) includes the foreground and is all this tier may
+    // fill, so a volume both tiers see is counted once. The crossfade and the
+    // ceiling thin the extinction, so a faded sample hides nothing behind it and
+    // a coarse coastline nearer or farther than the detailed one still fills.
+    // The reach fade stays a surface fade, so the far end cannot form a rim.
+    float4 AddFar(float4 near, float3 eye, float3 ray, float2 layer, float cutoff)
     {
         float t = max(21, max(0, min(layer.x, layer.y)));
         float end = min(min(_FarReach, near.w), max(layer.x, layer.y));
-        float tau = 1, keySum = 0, alpha = 0, moment = 0;
+        // An upward ray leaves this tier's medium at the ceiling.
+        if (ray.y > 0) end = min(end, (_FarCeiling - eye.y) / ray.y);
+        float miss = 1 - near.y, stop = cutoff / miss, blend = FarBlend();
+        float tau = 1, keySum = 0, keyW = 0, alpha = 0, moment = 0;
         float clearT = t, hitT = end;
         const float soft = .25;
-        [loop] for (int i = 0; i < 96 && t < end && tau > .02; i++)
+        [loop] for (int i = 0; i < 96 && t < end && tau > stop; i++)
         {
             float3 p = eye + t * ray;
             // The tier covers the district's cloud layer up to a world altitude.
@@ -281,23 +306,43 @@ Shader "Hidden/ClouDream/Column"
                 continue;
             }
             hitT = end;
-            float stride = .25 + .01 * t;
+            // The last step ends at the scene, layer exit, ceiling or reach.
+            float stride = min(end - t, .25 + .01 * t);
             float density = smoothstep(0, 1, .5 - d * .5 / soft);
-            float weight = tau * (1 - exp2(-6.2 * density * stride));
-            float fade = weight * smoothstep(21, 31, t) * (1 - smoothstep(_FarReach - 12, _FarReach, t))
-                * (1 - smoothstep(_FarCeiling - 3, _FarCeiling, p.y));
-            [branch] if (fade > .0005) keySum += fade * FarKey(p, ray, d);
-            alpha += fade;
-            moment += fade * t;
+            float thin = smoothstep(21, 31, t) * (1 - smoothstep(_FarCeiling - 3, _FarCeiling, p.y));
+            float weight = tau * (1 - exp2(-6.2 * density * stride * thin));
+            float vis = weight * blend * (1 - smoothstep(_FarReach - 12, _FarReach, t));
+            // Skipped lighting is renormalised, not counted as black.
+            [branch] if (vis * miss > .001)
+            {
+                keySum += vis * FarKey(p, ray, d);
+                keyW += vis;
+            }
+            alpha += vis;
+            moment += vis * t;
             tau -= weight;
             t += stride;
             clearT = t;
         }
-        float add = min(1 - near.y, clear * alpha);
-        if (add < .0005) return near;
+        float add = miss * alpha;
+        if (add < .0005 || keyW <= 0) return near;
         float total = near.y + add;
-        return float4((near.x * near.y + keySum / alpha * add) / total, total,
+        return float4((near.x * near.y + keySum / keyW * add) / total, total,
             (near.z * near.y + moment / alpha * add) / total, near.w);
+    }
+
+    // near: (key, visible alpha, range, scene) of the detailed tier, faded per
+    // sample. Applies the mean-range fade that remains while the far tier ramps
+    // out, then lets the far tier fill the visibility left over.
+    float4 WithFar(float4 near, float3 eye, float3 ray, float2 layer, bool reference)
+    {
+        near.y *= 1 - (1 - FarBlend()) * smoothstep(21, 31, near.z);
+        float cutoff = reference ? .007 : .018;
+        // Gate on the visibility left over, not on the unfaded transmittance:
+        // a dense hit at 21-31 km leaves its faded share for the far tier.
+        [branch] if (_FarReach > 31.5 && min(near.w, max(layer.x, layer.y)) > 21 && near.y < 1 - cutoff)
+            near = AddFar(near, eye, ray, layer, cutoff);
+        return near;
     }
     #endif
 
@@ -346,7 +391,7 @@ Shader "Hidden/ClouDream/Column"
         // Bracket the first dense sample after each stretch of clear air.
         float clearT = t, hitT = end;
         #ifdef CLOUD_GEOGRAPHY
-        float clear21 = 1;
+        float visSum = 0;
         #endif
         [loop] for (int i = 0; i < 320 && t < end && tau > (reference ? .007 : .018); i++)
         {
@@ -393,7 +438,14 @@ Shader "Hidden/ClouDream/Column"
                 continue;
             }
             if (_Technique == 0)
+            {
+                #ifdef CLOUD_GEOGRAPHY
+                return WithFar(float4(LightKey(p,ray,t,d,0,reference), NearFade(t), t, scene),
+                    eye, ray, layer, reference);
+                #else
                 return float4(LightKey(p,ray,t,d,0,reference), 1-smoothstep(21,31,t), t, scene);
+                #endif
+            }
             // Accumulate only from the resolved front, then start a fresh interval.
             {
                 hitT = end;
@@ -413,9 +465,16 @@ Shader "Hidden/ClouDream/Column"
                 stride = min(end - t, stride + min(.027,max(0,-d)*.17));
                 float opacity = 1 - exp2(-extinction * density * stride);
                 float weight = tau * opacity;
+                // What this sample shows. Termination still follows the full
+                // weight, so the march costs the same as before.
+                float vis = weight;
+                #ifdef CLOUD_GEOGRAPHY
+                vis *= NearFade(t);
+                visSum += vis;
+                #endif
                 if (reference)
                 {
-                    if (weight > .0001) keySum += weight * LightKey(p,ray,t,d,mist,true);
+                    if (weight > .0001) keySum += vis * LightKey(p,ray,t,d,mist,true);
                 }
                 else
                 {
@@ -455,11 +514,8 @@ Shader "Hidden/ClouDream/Column"
                         group += sampleMoment;
                     }
                 }
-                moment += weight * (t + stride*.5);
+                moment += vis * (t + stride*.5);
                 tau -= weight;
-                #ifdef CLOUD_GEOGRAPHY
-                if (t < 21) clear21 = tau;
-                #endif
                 t += stride;
                 clearT = t;
             }
@@ -467,16 +523,14 @@ Shader "Hidden/ClouDream/Column"
         float alpha = 1-tau;
         #ifdef CLOUD_GEOGRAPHY
         float4 result = float4(0,0,31,scene);
-        if (alpha >= .0005)
+        if (visSum >= .0005)
         {
-            float range = moment / alpha;
+            float range = moment / visSum;
             if (!reference)
                 keySum += LayerLight(group,eye,ray) + LayerLight(pending,eye,ray);
-            result = float4(keySum / alpha, alpha * (1-smoothstep(21,31,range)), range, scene);
+            result = float4(keySum / visSum, visSum, range, scene);
         }
-        [branch] if (_FarReach > 31.5 && tau > (reference ? .007 : .018) && clear21 > .002)
-            result = AddFar(result, eye, ray, layer, clear21);
-        return result;
+        return WithFar(result, eye, ray, layer, reference);
         #else
         if (alpha < .0005) return float4(0,0,31,scene);
         float range = moment / alpha;

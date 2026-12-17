@@ -280,13 +280,12 @@ Shader "Hidden/ClouDream/Column"
             + .072 * (1 - abs(dot(n, ray))) * saturate(facing + .36);
     }
 
-    // Running sums of the far ray. Light is gathered into two crossfaded slots
-    // of fixed range (1.25 km) and shaded once per slot at its weighted centre,
-    // so it moves continuously instead of following the first sample.
+    // Running sums of the far ray. group: (t, d, 1) * visible weight of the
+    // segments since the last lighting evaluation.
     struct FarSum
     {
-        float tau, alpha, moment, keySum, keyW, slice;
-        float3 group, pending;
+        float tau, alpha, moment, keySum, keyW;
+        float3 group;
     };
 
     void FarLight(inout FarSum s, float3 eye, float3 ray, float3 g, float miss)
@@ -301,25 +300,12 @@ Shader "Hidden/ClouDream/Column"
 
     // Extinction (per km) varies linearly over [from, to], so opacity and depth
     // stay continuous whatever the phase of the samples.
-    void FarSegment(inout FarSum s, float from, float to, float s0, float s1, float d,
-        float3 eye, float3 ray, float blend, float miss)
+    void FarSegment(inout FarSum s, float from, float to, float s0, float s1, float d, float blend)
     {
         float weight = s.tau * (1 - exp2(-.5 * (s0 + s1) * max(0, to - from)));
         float tm = .5 * (from + to);
         float vis = weight * blend * (1 - smoothstep(_FarReach - 12, _FarReach, tm));
-        float slot = tm * .8;
-        float k = floor(slot);
-        // Shade the slots this segment has left (at most the last two).
-        [loop] for (int j = 0; j < 2 && k != s.slice; j++)
-        {
-            FarLight(s, eye, ray, s.group, miss);
-            s.group = s.pending;
-            s.pending = 0;
-            s.slice = j == 0 && k > s.slice + 1 ? s.slice + 1 : k;
-        }
-        float3 m = float3(tm, d, 1) * vis;
-        s.group += m * (1 - frac(slot));
-        s.pending += m * frac(slot);
+        s.group += float3(tm, d, 1) * vis;
         s.alpha += vis;
         s.moment += vis * tm;
         s.tau -= weight;
@@ -340,8 +326,9 @@ Shader "Hidden/ClouDream/Column"
         float miss = 1 - near.y, stop = cutoff / miss, blend = FarBlend();
         FarSum s = (FarSum)0;
         s.tau = 1;
-        s.slice = -1;
         const float soft = .25;
+        // Segments since the entry of the current shell.
+        int seg = 0;
         // clear*: last sample in open air. last*: last sample inside the shell,
         // with its extinction; lastT < 0 while the ray is in open air. Inside
         // the shell the final sample lands exactly on the scene, layer exit,
@@ -392,7 +379,17 @@ Shader "Hidden/ClouDream/Column"
                 to = lerp(lastT, t, saturate((soft - lastD) / max(1e-4, d - lastD)));
                 dm = lastD;
             }
-            FarSegment(s, from, to, s0, sigma, dm, eye, ray, blend, miss);
+            FarSegment(s, from, to, s0, sigma, dm, blend);
+            // Light each shell in groups counted from its entry, whose steps keep
+            // their phase on the surface: the short entry segment with the next
+            // three (one stride from the entry plus two), then every three
+            // (~0.45 km at 35 km). Never across open air: flush at the exit.
+            seg = lastT < 0 ? 0 : seg + 1;
+            [branch] if (open || (seg > 0 && seg % 3 == 0))
+            {
+                FarLight(s, eye, ray, s.group, miss);
+                s.group = 0;
+            }
             if (open)
             {
                 lastT = -1;
@@ -409,12 +406,8 @@ Shader "Hidden/ClouDream/Column"
             float fine = .085 + .002 * t;
             t = min(end, base + clamp(fine + .5 * (-d - soft), fine, .25 + .01 * t));
         }
-        // Shade the two open slots.
-        [loop] for (int j = 0; j < 2; j++)
-        {
-            FarLight(s, eye, ray, s.group, miss);
-            s.group = s.pending;
-        }
+        // The group left at the cutoff, scene, layer exit, ceiling or reach.
+        FarLight(s, eye, ray, s.group, miss);
         float add = miss * s.alpha;
         if (add < .0005 || s.keyW <= 0) return near;
         float total = near.y + add;

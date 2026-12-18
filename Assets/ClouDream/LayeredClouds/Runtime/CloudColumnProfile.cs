@@ -17,13 +17,23 @@ namespace ClouDream.LayeredClouds
             public float altitudeKm;
             [Range(0, 1), Tooltip("Coverage sets how many weather groups form a cloud, towers how tall the cumuli grow and shelves how broad they spread.")]
             public float coverage, towers, shelves;
-            public Biome(string name, float km, float coverage, float towers, float shelves)
+            [Range(-1, 1), Tooltip("Relative width of the translucent fringe. Zero retains the base profile.")]
+            public float fringe;
+            [Range(-1, 1), Tooltip("Diffuse light within the fringe, relative to the base profile.")]
+            public float scatter;
+            [Range(-1, 1), Tooltip("Contrast of detached wisps and channels in the fringe.")]
+            public float wisps;
+            public Biome(string name, float km, float coverage, float towers, float shelves,
+                float fringe = 0, float scatter = 0, float wisps = 0)
             {
                 this.name = name;
                 altitudeKm = km;
                 this.coverage = coverage;
                 this.towers = towers;
                 this.shelves = shelves;
+                this.fringe = fringe;
+                this.scatter = scatter;
+                this.wisps = wisps;
             }
             internal Vector4 Pack() => new(altitudeKm, coverage, towers, shelves);
         }
@@ -52,12 +62,12 @@ namespace ClouDream.LayeredClouds
         [Tooltip("Add up to 16 altitude keys. Each weather group reads them once near its base, so the low, middle and high cumuli keep their own character.")]
         public Biome[] biomes =
         {
-            new("Low sea", 0, .3f, .3f, .6f),
-            new("Fair cumulus", 8, .42f, .45f, .35f),
-            new("Cumulus field", 13, .56f, .7f, .15f),
-            new("Towering cumulus", 18, .48f, .92f, .08f),
-            new("Thin crowns", 24, .2f, .5f, .3f),
-            new("Clear sky", 30, .05f, .3f, .2f)
+            new("Low sea", 0, .3f, .3f, .6f, 0.35f, 0.15f, -0.45f),
+            new("Fair cumulus", 8, .42f, .45f, .35f, -0.1f, 0.08f, -0.05f),
+            new("Cumulus field", 13, .56f, .7f, .15f, 0f, 0f, 0f),
+            new("Towering cumulus", 18, .48f, .92f, .08f, 0.18f, -0.15f, 0.3f),
+            new("Thin crowns", 24, .2f, .5f, .3f, 0.38f, 0.25f, 0.55f),
+            new("Clear sky", 30, .05f, .3f, .2f, 0.5f, 0.25f, 0.45f)
         };
         [Tooltip("Local weather overrides. Up to eight ellipsoids, blended in list order.")]
         public Region[] regions = Array.Empty<Region>();
@@ -72,6 +82,9 @@ namespace ClouDream.LayeredClouds
 
         [Tooltip("Reuse cloud samples across four frames in Sculpted Game with temporal AA. Disable for a full trace on every frame.")]
         public bool temporalReconstruction = true;
+
+        [Range(0, 1), Tooltip("Sculpted cloud scattering and wisps within three kilometres. Zero restores the original shell.")]
+        public float nearVapour = 1;
 
         internal float TraceScale(int width, int height)
         {
@@ -102,6 +115,19 @@ namespace ClouDream.LayeredClouds
         [NonSerialized] private readonly Vector4[] inverseRadii = new Vector4[MaxRegions];
         [NonSerialized] private readonly Vector4[] localWeather = new Vector4[MaxRegions];
 
+        [NonSerialized] private readonly Vector4[] airKeys = new Vector4[MaxBiomes];
+
+        // These keys are sorted by BindWeather when the field is first populated or refreshed.
+        internal void BindVapour(MaterialPropertyBlock properties, Vector3 wind)
+        {
+            properties.SetFloat("_VapourAmount", Mathf.Clamp01(nearVapour));
+            properties.SetVector("_VapourDrift", wind * .001f);
+            var windDir = windMetresPerSecond.normalized;
+            properties.SetVector("_VapourDirection", new Vector4(windDir.x, 0, windDir.y, 0));
+            properties.SetFloat("_AirCount", Math.Min(MaxBiomes, biomes?.Length ?? 0));
+            properties.SetVectorArray("_AirKeys", airKeys);
+        }
+
         public void BindWeather(CommandBuffer cmd, ComputeShader compute)
         {
             int count = Math.Min(MaxBiomes, biomes?.Length ?? 0);
@@ -112,9 +138,12 @@ namespace ClouDream.LayeredClouds
                 while (j > 0 && item.x < keys[j - 1].x)
                 {
                     keys[j] = keys[j - 1];
+                    airKeys[j] = airKeys[j - 1];
                     j--;
                 }
                 keys[j] = item;
+                var b = biomes[i];
+                airKeys[j] = new Vector4(item.x, 1 + .45f * b.fringe, 1 + .3f * b.scatter, 1 + .6f * b.wisps);
             }
             if (count == 0) keys[0] = new Vector4(0, .5f, .5f, .3f);
             cmd.SetComputeVectorArrayParam(compute, "_Biomes", keys);

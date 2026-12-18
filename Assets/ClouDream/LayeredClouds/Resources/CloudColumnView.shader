@@ -146,7 +146,7 @@ Shader "Hidden/ClouDream/Column"
         return .105*curl.x + .60 * bank.x + .34 * wisp.x + .19 * flow.z + .24 * bank.w + .10 * wisp.z;
     }
 
-    float InteriorLight(float3 p, float3 ray, float3 sun)
+    float InteriorLight(float3 p, float3 ray, float3 sun, float spread)
     {
         float gap = CoreGap(p);
         float nearSun = CoreGap(p + sun*.087);
@@ -154,6 +154,7 @@ Shader "Hidden/ClouDream/Column"
         float sky = CoreGap(p + float3(0,.18,0));
         float open = smoothstep(-.18,.14, sky);
         float rim = smoothstep(-.036,.104, nearSun-gap + .26*farSun);
+        rim = lerp(rim, smoothstep(-.115,.21,nearSun-gap + .26*farSun), spread);
         float access = smoothstep(-.17,.18, .65*nearSun + .35*farSun);
         float back = pow(saturate(dot(ray,sun)), 4);
         float shade = .026 + .114*open + .08*ray.y;
@@ -210,6 +211,202 @@ Shader "Hidden/ClouDream/Column"
         return lerp(key, veil, max(mist*.68, smoothstep(0,.13,-d)));
     }
 
+    float _VapourAmount, _AirCount;
+    float4 _VapourDrift, _VapourDirection;
+    float4 _AirKeys[16]; // altitude, edge width, scattering, wisp contrast
+
+    float3 AirAt(float y)
+    {
+        if (_AirCount < 1) return 1;
+        float4 a = _AirKeys[0];
+        [loop] for (int i = 1; i < (int)_AirCount; i++)
+        {
+            float4 b = _AirKeys[i];
+            if (y < b.x) return lerp(a.yzw, b.yzw, smoothstep(a.x, max(a.x + .001, b.x), y));
+            a = b;
+        }
+        return a.yzw;
+    }
+
+    // Light through the first folds of vapour, in the same scalar space as the palette.
+    //  - Keeps part of the shell's lit caps, upper range only, so small sunlit
+    //    puffs read against the lavender shade without the clay terminator.
+    //  - Moves the forward/silver warmth from the whole body onto thin rims.
+    //  - Adds a broad two-scale density lean along the sun for soft, deep form.
+    // Exactly `shell` from t = 3 km and .27 km inside. No time or speed terms.
+    float MistLight(float3 p, float3 ray, float t, float d, float mist, float shell, float3 air)
+    {
+        float3 sun = _SunDirCloud.xyz;
+        // Fold a little directional sky light through the fringe. Do not
+        // light the noise sheets individually: that introduces bright stripes.
+        float4 flow = Brush(p.zxy * .27);
+        float4 fold = Brush((p + flow.yzw * .09) * float3(.99,1.32,1.06));
+        float chord = 0;
+        float stepKm = .039;
+        [unroll] for (int i=0; i<7; ++i)
+        {
+            float3 samplePos = p + sun * stepKm;
+            float h = LowFrequency(samplePos,i<2);
+            float width = .072 + .29 * stepKm;
+            chord += (1 - smoothstep(-width,width,h)) * (i<3 ? .34 : .17);
+            stepKm *= 1.91;
+        }
+        float sky = smoothstep(-.38,.36,LowFrequency(p + float3(0,.29,0),false));
+        float direct = exp2(-3.7 * chord);
+        float bounce = rcp(1 + 2.1 * chord);
+        float3 anti = normalize(float3(-sun.x, .45, -sun.z));
+        float side = smoothstep(-.19,.21,LowFrequency(p + anti*.12,false));
+        float cosSun = dot(ray,sun);
+        float forward = pow(saturate(.16 / (1.36 - 1.2*cosSun)), 1.5);
+        float silver = pow(saturate(cosSun),5);
+        float thin = smoothstep(-.12,.11,d);
+
+        // Density difference along the sun at 160 m and 440 m baselines. The
+        // low-frequency field holds only the large puffs, so this shades their
+        // far sides gently and deeply instead of faceting the small relief.
+        float leanA = LowFrequency(p + sun*.08,false) - LowFrequency(p - sun*.08,false);
+        float leanB = LowFrequency(p + sun*.22,false) - LowFrequency(p - sun*.22,false);
+        float lean = .5 * (leanA / .16 + leanB / .44);
+        float form = lean * rsqrt(.35 + lean*lean);
+
+        // Broad emergence cosine from the full sculpt: 1 face-on, 0 on a
+        // silhouette. A 100 m+ baseline averages out the 18 m billows.
+        float hv = .05 + .01*t;
+        float faceOn = saturate((LowFrequency(p - ray*hv,true) - LowFrequency(p + ray*hv,true)) / (2*hv));
+        float rim = (1 - faceOn) * (1 - faceOn);
+        float edge = smoothstep(-.05,.12,d) * (.25 + .75*rim);
+
+        float key = .025 + .109*sky + .042*side + .178*bounce + .414*direct
+            + .09*form*(.6 + .4*direct)
+            + .055*fold.y + .03*flow.x + .045*ray.y
+            + .06*forward*edge + (.02 + .16*edge + .06*direct)*silver
+            + .09*rim*direct*(.4 + .6*thin);
+        // Keep the original warm fog close to the eye.
+        float fade = (1-smoothstep(.52,3,t)) * (1-smoothstep(.09,.27,-d));
+        float mixed = lerp(shell,key,saturate(.81*air.y)*fade*(1-.4*mist));
+        // Return part of the shell's lit caps where they are brighter. Only its
+        // upper range (the terminator sits below ~.65), and only where this
+        // transport agrees the cap is sunlit. Zero wherever mixed == shell.
+        float cap = smoothstep(.62,1.08,shell) * smoothstep(.1,.6,direct);
+        return mixed + .6 * cap * max(0, shell - mixed);
+    }
+
+    float3 MistDensity_Domain(float3 q, float horizontalKm, float verticalKm, float3 seed)
+    {
+        float h = .125 / horizontalKm;
+        return float3(q.x * h, q.y * (.125 / verticalKm), q.z * h) + seed;
+    }
+
+    float MistDensity_Profile(float s)
+    {
+        return smoothstep(0, 1, .5 - .5 * s);
+    }
+
+    float MistDensity_Screen(float a, float b)
+    {
+        return 1 - (1 - a) * (1 - b);
+    }
+
+    float MistDensity_Layer(float4 coarse, float4 detail, float detailOn, float sheetWidth,
+        float fold, float erode)
+    {
+        float carrier  = coarse.x + .45 * detail.x * detailOn;
+        float fragment = coarse.y + .55 * detail.y * detailOn + .10 * fold;
+        float tear     = smoothstep(-.14, .16, coarse.z + .5 * detail.z * detailOn);
+        float sheet    = 1 - smoothstep(0, sheetWidth, abs(carrier) + .5 * erode);
+        float body     = smoothstep(.02 + erode, .30 + erode, fragment);
+        return MistDensity_Screen(.75 * sheet, body) * tear;
+    }
+
+    void MistDensity(float3 p, float t, float d, float soft, float mist, float3 air, float3 drift,
+        inout float density, inout float extinction)
+    {
+        float sf     = max(soft, 1e-4);
+        float floorD = -min(.125, 1.6 * sf + .025);
+        float effect = (1 - smoothstep(1.15, 3, t)) * smoothstep(floorD, .4 * floorD, d);
+        float amount = clamp(air.z, 0, 3);
+        [branch] if (effect <= 0 || amount <= 0) return;
+
+        float s     = clamp(d / sf, -4, 1);       // shell coordinate, 1 at march entry
+        float lean  = clamp(d, -.5 * sf, sf);     // km. Bounded, used for the wind-drag lean
+        float outer = saturate(s);
+        float erode = outer * (.06 + .20 * outer);
+
+        float  run  = length(drift.xz);
+        float3 wind = _VapourDirection.xyz;
+        const float3 up = float3(0, 1, 0);
+
+        float foot      = (.004 + .00092 * t + .008 * mist) * 1.18;
+        float detailOn  = smoothstep(1.8, 3.2, .050 / foot);
+        float bristleOn = smoothstep(1.8, 3.2, .042 / foot);
+
+        float4 region = Brush(MistDensity_Domain(p, .80, .55, float3(.17, .61, .29)));
+        float shed    = lerp(.35, 1, smoothstep(-.22, .18, region.z)); // how torn this bank is
+        float folding = lerp(.45, 1, smoothstep(-.20, .20, region.w)); // how deeply it folds
+
+        float3 qF   = p - drift * .035 - wind * (.35 * lean);
+        float4 fold = Brush(MistDensity_Domain(qF, .16, .09, float3(.43, .07, .81)));
+        float  g    = 2 * smoothstep(-.3, .3, fold.x + .35 * fold.y) - 1; // +1 ridge, -1 gap
+
+        float rising = smoothstep(-.13, .13, region.x + .25 * fold.z);
+
+        // Lateral sheets and upright plumes live in the moving weather field.
+        float3 qL = p - drift * .14
+                  - wind * (.62 * lean + .30 * region.y)
+                  - up * (.012 * run + .12 * lean);
+        float4 L1 = Brush(MistDensity_Domain(qL, .20, .085, float3(.71, .23, .05)));
+        float4 L2 = Brush(MistDensity_Domain(qL, .09, .050, float3(.11, .89, .47)));
+        float4 BL = Brush(MistDensity_Domain(qL, .24, .042, float3(.83, .51, .19)));
+        float lateral = MistDensity_Layer(L1, L2, detailOn, max(.12, 1.65 * foot / .085), g, erode);
+
+        float3 qR = p - drift * .05
+                  - wind * (.18 * lean)
+                  - up * (.10 * run + .55 * lean);
+        float4 R1 = Brush(MistDensity_Domain(qR, .14, .34, float3(.53, .37, .91)));
+        qR += float3(R1.w, .35 * R1.z, -R1.y) * .055; // the coarse plume bends its tendrils
+        float4 R2 = Brush(MistDensity_Domain(qR, .050, .12, float3(.29, .13, .67)));
+        float4 BR = Brush(MistDensity_Domain(qR, .042, .24, float3(.07, .79, .35)));
+        float plume = MistDensity_Layer(R1, R2, detailOn, max(.12, 1.65 * foot / .14), g, erode);
+
+        float bristle = lerp(BL.x, BR.x, rising) * bristleOn;
+        float wisp = MistDensity_Screen(lateral * (1 - rising), plume * rising)
+                   * max(0, 1 + 1.2 * bristle);
+
+        float shape = amount * 1.5 / (.5 + amount); // 1 at strength 1, saturating
+        float fk    = min(shape, 1.25) * folding;
+
+        float taper = 1 - smoothstep(0, 1, s);
+        float shift = .45 * shape * folding * g * taper;
+        float shell = max(0, density + MistDensity_Profile(s - shift) - MistDensity_Profile(s));
+
+        float band  = smoothstep(-1.8, -.6, s) * (1 - smoothstep(.2, 1, s));
+        float gap   = smoothstep(.1, .75, -g) * band;
+        float ridge = smoothstep(.1, .75,  g) * band;
+        shell *= (1 - .6 * fk * gap) * (1 + .35 * fk * ridge);
+
+        float halo = .5 * min(shape, 1.25) * smoothstep(-.45, .35, s);
+        shell *= (1 - halo) + halo * 1.7 * wisp;
+
+        float vapour = .55 * amount * shed * wisp
+                     * smoothstep(-1.1, -.15, s) * (1 - smoothstep(.05, 1, s))
+                     * (1 - .5 * fk * gap);
+
+        // Preserve the channels between billows. A thin fold transmits
+        // more than the dense shell even when both occupy the same distance.
+        extinction *= lerp(1, .56 + .21*mist, effect);
+        // Keep the front translucent; let only broken wisps project beyond
+        // the dense part. This prevents filling every gap with uniform haze.
+        shell *= 1 - .72 * smoothstep(.04,.65,s);
+        vapour *= .72;
+        float rhoMod   = shell + vapour;
+        float sigmaMod = extinction * (shell + max(0, air.y) * vapour);
+        float rho      = lerp(density, rhoMod, effect);
+        float sigma    = lerp(density * extinction, sigmaMod, effect);
+        float kept     = saturate(rho);
+        extinction = kept > 1e-6 ? sigma / max(kept, 1e-6) : extinction;
+        density    = kept;
+    }
+
     float LightKey(float3 p, float3 ray, float t, float d, float mist, bool full)
     {
         // The same transition controls lighting and extinction. Deep in a
@@ -217,9 +414,16 @@ Shader "Hidden/ClouDream/Column"
         float inside = smoothstep(.125, .31, -d);
         float key = 0;
         [branch] if (inside < 1)
+        {
             key = ShellLight(p,ray,t,d,mist,full);
+            [branch] if (t < 3 && _Technique == 2 && _VapourAmount > 0)
+                key = lerp(key, MistLight(p,ray,t,d,mist,key,AirAt(p.y)), _VapourAmount);
+        }
         [branch] if (inside > 0)
-            key = lerp(key,InteriorLight(p,ray,_SunDirCloud.xyz),inside);
+        {
+            float spread = _Technique == 2 ? _VapourAmount * (1 - smoothstep(.12,.54,t)) : 0;
+            key = lerp(key,InteriorLight(p,ray,_SunDirCloud.xyz,spread),inside);
+        }
         return key;
     }
 
@@ -496,7 +700,15 @@ Shader "Hidden/ClouDream/Column"
             float mist = _Technique == 1 ? 1 : 1 - smoothstep(.12, .96, t);
             float width = .008 + .00083 * t;
             float soft = width + .095 * mist;
-            float bound = (reference ? .49 : .38) * _BoundsKm.w + soft;
+            float baseSoft = soft;
+            float3 air = 1;
+            bool vapourBand = t < 3 && _Technique == 2 && _VapourAmount > 0;
+            [branch] if (vapourBand)
+            {
+                air = AirAt(p.y);
+                soft += .042 * air.x * _VapourAmount * (1 - smoothstep(.22, 3, t));
+            }
+            float bound = (reference ? .49 : .38) * _BoundsKm.w + baseSoft;
             if (d > bound + .1)
             {
                 clearT = t;
@@ -521,7 +733,7 @@ Shader "Hidden/ClouDream/Column"
             if (!entered)
             {
                 clearT = t;
-                float skip = max(stepKm, (d - soft) * (reference ? .26 : .35));
+                float skip = max(stepKm, (d - baseSoft) * (reference ? .26 : .35));
                 t = min(hitT, t + skip);
                 continue;
             }
@@ -549,12 +761,23 @@ Shader "Hidden/ClouDream/Column"
                 float4 vapour = Brush(p.zxy * 1.73);
                 float density = smoothstep(0,1,.5 - d*.5/soft);
                 float extinction = lerp(68, 6.2, mist) * (1 + .76*vapour.z*mist);
+                [branch] if (vapourBand && d > -.125)
+                {
+                    float entry = density, attenuation = extinction;
+                    MistDensity(p,t,d,soft,mist,air,_VapourDrift.xyz,density,extinction);
+                    density = lerp(entry,density,_VapourAmount);
+                    extinction = lerp(attenuation,extinction,_VapourAmount);
+                }
                 // Keep the outer silhouette intact. Let the eye see across a
                 // dry pocket to the next bank, even deep inside a large front.
                 [branch] if (d < -.125)
                 {
                     float gap = CoreGap(p);
                     float bank = 1 - smoothstep(-.11,-.03,gap);
+                    // Soften the extinction jump where the eye first meets a
+                    // pocket. Keep the far bank and open channels distinct.
+                    float spread = _Technique == 2 ? _VapourAmount * (1 - smoothstep(.12,.54,t)) : 0;
+                    bank = lerp(bank, 1 - smoothstep(-.167,.042,gap), spread);
                     float core = .23 + 12.4 * bank * (1 + .50*vapour.z);
                     extinction = lerp(extinction,core,smoothstep(.125,.31,-d));
                 }

@@ -96,13 +96,13 @@ namespace ClouDream.LayeredClouds
             public Material variant;
             public Vector4 bounds, size;
             public int version, seed, geographyVersion;
-            public float fronts;
+            public float fronts, nearVapour;
             public CloudTechnique technique;
 
             public bool Matches(in TraceKey o) =>
                 profile == o.profile && geography == o.geography && variant == o.variant && bounds == o.bounds &&
                 size == o.size && version == o.version && seed == o.seed && geographyVersion == o.geographyVersion &&
-                fronts == o.fronts && technique == o.technique;
+                fronts == o.fronts && nearVapour == o.nearVapour && technique == o.technique;
         }
 
         private sealed class View : IDisposable
@@ -431,6 +431,7 @@ namespace ClouDream.LayeredClouds
                 block.SetTexture("_UltraField", farTier ? view.ultra.texture : view.far.texture);
             }
             Vector3 sun = Vector3.Slerp(a.SunDirection, b.SunDirection, blend);
+            p.BindVapour(block, world.WindOffset);
             block.SetVector("_ColumnEye", eye);
             block.SetVector("_ColumnWind", view.Motion(world));
             block.SetVector("_GridKm", new Vector4(view.near.WidthKm, view.far.WidthKm, farTier ? view.ultra.WidthKm : view.far.WidthKm, 0));
@@ -462,7 +463,7 @@ namespace ClouDream.LayeredClouds
                     profile = p, geography = fixedGeography ? geo : null, variant = march, bounds = bounds,
                     size = new Vector4(w, h, tw, th), version = p.version, seed = p.seed,
                     geographyVersion = fixedGeography ? geo.version : 0, fronts = p.connectedFronts,
-                    technique = p.technique
+                    nearVapour = p.nearVapour, technique = p.technique
                 };
                 interleave = view.Continue(next, eye, ctx.hdCamera, sun, block);
             }

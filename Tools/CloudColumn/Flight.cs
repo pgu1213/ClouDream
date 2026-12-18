@@ -16,6 +16,24 @@ using Object = UnityEngine.Object;
 
 public static class Flight
 {
+    // Cross the middle cumulus at a fixed number of metres per rendered frame.
+    // Use the same positions for capture and timing (negative stride). At 30 Hz
+    // the default test of 50 m/frame corresponds to 1.5 km/s.
+    public static Task<string> Crossing(string name, int width, int frames, int stride,
+        float metresPerFrame, float timeOfDay, bool reverse, bool taa, int quality)
+    {
+        if (!(metresPerFrame > 0 && metresPerFrame < 1000) || !(timeOfDay >= 0 && timeOfDay <= 2))
+            throw new ArgumentOutOfRangeException("Invalid speed or time of day.");
+        return Capture(name, width, CloudFlightPath.Core, frames, stride, taa,
+            (int)CloudTechnique.Sculpted, quality, 0, 1, timeOfDay, customPose: (camera, frame) =>
+            {
+                float x = reverse ? -4100 - frame * metresPerFrame : -11100 + frame * metresPerFrame;
+                camera.fieldOfView = 58;
+                camera.transform.SetPositionAndRotation(new Vector3(x, 12125, -3800),
+                    Quaternion.Euler(0, reverse ? -90 : 90, 0));
+            });
+    }
+
     // u is normalized route time. A negative stride gives GPU timings only.
     public static Task<string> Run(string name, int width, int route, int frames, int stride, bool taa, int method, int quality)
         => Capture(name, width, route, frames, stride, taa, method, quality, 0, 1f / (frames - 1));

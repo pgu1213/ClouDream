@@ -21,31 +21,49 @@ MonoBehaviour:
     coverage: 0.3
     towers: 0.3
     shelves: 0.6
+    fringe: 0.35
+    scatter: 0.15
+    wisps: -0.45
   - name: Fair cumulus
     altitudeKm: 8
     coverage: 0.42
     towers: 0.45
     shelves: 0.35
+    fringe: -0.1
+    scatter: 0.08
+    wisps: -0.05
   - name: Cumulus field
     altitudeKm: 13
     coverage: 0.56
     towers: 0.7
     shelves: 0.15
+    fringe: 0
+    scatter: 0
+    wisps: 0
   - name: Towering cumulus
     altitudeKm: 18
     coverage: 0.48
     towers: 0.92
     shelves: 0.08
+    fringe: 0.18
+    scatter: -0.15
+    wisps: 0.3
   - name: Thin crowns
     altitudeKm: 24
     coverage: 0.2
     towers: 0.5
     shelves: 0.3
+    fringe: 0.38
+    scatter: 0.25
+    wisps: 0.55
   - name: Clear sky
     altitudeKm: 30
     coverage: 0.05
     towers: 0.3
     shelves: 0.2
+    fringe: 0.5
+    scatter: 0.25
+    wisps: 0.45
   regions: []
   geography: {fileID: 11400000, guid: a8bff28904e63d342917b8b8e35ca525, type: 2}
   relief: 1
@@ -53,3 +71,5 @@ MonoBehaviour:
   windMetresPerSecond: {x: 4, y: 1.5}
   technique: 2
   quality: 0
+  temporalReconstruction: 1
+  nearVapour: 1

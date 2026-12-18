@@ -70,6 +70,9 @@ namespace ClouDream.LayeredClouds
         [Tooltip("Game uses half resolution up to 1280×720 pixels. High uses 75% up to 1920×1080. Reference shades every sample at native resolution. Economy uses one third up to 854×480. Wide views share the same pixel budget.")]
         public CloudQuality quality = CloudQuality.Game;
 
+        [Tooltip("Reuse cloud samples across four frames in Sculpted Game with temporal AA. Disable for a full trace on every frame.")]
+        public bool temporalReconstruction = true;
+
         internal float TraceScale(int width, int height)
         {
             if (quality == CloudQuality.Reference) return 1;

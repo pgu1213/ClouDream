@@ -87,6 +87,24 @@ namespace ClouDream.LayeredClouds
             }
         }
 
+        // Everything that changes the traced field or its lattice. Any difference
+        // restarts a camera's interleaved reconstruction from a full trace.
+        private struct TraceKey
+        {
+            public CloudColumnProfile profile;
+            public CloudGeographyProfile geography;
+            public Material variant;
+            public Vector4 bounds, size;
+            public int version, seed, geographyVersion;
+            public float fronts;
+            public CloudTechnique technique;
+
+            public bool Matches(in TraceKey o) =>
+                profile == o.profile && geography == o.geography && variant == o.variant && bounds == o.bounds &&
+                size == o.size && version == o.version && seed == o.seed && geographyVersion == o.geographyVersion &&
+                fronts == o.fronts && technique == o.technique;
+        }
+
         private sealed class View : IDisposable
         {
             public readonly Grid near = new(160, .075f);
@@ -94,6 +112,9 @@ namespace ClouDream.LayeredClouds
             // Coarse ring for the far tier, allocated only near a fixed geography.
             public Grid ultra;
             public RenderTexture trace;
+            // Interleaved reconstruction, allocated only while this camera uses it.
+            // history is the ping-pong partner of trace, compact holds one phase.
+            public RenderTexture history, compact;
             public CloudColumnProfile profile;
             public int version, seed;
             public Vector4 bounds;
@@ -102,6 +123,16 @@ namespace ClouDream.LayeredClouds
             private Vector3 wind, origin;
             private bool hasPrevious;
             private int smallFrames;
+
+            // Lattice offsets of the four phases, alternating diagonals first.
+            private static readonly Vector2[] phases = { new(0, 0), new(1, 1), new(1, 0), new(0, 1) };
+            private RenderTexture resolved;
+            private TraceKey key;
+            private Matrix4x4 previousProjection;
+            private Vector3 position, sun;
+            private Quaternion rotation;
+            private float fov;
+            private int phase, temporalFrame;
 
             public Vector3 Motion(LayeredCloudWorld world)
             {
@@ -129,19 +160,88 @@ namespace ClouDream.LayeredClouds
                 width = (width + 31) & ~31;
                 height = (height + 15) & ~15;
                 CoreUtils.Destroy(trace);
-                trace = new RenderTexture(width, height, 0, GraphicsFormat.R16G16B16A16_SFloat)
-                {
-                    name = "Cloud light, opacity, range, scene", hideFlags = HideFlags.HideAndDontSave,
-                    wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
-                };
-                trace.Create();
+                trace = Target(width, height, "Cloud light, opacity, range, scene", FilterMode.Bilinear);
             }
+
+            private static RenderTexture Target(int width, int height, string label, FilterMode filter)
+            {
+                var texture = new RenderTexture(width, height, 0, GraphicsFormat.R16G16B16A16_SFloat)
+                {
+                    name = label, hideFlags = HideFlags.HideAndDontSave,
+                    wrapMode = TextureWrapMode.Clamp, filterMode = filter
+                };
+                texture.Create();
+                return texture;
+            }
+
+            // False when the targets were (re)allocated and hold no history.
+            private bool Allocate()
+            {
+                if (history != null && history.IsCreated() && compact != null && compact.IsCreated() &&
+                    history.width == trace.width && history.height == trace.height) return true;
+                ReleaseTemporal();
+                history = Target(trace.width, trace.height, "Cloud light, opacity, range, scene", FilterMode.Bilinear);
+                // The lattice target is padded to even sizes, so half of it holds
+                // the ceil half of the live lattice in each dimension.
+                compact = Target(trace.width / 2, trace.height / 2, "Cloud interleaved phase", FilterMode.Point);
+                return false;
+            }
+
+            public void ReleaseTemporal()
+            {
+                if (history == null && compact == null) return;
+                CoreUtils.Destroy(history);
+                CoreUtils.Destroy(compact);
+                history = compact = null;
+                resolved = null;
+            }
+
+            // Reprojection needs an unbroken sequence on one lattice. A cut, teleport,
+            // zoom, sun jump, resize, lost target, long gap or any change of the traced
+            // field restarts it with a full trace, which is also exact history.
+            public bool Continue(in TraceKey next, Vector3 eyeKm, HDCamera hd, Vector3 light,
+                MaterialPropertyBlock block)
+            {
+                var camera = hd.camera;
+                var orientation = camera.transform.rotation;
+                Vector3 delta = eyeKm - position;
+                float travelKm = delta.magnitude;
+                bool kept = Allocate() && resolved == trace && next.Matches(key) &&
+                    (uint)(Time.frameCount - temporalFrame) <= 4 && travelKm < .25f &&
+                    Quaternion.Angle(orientation, rotation) < 40 && Mathf.Abs(camera.fieldOfView - fov) < 5 &&
+                    Vector3.Angle(light, sun) < 2;
+                if (kept)
+                {
+                    phase = (phase + 1) & 3;
+                    block.SetVector("_Interleave", new Vector4(phases[phase].x, phases[phase].y, travelKm, 0));
+                    block.SetVector("_CloudDelta", delta);
+                    block.SetMatrix("_PreviousCloudProjection", previousProjection);
+                }
+                // The HDRP projection includes this render's actual jitter. Keep only the
+                // rotation of the view and apply translation in wind-relative km on GPU.
+                var view = hd.mainViewConstants.viewMatrix;
+                view.SetColumn(3, new Vector4(0, 0, 0, 1));
+                previousProjection = hd.mainViewConstants.projMatrix * view;
+                key = next;
+                position = eyeKm;
+                rotation = orientation;
+                fov = camera.fieldOfView;
+                sun = light;
+                temporalFrame = Time.frameCount;
+                return kept;
+            }
+
+            public void Swap() => (trace, history) = (history, trace);
+
+            // trace now holds this frame's complete lattice, the next frame's history.
+            public void Resolved() => resolved = trace;
 
             public void Dispose()
             {
                 CoreUtils.Destroy(near.texture);
                 CoreUtils.Destroy(far.texture);
                 if (ultra != null) CoreUtils.Destroy(ultra.texture);
+                ReleaseTemporal();
                 CoreUtils.Destroy(trace);
             }
         }
@@ -156,6 +256,7 @@ namespace ClouDream.LayeredClouds
         private readonly ProfilingSampler gpu = new("ClouDream Vertical Clouds");
         private readonly ProfilingSampler fill = new("ClouDream Weather");
         private readonly ProfilingSampler trace = new("ClouDream Trace");
+        private readonly ProfilingSampler resolve = new("ClouDream Temporal Resolve");
         private readonly ComputeShader compute = Resources.Load<ComputeShader>("CloudColumn");
         private readonly Shader shader = Resources.Load<Shader>("CloudColumnView");
         private Material material;
@@ -176,6 +277,17 @@ namespace ClouDream.LayeredClouds
             }
             return variants[index];
         }
+
+        // The interleaved trace is completed over four frames. Only Game quality under
+        // HDRP TAA uses it, where TAA resolves what remains. Without TAA, in XR and at
+        // every other quality, each lattice site is traced every frame as before.
+        private static bool UsesInterleave(HDCamera hdCamera, CloudColumnProfile p) =>
+            p.temporalReconstruction && p.quality == CloudQuality.Game && p.technique == CloudTechnique.Sculpted &&
+            hdCamera.camera.cameraType == CameraType.Game && !hdCamera.camera.orthographic &&
+            !hdCamera.camera.stereoEnabled && hdCamera.taaJitter != Vector4.zero &&
+            hdCamera.frameSettings.IsEnabled(FrameSettingsField.Postprocess) &&
+            hdCamera.camera.TryGetComponent<HDAdditionalCameraData>(out var data) &&
+            data.antialiasing == HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
 
         // Bake once per profile edit. The weather rings are not refilled.
         private bool BakeGeography(CommandBuffer cmd, CloudGeographyProfile geo)
@@ -318,6 +430,7 @@ namespace ClouDream.LayeredClouds
                 block.SetFloat("_FarCeiling", geo.farCeilingKm);
                 block.SetTexture("_UltraField", farTier ? view.ultra.texture : view.far.texture);
             }
+            Vector3 sun = Vector3.Slerp(a.SunDirection, b.SunDirection, blend);
             block.SetVector("_ColumnEye", eye);
             block.SetVector("_ColumnWind", view.Motion(world));
             block.SetVector("_GridKm", new Vector4(view.near.WidthKm, view.far.WidthKm, farTier ? view.ultra.WidthKm : view.far.WidthKm, 0));
@@ -334,17 +447,54 @@ namespace ClouDream.LayeredClouds
             block.SetTexture("_RampB", b.lut);
             block.SetFloat("_ThemeBlend", blend);
             block.SetFloat("_Dusk", 1 - Mathf.Abs(world.TimeOfDay - 1));
-            block.SetVector("_SunDirCloud", Vector3.Slerp(a.SunDirection, b.SunDirection, blend));
+            block.SetVector("_SunDirCloud", sun);
             block.SetVector("_SkyTop", Color.Lerp(a.skyTop, b.skyTop, blend));
             block.SetVector("_SkyMid", Color.Lerp(a.skyMid, b.skyMid, blend));
             block.SetVector("_SkyHorizon", Color.Lerp(a.skyHorizon, b.skyHorizon, blend));
             block.SetVector("_SkySun", Color.Lerp(a.skySun, b.skySun, blend));
+            // Game quality under HDRP TAA traces one phase of the lattice per frame
+            // and rebuilds the rest from history. A restart traces the full lattice.
+            bool temporal = UsesInterleave(ctx.hdCamera, p), interleave = false;
+            if (temporal)
+            {
+                var next = new TraceKey
+                {
+                    profile = p, geography = fixedGeography ? geo : null, variant = march, bounds = bounds,
+                    size = new Vector4(w, h, tw, th), version = p.version, seed = p.seed,
+                    geographyVersion = fixedGeography ? geo.version : 0, fronts = p.connectedFronts,
+                    technique = p.technique
+                };
+                interleave = view.Continue(next, eye, ctx.hdCamera, sun, block);
+            }
+            else view.ReleaseTemporal();
             using (new ProfilingScope(cmd, trace))
             {
-                cmd.SetRenderTarget(view.trace);
-                cmd.SetViewport(new Rect(0, 0, tw, th));
-                CoreUtils.DrawFullScreen(cmd, march, block, reference ? 3 : 0);
+                if (interleave)
+                {
+                    cmd.SetRenderTarget(view.compact);
+                    cmd.SetViewport(new Rect(0, 0, (tw + 1) / 2, (th + 1) / 2));
+                    CoreUtils.DrawFullScreen(cmd, march, block, 5);
+                }
+                else
+                {
+                    cmd.SetRenderTarget(view.trace);
+                    cmd.SetViewport(new Rect(0, 0, tw, th));
+                    CoreUtils.DrawFullScreen(cmd, march, block, reference ? 3 : 0);
+                }
             }
+            if (interleave)
+            {
+                using (new ProfilingScope(cmd, resolve))
+                {
+                    block.SetTexture("_Compact", view.compact);
+                    block.SetTexture("_History", view.trace);
+                    cmd.SetRenderTarget(view.history);
+                    cmd.SetViewport(new Rect(0, 0, tw, th));
+                    CoreUtils.DrawFullScreen(cmd, march, block, 6);
+                }
+                view.Swap();
+            }
+            if (temporal) view.Resolved();
             block.SetTexture("_ColumnTrace", view.trace);
             var motion = ctx.cameraMotionVectorsBuffer;
             var color = ctx.cameraColorBuffer;
@@ -388,6 +538,7 @@ namespace ClouDream.LayeredClouds
             gpu.Dispose();
             fill.Dispose();
             trace.Dispose();
+            resolve.Dispose();
         }
     }
 }

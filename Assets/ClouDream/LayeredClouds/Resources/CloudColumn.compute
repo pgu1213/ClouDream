@@ -130,26 +130,59 @@ float Cumulus(float3 v, float w, float h, uint seed)
 // float above the sea. The tallest member sits a tier higher, so large groups
 // read as ranges of medium clouds. Four neighbours with compact support; every
 // group fits inside its support, so none is clipped at a seam.
-float Cumuli(float2 xz, float y, int band)
+float Cumuli(float2 xz, float y, int band, float best, float tallest)
 {
     float size = band == 0 ? 17 : 14;
     int key = _Seed + band * 1931;
     float2 coord = xz / size;
     int2 lower = (int2)floor(coord);
-    float best = 6;
+    // best: running minimum of the caller. tallest: highest biome height key.
+    // With |local| <= 1 a base moves at most spread, widths are capped and a
+    // group's box spans base - .5 to base + 1.7 * height + .5. Skip the band, or a
+    // cell before its weather sample, only where it cannot undercut best.
+    float spread = band == 0 ? 1.4 : 1;
+    float scale = band == 0 ? 1 : .74;
+    float lowest = (band == 0 ? 8.2 : (band < 0 ? 2.3 : 18.5)) - spread;
+    float under = lowest - y - .5, over = y - lowest - (band == 0 ? 5 : 4) - 2 * spread;
+    float ceiling = 1.7 * scale * lerp(2.3, 5.6, max(0, .35 + .65 * tallest)) + .5;
+    // Without region overrides the legacy field also stores verticalBound in
+    // empty air. It can be smaller than the distance to the actual group.
+    float verticalCap = band == 0 ? 10.1 : 7.6;
+    float slab = max(under, over - (_RegionCount == 0 ? verticalCap : ceiling));
+    if (slab > 2.01 && slab >= best + .01) return best;
+    float2 inCell = coord - lower;
+    int first = (inCell.x < .5 ? 0 : 1) | (inCell.y < .5 ? 0 : 2);
     [loop] for (int k = 0; k < 4; k++)
     {
-        int2 cell = lower + int2(k & 1, k >> 1);
+        // Nearest cell first, so best tightens early.
+        int2 cell = lower + int2((k ^ first) & 1, (k ^ first) >> 1);
         float4 r = Unpack(Hash(uint3(cell.x, key + 404, cell.y)));
         float4 s = Unpack(Hash(uint3(cell.x, key + 405, cell.y)));
         float2 centre = (cell + .36 * (r.xy - .5)) * size;
+        float2 rel = xz - centre;
+        float2 margin = (1 - abs(coord - cell)) * size;
+        float support = 1.5 - min(margin.x, margin.y);
+        int count = 1 + (s.w < _FrontCoverage * .55 ? 1 : 0) + (s.w < _FrontCoverage * .25 ? 1 : 0);
+        // Include the .3-width lateral jitter as well as the axial offset.
+        float reach = count == 1 ? 1.6 : (count == 2 ? 1.94 : 2.45);
+        float baseLow = (band == 0 ? lerp(8.2, 13.2, s.x) : (band < 0 ? 2.3 : 18.5) + 4 * s.x) - spread;
+        float heightHigh = scale * lerp(2.3, 5.6, s.y * (.35 + .65 * tallest));
+        float boundLow = length(max(float2(length(rel) - (band == 0 ? 4.6 : 3.7) * reach,
+            max(baseLow - y - .5, y - baseLow - 2 * spread - 1.7 * heightHigh - .5)), 0));
+        float cellLow = boundLow > 2.01 ? max(boundLow, support) : support;
+        if (_RegionCount == 0)
+        {
+            float verticalLow = max(baseLow - y - .5, y - baseLow - 2 * spread - verticalCap);
+            cellLow = verticalLow > 2.01 ? verticalLow : min(2, cellLow);
+        }
+        if (cellLow >= best + .01) continue;
         // Regional weather shifts the band and the character across the world.
         float local = Weather(float3(centre * .045, 3.3));
         float base = band == 0 ? lerp(8.2, 13.2, s.x) + 1.4 * local :
                      (band < 0 ? 2.3 : 18.5) + 4 * s.x + local;
         // Reject high/low slabs before sampling biome keys and region overrides.
         float dy = y - base;
-        float verticalBound = max(-dy - .5, dy - (band == 0 ? 10.1 : 7.6));
+        float verticalBound = max(-dy - .5, dy - verticalCap);
         if (verticalBound > 2 && _RegionCount == 0) { best = min(best, verticalBound); continue; }
         float3 biome = BiomeAt(base + (band == 0 ? 3 : 2));
         // Sample overrides at the anchor. Every voxel of a group must agree on its shape.
@@ -159,14 +192,8 @@ float Cumuli(float2 xz, float y, int band)
             biome = lerp(biome, _LocalWeather[i].xyz, 1 - smoothstep(.16, 1, dot(delta,delta)));
         }
         if (r.w >= saturate(biome.x * (1.2 + .5 * local))) continue;
-        float2 margin = (1 - abs(coord - cell)) * size;
-        float support = 1.5 - min(margin.x, margin.y);
         float height = lerp(2.3, 5.6, s.y * (.35 + .65 * biome.y)) * (band == 0 ? 1 : .74);
         float width = min(band == 0 ? 4.6 : 3.7, height * lerp(1, 1.6, s.z) * (1 + .25 * biome.z));
-        int count = 1 + (s.w < _FrontCoverage * .55 ? 1 : 0) + (s.w < _FrontCoverage * .25 ? 1 : 0);
-        float2 rel = xz - centre;
-        // Include the .3-width lateral jitter as well as the axial offset.
-        float reach = count == 1 ? 1.6 : (count == 2 ? 1.94 : 2.45);
         float2 box = float2(length(rel) - width * reach,
                             abs(y - base - .85 * height) - .85 * height - .5);
         float bound = length(max(box, 0));
@@ -195,33 +222,48 @@ float Field(float3 world)
 {
     uint h = Hash(uint3(_Seed, 1741, 931));
     float3 p = world + float3(h & 1023, (h >> 10) & 1023, (h >> 20) & 1023) * .71;
-    float weather = Weather(p * float3(.032,.046,.033));
     float expansion = 0;
+    float tallest = _Biomes[0].z; // highest biome height key, bounds the cumuli
     [loop] for (int i = 0; i < _RegionCount; i++)
     {
         float3 r = (world - _Centres[i].xyz) * _InverseRadii[i].xyz;
         expansion = lerp(expansion, _LocalWeather[i].w, 1 - smoothstep(.16, 1, dot(r,r)));
+        tallest = max(tallest, _LocalWeather[i].y);
     }
+    [loop] for (int b = 1; b < _BiomeCount; b++) tallest = max(tallest, _Biomes[b].z);
     float4 medium = _Brush.SampleLevel(sampler_Brush, p * .026, 0) - .5;
     float3 q = p + medium.yzw * float3(2.4,1.4,2.4);
     q.x += 1.3 * Weather(p.zxy * .10);
-    float small = Weather(q * float3(.38,.46,.38) - 3);
     // Bellies stay level: the cumuli take only a little of the vertical warp.
     float y = world.y + .5 * medium.z;
+    // Each band is capped by the ones before; the low band first lets the
+    // middle band skip its cells near the sea.
     float distanceKm = 6;
-    [branch] if (y > 2 && y < 27) distanceKm = Cumuli(q.xz, y, 0);
-    [branch] if (y < 18 && y > -4) distanceKm = min(distanceKm, Cumuli(q.xz, y, -1));
-    [branch] if (y > 13 && y < 33) distanceKm = min(distanceKm, Cumuli(q.xz, y, 1));
-    float seaY = _BoundsKm.x + 1.98 + .83 * Weather(p.xzz * .10) + .47 * small;
-    float sea = max(abs(world.y - seaY) - .84, (weather - .31) * 2.7);
-    distanceKm = min(sea, distanceKm) - expansion;
+    [branch] if (y < 18 && y > -4) distanceKm = Cumuli(q.xz, y, -1, distanceKm, tallest);
+    [branch] if (y > 2 && y < 27) distanceKm = Cumuli(q.xz, y, 0, distanceKm, tallest);
+    [branch] if (y > 13 && y < 33) distanceKm = Cumuli(q.xz, y, 1, distanceKm, tallest);
+    float headroom = _BoundsKm.y - world.y;
+    float crown = saturate(1 - headroom / 7);
+    float edge = min(world.y - _BoundsKm.x, headroom - .5);
+    // |noise| <= 1: the sea surface stays within 1.3 km of its mean and the relief
+    // adds at least -1.37 |_BoundsKm.z|. Sample the sea only where it can undercut
+    // the cumuli, and small only for the sea, the crown or a competing edge.
+    bool seaNear = abs(world.y - _BoundsKm.x - 1.98) - 2.14 < distanceKm + .01;
+    float small = 0;
+    [branch] if (seaNear || crown > 0 || distanceKm - expansion - 1.37 * abs(_BoundsKm.z) < .95 - edge)
+        small = Weather(q * float3(.38,.46,.38) - 3);
+    [branch] if (seaNear)
+    {
+        float weather = Weather(p * float3(.032,.046,.033));
+        float seaY = _BoundsKm.x + 1.98 + .83 * Weather(p.xzz * .10) + .47 * small;
+        float sea = max(abs(world.y - seaY) - .84, (weather - .31) * 2.7);
+        distanceKm = min(sea, distanceKm);
+    }
+    distanceKm -= expansion;
     float4 ridges = _Brush.SampleLevel(sampler_Brush, q * .070, 0) - .5;
     distanceKm += _BoundsKm.z * (medium.x * 1.44 + ridges.x * 1.12 + ridges.y * .18);
     // Roll the ends away before the top and bottom of the world.
-    float headroom = _BoundsKm.y - world.y;
-    float crown = saturate(1 - headroom / 7);
     distanceKm += crown * crown * (3.4 - 1.3 * small);
-    float edge = min(world.y - _BoundsKm.x, headroom - .5);
     return max(distanceKm, .7 - edge + .24 * small) + max(0, 1.2 - edge) * .7;
 }
 

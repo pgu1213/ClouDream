@@ -87,6 +87,39 @@ public static class Flight
         });
     }
 
+    // Compare the same camera and weather twice. Positive sections are tour
+    // seconds, negative sections are flight route IDs (-5 Surf, -6 Core, -7 Ascent).
+    public static async Task<string> ProfilePair(string name, int width, int section, int frames, bool temporalFirst)
+    {
+        var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
+        if (!world || !world.column || world.UseLegacyRenderer || Application.isPlaying)
+            throw new InvalidOperationException("Open ClouDreamSky with Cloud Column enabled in Edit mode.");
+        var original = world.column;
+        var copy = Object.Instantiate(original);
+        var result = new List<string>();
+        try
+        {
+            world.column = copy;
+            for (int i = 0; i < 2; ++i)
+            {
+                bool temporal = (i == 0) == temporalFirst;
+                copy.temporalReconstruction = temporal;
+                string folder = name + (temporal ? "-temporal" : "-full");
+                string timing = section >= 0
+                    ? await Tour(folder, width, section, frames, 30, -1, .913f)
+                    : await Run(folder, width, -section, frames, -1, true,
+                        (int)CloudTechnique.Sculpted, (int)CloudQuality.Game);
+                result.Add(folder + " " + timing);
+            }
+            return string.Join("\n", result);
+        }
+        finally
+        {
+            world.column = original;
+            Object.DestroyImmediate(copy);
+        }
+    }
+
     // Samples the guided flight at 20 Hz without rendering: island clearance (grass and
     // rock, overlook eyes stand 16 m above their grass by design), pitch, turn rate and speed.
     public static string TourCheck()
@@ -232,7 +265,10 @@ public static class Flight
         var image = stride > 0 ? new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false) : null;
         var request = new RenderPipeline.StandardRequest { destination = rt };
         var directory = Path.Combine("Screenshots", "Column",name);
-        var markers = new[]{"ClouDream Vertical Clouds", "ClouDream Weather", "ClouDream Trace"};
+        var markers = taa && method == (int)CloudTechnique.Sculpted && quality == (int)CloudQuality.Game &&
+                      profile.temporalReconstruction
+            ? new[]{"ClouDream Vertical Clouds", "ClouDream Weather", "ClouDream Trace", "ClouDream Temporal Resolve"}
+            : new[]{"ClouDream Vertical Clouds", "ClouDream Weather", "ClouDream Trace"};
         var recorders = new ProfilerRecorder[markers.Length];
         try
         {

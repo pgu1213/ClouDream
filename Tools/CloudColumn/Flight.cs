@@ -258,6 +258,7 @@ public static class Flight
         if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             name == "." || name == ".." || width < 64 || width > SystemInfo.maxTextureSize ||
             route < 0 || route >= CloudFlightPath.Count || frames < 2 || stride == 0 ||
+            (stride == -12 && frames % 12 != 0) ||
             !Enum.IsDefined(typeof(CloudTechnique), method) || !Enum.IsDefined(typeof(CloudQuality), quality))
             throw new ArgumentException("Supply a safe output folder, valid dimensions, stride and rendering options.");
         var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
@@ -307,9 +308,13 @@ public static class Flight
                 Profiler.enabled = true;
                 Profiler.SetAreaEnabled(ProfilerArea.GPU, true);
             }
-            for (int i = -24; i < frames; i++)
+            // -12 submits a continuous block to keep the GPU busy during Editor
+            // timing. Report block averages only, never individual frame spikes.
+            int batch = stride == -12 ? 12 : 1;
+            int discard = batch == 1 ? 8 : 4;
+            for (int i = batch == 1 ? -24 : -72; i < frames; i++)
             {
-                if (i == -8 && stride < 0)
+                if (i == -discard * batch && stride < 0)
                     for (int j = 0; j < markers.Length; j++)
                         recorders[j] = ProfilerRecorder.StartNew(ProfilerCategory.Render, markers[j], frames + 32,
                             ProfilerRecorderOptions.GpuRecorder | ProfilerRecorderOptions.SumAllSamplesInFrame);
@@ -334,6 +339,7 @@ public static class Flight
                     }
                     finally { RenderTexture.active = old; }
                 }
+                if ((i + 1) % batch != 0) continue;
                 UnityEditor.EditorApplication.QueuePlayerLoopUpdate();
                 var next = new TaskCompletionSource<bool>();
                 void Tick()
@@ -346,11 +352,13 @@ public static class Flight
             }
             if (stride >= 0) return directory;
             var summary = new List<string>();
+            if (batch > 1) summary.Add($"{batch}-pose block means");
             for(int j = 0; j < markers.Length; j++)
             {
                 var samples = new List<ProfilerRecorderSample>();
                 if (recorders[j].Valid) recorders[j].CopyTo(samples);
-                var ms = samples.Skip(8).Where(x=>x.Count==1 && x.Value>0).Select(x=>x.Value/1000000.0).ToArray();
+                var ms = samples.Skip(discard).Where(x => x.Count == batch && x.Value > 0)
+                    .Select(x => x.Value / (1000000.0 * batch)).ToArray();
                 File.WriteAllLines(Path.Combine(directory, markers[j]+".csv"),ms.Select(x=>x.ToString("F6",CultureInfo.InvariantCulture)));
                 Array.Sort(ms);
                 int n = ms.Length;

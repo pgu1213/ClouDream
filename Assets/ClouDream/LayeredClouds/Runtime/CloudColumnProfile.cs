@@ -5,6 +5,7 @@ using UnityEngine.Rendering;
 namespace ClouDream.LayeredClouds
 {
     public enum CloudTechnique { Surface, Volume, Sculpted }
+    public enum CloudSampling { Classic, Balanced, Fast }
     public enum CloudQuality { Game, High, Reference, Economy }
 
     [CreateAssetMenu(menuName = "ClouDream/Vertical cloud world")]
@@ -80,8 +81,11 @@ namespace ClouDream.LayeredClouds
         [Tooltip("Game uses half resolution up to 1280×720 pixels. High uses 75% up to 1920×1080. Reference shades every sample at native resolution. Economy uses one third up to 854×480. Wide views share the same pixel budget.")]
         public CloudQuality quality = CloudQuality.Game;
 
-        [Tooltip("Reuse cloud samples across four frames in Sculpted Game with temporal AA. Disable for a full trace on every frame.")]
+        [Tooltip("Reuse cloud samples across frames in Sculpted Game with temporal AA. Disable for a full trace on every frame.")]
         public bool temporalReconstruction = true;
+
+        [Tooltip("Sculpted Game under TAA. Classic traces 1/4 of the grid, Balanced 1/25 and Fast 1/36. Camera cuts refresh the whole grid.")]
+        public CloudSampling sampling = CloudSampling.Fast;
 
         [Range(0, 1), Tooltip("Sculpted cloud scattering and wisps within three kilometres. Zero restores the original shell.")]
         public float nearVapour = 1;

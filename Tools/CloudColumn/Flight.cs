@@ -105,6 +105,46 @@ public static class Flight
         });
     }
 
+    // Run the measured workload on one sampling mode, without changing the user's profile.
+    public static async Task<string> SamplingSuite(string name, int mode)
+    {
+        if (!Enum.IsDefined(typeof(CloudSampling), mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
+        if (!world || !world.column || world.UseLegacyRenderer || Application.isPlaying)
+            throw new InvalidOperationException("Open ClouDreamSky with Cloud Column enabled in Edit mode.");
+        var original = world.column;
+        var copy = Object.Instantiate(original);
+        var report = new List<string>();
+        try
+        {
+            copy.temporalReconstruction = true;
+            copy.sampling = (CloudSampling)mode;
+            world.column = copy;
+            const int frames = 156, batch = -12, game = (int)CloudQuality.Game;
+            const float evening = .913f;
+            async Task Record(Task<string> test)
+            {
+                string summary = await test;
+                report.Add(summary.Split(new[] { " / " }, StringSplitOptions.None)
+                    .FirstOrDefault(s => s.StartsWith("ClouDream Vertical Clouds", StringComparison.Ordinal)) ?? summary);
+            }
+
+            await Record(Crossing(name+"Cross",1920,frames,batch,50,evening,false,true,game));
+            foreach (int route in new[] { CloudFlightPath.Surf, CloudFlightPath.Core, CloudFlightPath.Ascent })
+                await Record(Run(name+"Route"+route,1920,route,frames,batch,true,(int)CloudTechnique.Sculpted,game));
+            foreach (int start in new[] { 32, 131 })
+                await Record(Tour(name+start,1920,start,frames,30,batch,evening));
+            await Record(Crossing(name+"4K",3840,frames,batch,50,evening,false,true,game));
+            await Record(Tour(name+"4K32",3840,32,96,30,batch,evening));
+            return string.Join("\n", report);
+        }
+        finally
+        {
+            world.column = original;
+            Object.DestroyImmediate(copy);
+        }
+    }
+
     // Compare the same camera and weather twice. Positive sections are tour
     // seconds, negative sections are flight route IDs (-5 Surf, -6 Core, -7 Ascent).
     public static async Task<string> ProfilePair(string name, int width, int section, int frames, bool temporalFirst)

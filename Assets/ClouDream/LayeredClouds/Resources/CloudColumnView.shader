@@ -583,12 +583,7 @@ Shader "Hidden/ClouDream/Column"
                 {
                     clearT = t;
                     clearD = d;
-                    // Only lengthen large empty-air steps in unmodified weather.
-                // Stay on the original march near surfaces and authored cutouts.
-                #if !defined(CLOUD_GEOGRAPHY) && !defined(CLOUD_CLEARINGS)
-                if (compact) skip += .32 * smoothstep(.5, 1.2, skip);
-                #endif
-                t = min(hitT, t + skip);
+                    t = min(hitT, t + skip);
                     continue;
                 }
                 if (t - clearT > .04 + .002 * t)
@@ -702,7 +697,46 @@ Shader "Hidden/ClouDream/Column"
         return scene;
     }
 
-    float4 Integrate(float2 pixel, bool reference, bool compact)
+    // Retain the three strongest groups in depth order. Fold overflow weight
+    // onto the nearest survivor without shifting it into a gap between banks.
+    struct LightQueue { float3 a, b, c; };
+
+    float Centre(float3 m) { return m.x / max(m.z,1e-7); }
+
+    void Push(inout LightQueue q, float3 m)
+    {
+        if (m.z > .003)
+        {
+            float3 a = q.a, b = q.b, c = q.c;
+            float wm = min(min(a.z,b.z), min(c.z,m.z));
+            int k = a.z == wm ? 0 : b.z == wm ? 1 : c.z == wm ? 2 : 3;
+            float3 e = k == 0 ? a : k == 1 ? b : k == 2 ? c : m;
+            if (k == 0) a = b;
+            if (k <= 1) b = c;
+            if (k <= 2) c = m;
+
+            float te = Centre(e);
+            float da = abs(Centre(a) - te), db = abs(Centre(b) - te), dc = abs(Centre(c) - te);
+            float fa = (da <= db && da <= dc) ? 1 : 0;
+            float fb = (fa == 0 && db <= dc) ? 1 : 0;
+            // Blend adjacent folds of the same cloud. Across a gap keep the
+            // centroid on the survivor and transfer only the missing weight.
+            float3 absorb = 1 - smoothstep(.068, .14, float3(da,db,dc));
+            q.a = a + fa * lerp(a * (e.z / max(a.z,1e-7)), e, absorb.x);
+            q.b = b + fb * lerp(b * (e.z / max(b.z,1e-7)), e, absorb.y);
+            q.c = c + (1-fa-fb) * lerp(c * (e.z / max(c.z,1e-7)), e, absorb.z);
+        }
+    }
+
+    float Finish(LightQueue q, float3 eye, float3 ray)
+    {
+        float result = 0;
+        [loop] for (int i = 0; i < 3; ++i)
+            result += LayerLight(i == 0 ? q.a : i == 1 ? q.b : q.c,eye,ray);
+        return result;
+    }
+
+    float4 Integrate(float2 pixel, bool reference, bool compact, bool classic = false)
     {
         float3 ray = Ray(pixel);
         float3 eye = _ColumnEye.xyz;
@@ -714,6 +748,7 @@ Shader "Hidden/ClouDream/Column"
         end = min(end, max(layer.x,layer.y));
         float tau = 1, moment = 0, keySum = 0;
         float3 group = 0, pending = 0;
+        LightQueue lights = (LightQueue)0;
         float slice = -1;
         float anchor = -1, last = -1;
         // The weather field is a guide, not an exact signed distance.
@@ -735,6 +770,7 @@ Shader "Hidden/ClouDream/Column"
             {
                 clearT = t;
                 float skip = min(1.20, (d - bound) * (reference ? .32 : .46));
+                if (compact) skip = min(1.85, .7 * (d - bound));
                 t = min(hitT, t + skip);
                 continue;
             }
@@ -764,11 +800,11 @@ Shader "Hidden/ClouDream/Column"
             if (!entered)
             {
                 clearT = t;
-                float skip = max(stepKm, (d - baseSoft) * (reference ? .26 : .35));
+                float skip = max(stepKm, (d - baseSoft) * (compact ? .5 : (reference ? .26 : .35)));
                 t = min(hitT, t + skip);
                 continue;
             }
-            if (t - clearT > stepKm)
+            if (t - clearT > stepKm * (compact ? 1.1 : 1))
             {
                 // Refine before accumulating opacity or illumination. Keep
                 // the known hit as the upper bound if the midpoint is clear.
@@ -788,7 +824,7 @@ Shader "Hidden/ClouDream/Column"
             // Accumulate only from the resolved front, then start a fresh interval.
             {
                 hitT = end;
-                float stride = reference ? stepKm : stepKm * 1.18;
+                float stride = stepKm * (compact ? 1.18 + .4 * smoothstep(.6,3,t) : (reference ? 1 : 1.18));
                 float4 vapour = Brush(p.zxy * 1.73);
                 float density = smoothstep(0,1,.5 - d*.5/soft);
                 float extinction = lerp(68, 6.2, mist) * (1 + .76*vapour.z*mist);
@@ -808,7 +844,7 @@ Shader "Hidden/ClouDream/Column"
                 // The smooth interior has no hard edge. Keep the original spacing
                 // at the shell, then gradually increase it inside dense banks.
                 stride += min(.027,max(0,-d)*.17);
-                if (compact) stride *= 1 + .20 * smoothstep(.10,.36,-d);
+                if (compact || classic) stride *= 1 + (classic ? .20 : .9) * smoothstep(.10,.36,-d);
                 stride = min(end - t, stride);
                 float sigma = extinction * density;
                 [branch] if (vapourBand && d > -.125)
@@ -840,11 +876,13 @@ Shader "Hidden/ClouDream/Column"
                         float current = floor(slot);
                         if (current != slice)
                         {
-                            keySum += LayerLight(group,eye,ray);
+                            if (compact) Push(lights,group);
+                            else keySum += LayerLight(group,eye,ray);
                             group = pending;
                             if (current > slice+1)
                             {
-                                keySum += LayerLight(pending,eye,ray);
+                                if (compact) Push(lights,pending);
+                                else keySum += LayerLight(pending,eye,ray);
                                 group = 0;
                             }
                             pending = 0;
@@ -859,7 +897,8 @@ Shader "Hidden/ClouDream/Column"
                         // resolved separately when a ray crosses into the far field.
                         if (t - last > .045 || t - anchor > .051 + .023 * (1-tau))
                         {
-                            keySum += LayerLight(group,eye,ray);
+                            if (compact) Push(lights,group);
+                            else keySum += LayerLight(group,eye,ray);
                             group = 0;
                             anchor = t;
                         }
@@ -873,13 +912,19 @@ Shader "Hidden/ClouDream/Column"
                 clearT = t;
             }
         }
+        if (compact)
+        {
+            Push(lights,group);
+            Push(lights,pending);
+            keySum = Finish(lights,eye,ray);
+        }
         float alpha = 1-tau;
         #ifdef CLOUD_GEOGRAPHY
         float4 result = float4(0,0,31,scene);
         if (visSum >= .0005)
         {
             float range = moment / visSum;
-            if (!reference)
+            if (!compact && !reference)
                 keySum += LayerLight(group,eye,ray) + LayerLight(pending,eye,ray);
             result = float4(keySum / visSum, visSum, range, scene);
         }
@@ -887,7 +932,7 @@ Shader "Hidden/ClouDream/Column"
         #else
         if (alpha < .0005) return float4(0,0,31,scene);
         float range = moment / alpha;
-        if (!reference)
+        if (!compact && !reference)
             keySum += LayerLight(group,eye,ray) + LayerLight(pending,eye,ray);
         return float4(keySum / alpha, alpha * (1-smoothstep(21,31,range)), range, scene);
         #endif
@@ -909,18 +954,18 @@ Shader "Hidden/ClouDream/Column"
     }
 
     // Interleaved reconstruction (Game quality under HDRP TAA). Each frame traces
-    // one of four phases of the lattice into a compact target. ResolveTrace then
+    // one phase of the lattice into a compact target. ResolveTrace then
     // rebuilds the whole lattice from those samples and the previous lattice.
     Texture2D<float4> _Compact, _History;
     // _Interleave: phase offset on the lattice, camera travel since the last
-    // frame (km). Projection and wind-relative eye displacement match the stored trace.
+    // frame (km), and spacing. Projection and wind-relative eye match history.
     float4 _Interleave, _CloudDelta;
     float4x4 _PreviousCloudProjection;
 
     float4 InterleavedTrace(Varyings input) : SV_Target
     {
-        float2 site = 2 * floor(input.positionCS.xy) + _Interleave.xy;
-        // An odd lattice leaves the last compact row or column without a site.
+        float2 site = _Interleave.w * floor(input.positionCS.xy) + _Interleave.xy;
+        // The last compact row or column may lack a site for this phase.
         [branch] if (any(site >= _MarchSize.xy)) return 0;
         float2 pixel = (site + .5) * _MarchSize.zw * _OutputSize.xy;
         float4 v = Integrate(pixel,false,true);
@@ -945,72 +990,37 @@ Shader "Hidden/ClouDream/Column"
                       t * (.5 + t * (2 - 1.5 * t)), t * t * (-.5 + .5 * t));
     }
 
-    float4 ResolveTrace(Varyings input) : SV_Target
+    float4 ClassicTrace(Varyings input) : SV_Target
     {
-        int2 site = int2(input.positionCS.xy);
-        int2 phase = int2(_Interleave.xy);
-        int2 odd = (site - phase) & 1;
-        // A site traced this frame is kept exactly as traced.
-        [branch] if (odd.x == 0 && odd.y == 0) return _Compact.Load(int3((site - phase) >> 1, 0));
+        float2 site = 2 * floor(input.positionCS.xy) + _Interleave.xy;
+        [branch] if (any(site >= _MarchSize.xy)) return 0;
+        float2 pixel = (site + .5) * _MarchSize.zw * _OutputSize.xy;
+        float4 v = Integrate(pixel,false,false,true);
+        v.xz *= v.y;
+        return v;
+    }
 
-        float2 pixel = input.positionCS.xy * _MarchSize.zw * _OutputSize.xy;
-        float3 ray = Ray(pixel);
-        float scene = TraceScene(pixel,ray,false);
-        float tolerance = max(.003,.04*scene);
-        int2 size = int2(_MarchSize.xy);
-
-        // Fresh samples nearby: the two across an odd axis, three along an even
-        // one. Only those that see the same surface take part.
-        int2 base = (site - phase - odd) >> 1;
-        float4 tent = 0, wide = 0;
-        float tentW = 0, wideW = 0, rmin = 1e5, rmax = -1e5;
-        float3 lo = 1e5, hi = -1e5;
-        [unroll] for (int j = 0; j < 9; j++)
-        {
-            int2 i = int2(j % 3, j / 3);
-            if ((i.x == 2 && odd.x == 1) || (i.y == 2 && odd.y == 1)) continue;
-            int2 k = base + i - 1 + odd;
-            int2 at = 2 * k + phase;
-            if (any(at < 0) || any(at >= size)) continue;
-            int2 off = abs(at - site);
-            float4 s = _Compact.Load(int3(k,0));
-            if (abs(s.w - scene) >= tolerance * (.5 + .5 * max(off.x, off.y))) continue;
-            // Bilinear on the compact grid, and a wider fallback.
-            float a = (2 - off.x) * (2 - off.y);
-            float b = (3 - off.x) * (3 - off.y);
-            tent += a * s;
-            tentW += a;
-            wide += b * s;
-            wideW += b;
-            lo = min(lo, s.xyz);
-            hi = max(hi, s.xyz);
-            if (s.y > .02)
-            {
-                rmin = min(rmin, s.z / s.y);
-                rmax = max(rmax, s.z / s.y);
-            }
-        }
-        bool seen = wideW > 0;
-        float4 spatial = tentW > 0 ? tent / tentW : (seen ? wide / wideW : (float4)0);
+    float4 Reproject(Varyings input, bool classic, float3 ray, float scene,
+        float tolerance, int2 size, float4 spatial, bool seen, float3 lo, float3 hi, float rmin, float rmax)
+    {
         float range = spatial.y > .002 ? spatial.z / spatial.y : 31;
 
         // Pure sky (or a bank so close that history has zero weight) needs
         // no history fetch. Keep a sliver seen only in history until refreshed.
         float translation = _Interleave.z / max(.1, range);
-        [branch] if (seen && (hi.y == 0 || translation >= .019)) return float4(spatial.xyz,scene);
+        bool useHistory = !seen || (hi.y > 0 && translation < (classic ? .019 : .036));
 
         // Apply the exact jittered projection of the stored cloud frame, even
         // when the camera is rendered more than once during a game update.
         float3 prevPoint = ray * range + _CloudDelta.xyz;
         float4 before = mul(_PreviousCloudProjection, float4(prevPoint,1));
-        if (before.w <= .00001) return float4(spatial.xyz, scene);
-        float2 coord = TraceUV(before) * _MarchSize.xy;
+        float2 coord = before.w > .00001 ? TraceUV(before) * _MarchSize.xy : 0;
 
         // History on the same surface: Catmull-Rom where all sixteen taps agree,
         // limited to the inner four against ringing, else depth-aware bilinear.
         float4 past = 0;
         float cover = 0;
-        [branch] if (all(coord > 0) && all(coord < _MarchSize.xy))
+        [branch] if (useHistory && all(coord > 0) && all(coord < _MarchSize.xy))
         {
             float2 q = coord - .5;
             float2 cell = floor(q);
@@ -1046,33 +1056,180 @@ Shader "Hidden/ClouDream/Column"
         }
         // Only fresh samples see this surface: a disocclusion, or the sky behind
         // a moving edge. Neither does: no cloud, as in the composite. Only history
-        // does: a sliver no fresh sample hits, refreshed by its phase in 4 frames.
-        [branch] if (cover < .001) return float4(spatial.xyz, scene);
-        [branch] if (!seen) return float4(max(0, past.x), saturate(past.y), max(0, past.z), scene);
-
-        // Premultiplied clamp to the fresh neighbourhood. While the content is
-        // nearly still reprojection is exact, so the box opens and detail finer
-        // than one phase survives. Motion tightens it.
-        // A volume has no single surface. Reduce reliance on a stale mean depth
-        // when the eye moves a significant fraction of the visible range.
-        past.z = max(0, past.z + past.y * (range - length(prevPoint)));
-        float speed = length(coord - input.positionCS.xy);
-        float still = 1 - smoothstep(.5, 3, speed);
-        float3 margin = (hi - lo) * lerp(.25, .75, still) + float3(.012, .012, .012 * range);
-        float3 held = clamp(past.xyz, lo - margin, hi + margin);
-        // Confidence drops with partial surface cover, with opacity the clamp had
-        // to remove, with a cloud range outside the fresh interval and with speed.
-        float confidence = saturate(2 * cover) * (1 - smoothstep(.04, .25, abs(past.y - held.y)));
-        [branch] if (past.y > .05 && rmin <= rmax)
+        // does: a sliver no fresh sample hits, refreshed on its next phase.
+        float4 result = float4(spatial.xyz,scene);
+        [branch] if (cover >= .001 && !seen)
+            result = float4(max(0,past.x), saturate(past.y), max(0,past.z), scene);
+        [branch] if (cover >= .001 && seen)
         {
-            float r = past.z / past.y;
-            confidence *= 1 - smoothstep(.15, .5, max(rmin - r, r - rmax) / max(.1, r));
+            // Premultiplied clamp to the fresh neighbourhood. While the content is
+            // nearly still reprojection is exact, so the box opens and detail finer
+            // than one phase survives. Motion tightens it.
+            // A volume has no single surface. Reduce reliance on a stale mean depth
+            // when the eye moves a significant fraction of the visible range.
+            past.z = max(0, past.z + past.y * (range - length(prevPoint)));
+            float speed = length(coord - input.positionCS.xy);
+            float still = 1 - smoothstep(.5, 3, speed);
+            float3 margin = (hi - lo) * lerp(.25, .75, still) + float3(.012, .012, .012 * range);
+            float3 held = clamp(past.xyz, lo - margin, hi + margin);
+            // Confidence drops with partial surface cover, with opacity the clamp had
+            // to remove, with a cloud range outside the fresh interval and with speed.
+            float confidence = saturate(2 * cover) * (1 - smoothstep(.04, .25, abs(past.y - held.y)));
+            [branch] if (past.y > .05 && rmin <= rmax)
+            {
+                float r = past.z / past.y;
+                confidence *= 1 - smoothstep(.15, .5, max(rmin - r, r - rmax) / max(.1, r));
+            }
+            if (classic)
+            {
+                confidence *= 1 - .35 * smoothstep(6, 24, speed);
+                confidence *= 1 - smoothstep(.001, .019, translation);
+            }
+            else
+            {
+                confidence *= 1 - .17 * smoothstep(6, 24, speed);
+                // Retain subpixel contrast longer when neighbouring depths agree.
+                float span = max(0, rmax - rmin) / max(range, .1);
+                confidence *= 1 - smoothstep(.002, lerp(.036,.012,saturate(4*span)), translation);
+                confidence *= 1 - .85 * smoothstep(.015,.08,_Interleave.z) *
+                    smoothstep(.12,.7,span) * (1-smoothstep(1,8,range));
+            }
+            float3 v = lerp(spatial.xyz, held, confidence);
+            result = float4(max(0,v.x), saturate(v.y), max(0,v.z), scene);
         }
-        confidence *= 1 - .35 * smoothstep(6, 24, speed);
-        confidence *= 1 - smoothstep(.001, .019, translation);
-        float3 v = lerp(spatial.xyz, held, confidence);
-        return float4(max(0, v.x), saturate(v.y), max(0, v.z), scene);
+        return result;
     }
+
+    float4 Reconstruct(Varyings input, bool classic)
+    {
+        int2 site = int2(input.positionCS.xy);
+        int2 phase = int2(_Interleave.xy);
+        // Half-cell bias keeps floor exact at integer multiples, including
+        // a negative coordinate along the first row or column.
+        float stepSize = classic ? 2 : _Interleave.w;
+        float inv = rcp(stepSize);
+        float2 delta = site - phase;
+        float2 k0 = floor((delta + .5) * inv);
+        float2 f = (delta - k0 * stepSize) * inv;
+        bool fresh = all(f == 0);
+        float4 result = 0;
+        [branch] if (fresh && (classic || _Interleave.z < .008))
+        {
+            result = _Compact.Load(int3(k0,0));
+        }
+        else
+        {
+            float2 pixel = input.positionCS.xy * _MarchSize.zw * _OutputSize.xy;
+            float3 ray = Ray(pixel);
+            float scene = TraceScene(pixel,ray,false);
+            float tolerance = max(.003,.04*scene);
+            int2 size = int2(_MarchSize.xy);
+            float rmin = 1e5, rmax = -1e5;
+            float3 lo = 1e5, hi = -1e5;
+            bool seen = false;
+            float4 spatial = 0;
+            if (classic)
+            {
+                int2 odd = (site - phase) & 1;
+
+                // Fresh samples nearby: the two across an odd axis, three along an even
+                // one. Only those that see the same surface take part.
+                int2 base = (site - phase - odd) >> 1;
+                float4 tent = 0, wide = 0;
+                float tentW = 0, wideW = 0;
+                [unroll] for (int j = 0; j < 9; j++)
+                {
+                    int2 i = int2(j % 3, j / 3);
+                    if ((i.x == 2 && odd.x == 1) || (i.y == 2 && odd.y == 1)) continue;
+                    int2 k = base + i - 1 + odd;
+                    int2 at = 2 * k + phase;
+                    if (any(at < 0) || any(at >= size)) continue;
+                    int2 off = abs(at - site);
+                    float4 s = _Compact.Load(int3(k,0));
+                    if (abs(s.w - scene) >= tolerance * (.5 + .5 * max(off.x, off.y))) continue;
+                    // Bilinear on the compact grid, and a wider fallback.
+                    float a = (2 - off.x) * (2 - off.y);
+                    float b = (3 - off.x) * (3 - off.y);
+                    tent += a * s;
+                    tentW += a;
+                    wide += b * s;
+                    wideW += b;
+                    lo = min(lo, s.xyz);
+                    hi = max(hi, s.xyz);
+                    if (s.y > .02)
+                    {
+                        rmin = min(rmin, s.z / s.y);
+                        rmax = max(rmax, s.z / s.y);
+                    }
+                }
+                seen = wideW > 0;
+                spatial = tentW > 0 ? tent / tentW : (seen ? wide / wideW : (float4)0);
+            }
+            else
+            {
+                float2 kMax = floor((_MarchSize.xy - .5 - phase) * inv);
+                float4 acc = 0;
+                float wSum = 0;
+                [unroll] for (int i = 0; i < 4; ++i)
+                {
+                    float2 e = float2(i & 1, i >> 1);
+                    float2 k = k0 + e;
+                    bool valid = all(min(k, kMax - k) >= 0);
+                    float4 sampleValue = _Compact.Load(int3(clamp(k, 0, max(kMax,0)), 0));
+                    // Tighten the tent gently to avoid excessive contrast loss in flight.
+                    float2 b = abs(1 - e - lerp(f, smoothstep(0,1,f), .28));
+                    // Never substitute an island for missing sky or vice versa.
+                    bool ok = valid && abs(sampleValue.w - scene) < tolerance;
+                    float w = ok ? b.x * b.y + 1e-4 : 0;
+                    acc += sampleValue * w;
+                    wSum += w;
+                    lo = ok ? min(lo, sampleValue.xyz) : lo;
+                    hi = ok ? max(hi, sampleValue.xyz) : hi;
+                    float r = sampleValue.z / max(sampleValue.y, 1e-5);
+                    bool rr = ok && sampleValue.y > .02;
+                    rmin = rr ? min(rmin, r) : rmin;
+                    rmax = rr ? max(rmax, r) : rmax;
+                }
+                seen = wSum > 0;
+                spatial = acc / max(1e-5,wSum);
+                // Compensate the soft tent only for solid, distant, similar-depth
+                // neighbours. Leave opacity, the skyline and thin mist untouched.
+                float coherent = (1 - smoothstep(.08, .45, (rmax-rmin) / max(.1,rmin))) *
+                    smoothstep(.8,1,lo.y) * smoothstep(1.2,3,rmin);
+                float detail = spatial.x - .5 * (lo.x + hi.x);
+                spatial.x = seen ? clamp(spatial.x + .28 * coherent * detail,lo.x,hi.x) : 0;
+
+                // A fast pass through translucent layers can abruptly change the
+                // projected distance. Integrate a footprint in the current phase
+                // before reprojection so a single sample cannot leave a square trail.
+                float travel = _Interleave.z;
+                float nearWeight = 1 - smoothstep(1, 6, spatial.z / max(.002,spatial.y));
+                float filter = smoothstep(.008,.05,travel) * max(nearWeight, .18 * smoothstep(.04,.13,travel));
+                [branch] if (seen && scene > 63.5 && filter > 0)
+                {
+                    uint cw, ch;
+                    _Compact.GetDimensions(cw,ch);
+                    float2 texel = rcp(float2(cw,ch));
+                    float4 smoothValue = 0;
+                    [unroll] for (int n = 0; n < 4; n++)
+                    {
+                        float2 axis = float2(n & 1, n >> 1) - .5;
+                        float2 pos = clamp(k0 + f + axis * 1.25, 0, max(kMax,0));
+                        smoothValue += _Compact.SampleLevel(sampler_LinearClamp,(pos + .5)*texel,0);
+                    }
+                    smoothValue *= .25;
+                    if (smoothValue.w > 63.99) spatial.xyz = lerp(spatial.xyz,smoothValue.xyz,filter);
+                }
+            }
+            result = float4(spatial.xyz,scene);
+            [branch] if (!fresh)
+                result = Reproject(input,classic,ray,scene,tolerance,size,spatial,seen,lo,hi,rmin,rmax);
+        }
+        return result;
+    }
+
+    float4 ResolveTrace(Varyings input) : SV_Target { return Reconstruct(input,false); }
+    float4 ClassicResolve(Varyings input) : SV_Target { return Reconstruct(input,true); }
 
     // Frame displacement of the unjittered cloud point. Both the AA footprint
     // and the motion pass must follow the wind, including an origin rebase.
@@ -1293,6 +1450,25 @@ Shader "Hidden/ClouDream/Column"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment ResolveTrace
+            #pragma multi_compile_local_fragment _ CLOUD_CLEARINGS
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Classic interleaved cloud column"
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment ClassicTrace
+            #pragma multi_compile_local_fragment _ CLOUD_CLEARINGS
+            #pragma multi_compile_local_fragment _ CLOUD_GEOGRAPHY
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Classic temporal cloud resolve"
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment ClassicResolve
             #pragma multi_compile_local_fragment _ CLOUD_CLEARINGS
             ENDHLSL
         }

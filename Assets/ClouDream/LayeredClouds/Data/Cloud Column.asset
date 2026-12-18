@@ -72,4 +72,5 @@ MonoBehaviour:
   technique: 2
   quality: 0
   temporalReconstruction: 1
+  sampling: 2
   nearVapour: 1

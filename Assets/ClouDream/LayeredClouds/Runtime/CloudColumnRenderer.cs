@@ -124,7 +124,14 @@ namespace ClouDream.LayeredClouds
             private bool hasPrevious;
             private int smallFrames;
 
-            // Lattice offsets of the four phases, alternating diagonals first.
+            // Each offset is visited once. Spread successive rays across the tile.
+            public int Stride { get; private set; }
+            private static readonly int[] order5 = { 0, 7, 14, 21, 3, 10, 17, 24, 6, 13, 20, 2, 9, 16, 23, 5, 12, 19, 1, 8, 15, 22, 4, 11, 18 };
+            private static readonly int[] order6 = {
+                0, 21, 10, 25, 14, 35, 3, 18, 7, 28, 17, 32,
+                2, 23, 6, 27, 16, 31, 5, 20, 9, 24, 13, 34,
+                4, 19, 8, 29, 12, 33, 1, 22, 11, 26, 15, 30
+            };
             private static readonly Vector2[] phases = { new(0, 0), new(1, 1), new(1, 0), new(0, 1) };
             private RenderTexture resolved;
             private TraceKey key;
@@ -175,15 +182,16 @@ namespace ClouDream.LayeredClouds
             }
 
             // False when the targets were (re)allocated and hold no history.
-            private bool Allocate()
+            private bool Allocate(int stride)
             {
                 if (history != null && history.IsCreated() && compact != null && compact.IsCreated() &&
-                    history.width == trace.width && history.height == trace.height) return true;
+                    history.width == trace.width && history.height == trace.height && Stride == stride) return true;
                 ReleaseTemporal();
                 history = Target(trace.width, trace.height, "Cloud light, opacity, range, scene", FilterMode.Bilinear);
-                // The lattice target is padded to even sizes, so half of it holds
-                // the ceil half of the live lattice in each dimension.
-                compact = Target(trace.width / 2, trace.height / 2, "Cloud interleaved phase", FilterMode.Point);
+                Stride = stride;
+                phase = 0;
+                compact = Target((trace.width + stride - 1) / stride, (trace.height + stride - 1) / stride,
+                    "Cloud interleaved phase", FilterMode.Point);
                 return false;
             }
 
@@ -206,14 +214,22 @@ namespace ClouDream.LayeredClouds
                 var orientation = camera.transform.rotation;
                 Vector3 delta = eyeKm - position;
                 float travelKm = delta.magnitude;
-                bool kept = Allocate() && resolved == trace && next.Matches(key) &&
+                int stride = next.profile.sampling switch
+                {
+                    CloudSampling.Classic => 2,
+                    CloudSampling.Balanced => 5,
+                    _ => 6
+                };
+                bool kept = Allocate(stride) && resolved == trace && next.Matches(key) &&
                     (uint)(Time.frameCount - temporalFrame) <= 4 && travelKm < .25f &&
                     Quaternion.Angle(orientation, rotation) < 40 && Mathf.Abs(camera.fieldOfView - fov) < 5 &&
                     Vector3.Angle(light, sun) < 2;
                 if (kept)
                 {
-                    phase = (phase + 1) & 3;
-                    block.SetVector("_Interleave", new Vector4(phases[phase].x, phases[phase].y, travelKm, 0));
+                    phase = (phase + 1) % (stride * stride);
+                    var order = stride == 5 ? order5 : order6;
+                    var offset = stride == 2 ? phases[phase] : new Vector2(order[phase] % stride, order[phase] / stride);
+                    block.SetVector("_Interleave", new Vector4(offset.x, offset.y, travelKm, stride));
                     block.SetVector("_CloudDelta", delta);
                     block.SetMatrix("_PreviousCloudProjection", previousProjection);
                 }
@@ -278,7 +294,7 @@ namespace ClouDream.LayeredClouds
             return variants[index];
         }
 
-        // The interleaved trace is completed over four frames. Only Game quality under
+        // Reconstruct the trace from successive phases. Only Game quality under
         // HDRP TAA uses it, where TAA resolves what remains. Without TAA, in XR and at
         // every other quality, each lattice site is traced every frame as before.
         private static bool UsesInterleave(HDCamera hdCamera, CloudColumnProfile p) =>
@@ -473,8 +489,9 @@ namespace ClouDream.LayeredClouds
                 if (interleave)
                 {
                     cmd.SetRenderTarget(view.compact);
-                    cmd.SetViewport(new Rect(0, 0, (tw + 1) / 2, (th + 1) / 2));
-                    CoreUtils.DrawFullScreen(cmd, march, block, 5);
+                    int step = view.Stride;
+                    cmd.SetViewport(new Rect(0, 0, (tw + step - 1) / step, (th + step - 1) / step));
+                    CoreUtils.DrawFullScreen(cmd, march, block, step == 2 ? 7 : 5);
                 }
                 else
                 {
@@ -491,7 +508,7 @@ namespace ClouDream.LayeredClouds
                     block.SetTexture("_History", view.trace);
                     cmd.SetRenderTarget(view.history);
                     cmd.SetViewport(new Rect(0, 0, tw, th));
-                    CoreUtils.DrawFullScreen(cmd, march, block, 6);
+                    CoreUtils.DrawFullScreen(cmd, march, block, view.Stride == 2 ? 8 : 6);
                 }
                 view.Swap();
             }

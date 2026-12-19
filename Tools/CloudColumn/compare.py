@@ -12,10 +12,43 @@ def load_png(path):
         return np.asarray(im.convert("RGB"), dtype=np.float32)
 
 
-def compare(reference, candidate):
+def luma_comparison(paths, candidate):
+    """Compare motion against the same moving reference, including single-frame residuals."""
+    rows, pulses = [], []
+    older = previous = None
+    for i, path in enumerate(paths):
+        if int(path.stem) != int(paths[0].stem) + i:
+            raise ValueError("Luma pulse measurement requires consecutive frames.")
+        with Image.open(path) as a, Image.open(candidate / path.name) as b:
+            if a.size != b.size:
+                raise ValueError(f"{path.name} has different dimensions.")
+            ref = np.asarray(a.convert("L"), dtype=np.float32)
+            sample = np.asarray(b.convert("L"), dtype=np.float32)
+        error = sample - ref
+        gradient = np.abs(np.diff(ref, axis=1))
+        edge = gradient > 4
+        rows.append([np.abs(error).mean(), (np.abs(error) > 12).mean() * 100,
+                     np.abs(error[:, :-1][edge]).mean() if edge.any() else np.nan,
+                     np.abs(np.diff(sample, axis=1)).mean() / gradient.mean() if gradient.any() else np.nan])
+        if older is not None:
+            pulse = ((np.abs(error - older) <= 5) & (np.abs(previous - older) > 15)
+                     & (np.abs(previous - error) > 15))
+            pulses.append(pulse.mean() * 1e6)
+        older, previous = previous, error
+    print(f"{candidate.name} vs {paths[0].parent.name}, {len(paths)} frames, 0-255 luma")
+    for key, column in zip(("MAE", "over 12 (%)", "edge MAE", "contrast ratio"), zip(*rows)):
+        if np.isfinite(column).any():
+            print(f"{key} {np.nanmean(column):.3f}")
+    if pulses:
+        print(f"residual pulses/M {np.mean(pulses):.2f}")
+
+
+def compare(reference, candidate, luma=False):
     paths = sorted(reference.glob("[0-9]*.png"))
     if not paths or [p.name for p in paths] != sorted(p.name for p in candidate.glob("[0-9]*.png")):
         raise ValueError("Supply two folders with the same numbered captures.")
+    if luma:
+        return luma_comparison(paths, candidate)
     previous = previous_expected = None
     means = []
     tails = []
@@ -61,5 +94,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--luma", action="store_true", help="Measure luma, edge detail and residual pulses.")
     args = parser.parse_args()
-    compare(args.reference, args.candidate)
+    compare(args.reference, args.candidate, args.luma)

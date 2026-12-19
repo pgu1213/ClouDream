@@ -105,6 +105,20 @@ public static class Flight
         });
     }
 
+    // Hold the guided flight at one pose for two or more 6x6 phase cycles.
+    // The reference run keeps HDRP TAA and turns off only cloud history.
+    public static Task<string> Stability(string name, int width, int frames, int mode, bool temporal)
+    {
+        if (!Enum.IsDefined(typeof(CloudSampling), mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        if (frames < 72) throw new ArgumentOutOfRangeException(nameof(frames));
+        return Journey(name, width, frames, 1, .913f, 0, (voyage, _) =>
+        {
+            if (!voyage.TourPose(36f, out var p, out var rotation, out float fov))
+                throw new InvalidOperationException("The geography has no guided flight.");
+            return (p, rotation, fov);
+        }, (CloudSampling)mode, temporal);
+    }
+
     // Run the measured workload on one sampling mode, without changing the user's profile.
     public static async Task<string> SamplingSuite(string name, int mode)
     {
@@ -254,7 +268,8 @@ public static class Flight
     private static string F(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
 
     private static async Task<string> Journey(string name, int width, int frames, int stride, float timeOfDay, int startFrame,
-        Func<CloudVoyage, int, (Vector3 position, Quaternion rotation, float fov)> pose)
+        Func<CloudVoyage, int, (Vector3 position, Quaternion rotation, float fov)> pose,
+        CloudSampling? sampling = null, bool temporal = true)
     {
         if (float.IsNaN(timeOfDay) || timeOfDay < 0 || timeOfDay > 2) throw new ArgumentOutOfRangeException(nameof(timeOfDay));
         var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
@@ -269,6 +284,11 @@ public static class Flight
         var original = world.column;
         var profile = Object.Instantiate(original);
         profile.geography = geo;
+        if (sampling.HasValue)
+        {
+            profile.sampling = sampling.Value;
+            profile.temporalReconstruction = temporal;
+        }
         CloudVoyage voyage = null;
         try
         {

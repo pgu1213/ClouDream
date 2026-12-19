@@ -11,7 +11,7 @@ Shader "Hidden/ClouDream/Column"
     float4 _ColumnEye, _ColumnWind, _OutputSize, _ViewForward, _BoundsKm;
     float4 _SkyTop, _SkyMid, _SkyHorizon, _SkySun, _SunDirCloud;
     float _ThemeBlend, _Dusk;
-    float4 _MarchSize, _GridKm, _TraceTexel;
+    float4 _MarchSize, _GridKm, _TraceTexel, _LatticeShift;
     float4 _Clearings[8];
     int _Technique, _ClearingCount;
     Texture3D<float2> _Geography;
@@ -738,9 +738,9 @@ Shader "Hidden/ClouDream/Column"
 
     float4 Integrate(float2 pixel, bool reference, bool compact, bool classic = false)
     {
-        float3 ray = Ray(pixel);
+        float3 ray = Ray(pixel + _LatticeShift.xy);
         float3 eye = _ColumnEye.xyz;
-        float scene = TraceScene(pixel,ray,reference);
+        float scene = TraceScene(clamp(pixel + _LatticeShift.xy, .5, _OutputSize.xy - .5),ray,reference);
         float end = min(31,scene);
         float dy = abs(ray.y) > 1e-6 ? ray.y : 1e-6;
         float2 layer = (_BoundsKm.xy - eye.y) / dy;
@@ -1000,17 +1000,18 @@ Shader "Hidden/ClouDream/Column"
         return v;
     }
 
-    float4 Reproject(Varyings input, bool classic, float3 ray, float scene,
+    float4 Reproject(Varyings input, bool classic, bool fresh, float3 ray, float scene,
         float tolerance, int2 size, float4 spatial, bool seen, float3 lo, float3 hi, float rmin, float rmax)
     {
         float range = spatial.y > .002 ? spatial.z / spatial.y : 31;
 
-        // Pure sky (or a bank so close that history has zero weight) needs
-        // no history fetch. Keep a sliver seen only in history until refreshed.
+        // At rest a thin wisp may be missing from the current phase. In
+        // flight release that history when the entire footprint is empty.
         float translation = _Interleave.z / max(.1, range);
-        bool useHistory = !seen || (hi.y > 0 && translation < (classic ? .019 : .036));
+        bool useHistory = !seen || ((hi.y > 0 || _Interleave.z < .003) &&
+            translation < (classic ? .019 : .036));
 
-        // Apply the exact jittered projection of the stored cloud frame, even
+        // Apply the unjittered projection of the stored cloud frame, even
         // when the camera is rendered more than once during a game update.
         float3 prevPoint = ray * range + _CloudDelta.xyz;
         float4 before = mul(_PreviousCloudProjection, float4(prevPoint,1));
@@ -1094,7 +1095,21 @@ Shader "Hidden/ClouDream/Column"
                 confidence *= 1 - .85 * smoothstep(.015,.08,_Interleave.z) *
                     smoothstep(.12,.7,span) * (1-smoothstep(1,8,range));
             }
-            float3 v = lerp(spatial.xyz, held, confidence);
+            // In a settled view, sparse neighbours do not disprove the
+            // smaller features between them. Prefer true rays to interpolation
+            // at this site. Gradually release the lock on motion.
+            float motion = max(smoothstep(.05, 1.25, speed),smoothstep(.00025,.004,translation));
+            float3 live = fresh ? spatial.xyz : lerp(spatial.xyz,held,confidence);
+            float3 scale = float3(1,1,max(.1,range));
+            float3 difference = spatial.xyz - past.xyz;
+            float3 magnitude = max(abs(spatial.xyz),abs(past.xyz)) + .05 * scale;
+            float3 discrepancy = abs(difference) / magnitude;
+            float change = smoothstep(.3,.8,max(discrepancy.x,max(discrepancy.y,discrepancy.z)));
+            float gain = fresh ? lerp(.32,.72,change) : .0003;
+            float3 limit = magnitude * (fresh ? .22 : .01);
+            float3 calm = past.xyz + clamp(gain*difference, -limit,limit);
+            float3 v = lerp(calm,live,motion);
+            v.z = min(v.z, max(0,v.y) * max(64,_FarReach));
             result = float4(max(0,v.x), saturate(v.y), max(0,v.z), scene);
         }
         return result;
@@ -1113,15 +1128,15 @@ Shader "Hidden/ClouDream/Column"
         float2 f = (delta - k0 * stepSize) * inv;
         bool fresh = all(f == 0);
         float4 result = 0;
-        [branch] if (fresh && (classic || _Interleave.z < .008))
+        [branch] if (fresh && classic && _Interleave.z > .008)
         {
             result = _Compact.Load(int3(k0,0));
         }
         else
         {
             float2 pixel = input.positionCS.xy * _MarchSize.zw * _OutputSize.xy;
-            float3 ray = Ray(pixel);
-            float scene = TraceScene(pixel,ray,false);
+            float3 ray = Ray(pixel + _LatticeShift.xy);
+            float scene = TraceScene(clamp(pixel + _LatticeShift.xy, .5, _OutputSize.xy - .5),ray,false);
             float tolerance = max(.003,.04*scene);
             int2 size = int2(_MarchSize.xy);
             float rmin = 1e5, rmax = -1e5;
@@ -1170,6 +1185,7 @@ Shader "Hidden/ClouDream/Column"
                 float2 kMax = floor((_MarchSize.xy - .5 - phase) * inv);
                 float4 acc = 0;
                 float wSum = 0;
+                float2 tight = 0;
                 [unroll] for (int i = 0; i < 4; ++i)
                 {
                     float2 e = float2(i & 1, i >> 1);
@@ -1182,6 +1198,10 @@ Shader "Hidden/ClouDream/Column"
                     bool ok = valid && abs(sampleValue.w - scene) < tolerance;
                     float w = ok ? b.x * b.y + 1e-4 : 0;
                     acc += sampleValue * w;
+                    // A steeper tent that still meets the next cell at its end
+                    // point. Never shift a whole cell by its min/max midpoint.
+                    float2 curve = abs(1 - e - smoothstep(0,1,f));
+                    tight += float2(sampleValue.x,1) * (ok ? curve.x * curve.y : 0);
                     wSum += w;
                     lo = ok ? min(lo, sampleValue.xyz) : lo;
                     hi = ok ? max(hi, sampleValue.xyz) : hi;
@@ -1192,19 +1212,17 @@ Shader "Hidden/ClouDream/Column"
                 }
                 seen = wSum > 0;
                 spatial = acc / max(1e-5,wSum);
-                // Compensate the soft tent only for solid, distant, similar-depth
-                // neighbours. Leave opacity, the skyline and thin mist untouched.
-                float coherent = (1 - smoothstep(.08, .45, (rmax-rmin) / max(.1,rmin))) *
-                    smoothstep(.8,1,lo.y) * smoothstep(1.2,3,rmin);
-                float detail = spatial.x - .5 * (lo.x + hi.x);
-                spatial.x = seen ? clamp(spatial.x + .28 * coherent * detail,lo.x,hi.x) : 0;
-
-                // A fast pass through translucent layers can abruptly change the
-                // projected distance. Integrate a footprint in the current phase
-                // before reprojection so a single sample cannot leave a square trail.
+                // Keep the broad footprint when a close layer crosses a distant
+                // one. Use the same taps for a tighter light edge in clear air.
                 float travel = _Interleave.z;
-                float nearWeight = 1 - smoothstep(1, 6, spatial.z / max(.002,spatial.y));
-                float filter = smoothstep(.008,.05,travel) * max(nearWeight, .18 * smoothstep(.04,.13,travel));
+                float meanRange = spatial.z / max(.002,spatial.y);
+                float nearWeight = 1 - smoothstep(1.0,4.0,meanRange);
+                float separation = saturate((rmax - rmin) / max(.1,rmin));
+                float fast = smoothstep(.008,.05,travel);
+                float filter = fast * nearWeight * lerp(.55,1,separation);
+                float edge = smoothstep(.04,.24,hi.x-lo.x) * smoothstep(.15,.75,lo.y);
+                float light = tight.x / max(.001,tight.y);
+                spatial.x = lerp(spatial.x, light, edge * (1-nearWeight) * saturate(tight.y));
                 [branch] if (seen && scene > 63.5 && filter > 0)
                 {
                     uint cw, ch;
@@ -1221,9 +1239,7 @@ Shader "Hidden/ClouDream/Column"
                     if (smoothValue.w > 63.99) spatial.xyz = lerp(spatial.xyz,smoothValue.xyz,filter);
                 }
             }
-            result = float4(spatial.xyz,scene);
-            [branch] if (!fresh)
-                result = Reproject(input,classic,ray,scene,tolerance,size,spatial,seen,lo,hi,rmin,rmax);
+            result = Reproject(input,classic,fresh,ray,scene,tolerance,size,spatial,seen,lo,hi,rmin,rmax);
         }
         return result;
     }
@@ -1247,7 +1263,7 @@ Shader "Hidden/ClouDream/Column"
 
     float4 ReadCloud(float2 pixel, float3 ray)
     {
-        float2 uv = pixel * _OutputSize.zw;
+        float2 uv = (pixel - _LatticeShift.xy) * _OutputSize.zw;
         float2 coord = clamp(uv * _MarchSize.xy, .5, _MarchSize.xy - .5);
         float4 v = _ColumnTrace.SampleLevel(sampler_LinearClamp,coord * _TraceTexel.xy,0);
         float scene = SceneRange(pixel,ray);

@@ -233,11 +233,17 @@ namespace ClouDream.LayeredClouds
                     block.SetVector("_CloudDelta", delta);
                     block.SetMatrix("_PreviousCloudProjection", previousProjection);
                 }
-                // The HDRP projection includes this render's actual jitter. Keep only the
-                // rotation of the view and apply translation in wind-relative km on GPU.
+                // The history lattice stays on unjittered rays. The scene depth and
+                // final composite still use the actual HDRP projection.
+                var projection = hd.mainViewConstants.projMatrix;
+                var stable = hd.mainViewConstants.nonJitteredProjMatrix;
+                float ySign = SystemInfo.graphicsUVStartsAtTop ? -1f : 1f;
+                block.SetVector("_LatticeShift", new Vector4(
+                    .5f * (stable.m02 - projection.m02) * hd.actualWidth,
+                    .5f * (stable.m12 - projection.m12) * hd.actualHeight * ySign, 0, 0));
                 var view = hd.mainViewConstants.viewMatrix;
                 view.SetColumn(3, new Vector4(0, 0, 0, 1));
-                previousProjection = hd.mainViewConstants.projMatrix * view;
+                previousProjection = stable * view;
                 key = next;
                 position = eyeKm;
                 rotation = orientation;
@@ -433,6 +439,7 @@ namespace ClouDream.LayeredClouds
             }
 
             block.Clear();
+            block.SetVector("_LatticeShift", Vector4.zero);
             bool fixedGeography = district && BakeGeography(cmd, geo);
             var march = TraceMaterial(world, camera.transform.position, fixedGeography);
             if (fixedGeography)

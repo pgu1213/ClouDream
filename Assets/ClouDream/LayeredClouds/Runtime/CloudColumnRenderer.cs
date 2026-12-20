@@ -126,6 +126,7 @@ namespace ClouDream.LayeredClouds
 
             // Each offset is visited once. Spread successive rays across the tile.
             public int Stride { get; private set; }
+            public int RowStride => Mathf.Min(6, Stride);
             private static readonly int[] order5 = { 0, 7, 14, 21, 3, 10, 17, 24, 6, 13, 20, 2, 9, 16, 23, 5, 12, 19, 1, 8, 15, 22, 4, 11, 18 };
             private static readonly int[] order6 = {
                 0, 21, 10, 25, 14, 35, 3, 18, 7, 28, 17, 32,
@@ -190,7 +191,7 @@ namespace ClouDream.LayeredClouds
                 history = Target(trace.width, trace.height, "Cloud light, opacity, range, scene", FilterMode.Bilinear);
                 Stride = stride;
                 phase = 0;
-                compact = Target((trace.width + stride - 1) / stride, (trace.height + stride - 1) / stride,
+                compact = Target((trace.width + stride - 1) / stride, (trace.height + RowStride - 1) / RowStride,
                     "Cloud interleaved phase", FilterMode.Point);
                 return false;
             }
@@ -218,7 +219,9 @@ namespace ClouDream.LayeredClouds
                 {
                     CloudSampling.Classic => 2,
                     CloudSampling.Balanced => 5,
-                    _ => 6
+                    // When at least 2.5 output pixels share each axis of a trace
+                    // site, distribute the new rays over 7x6 instead of 6x6.
+                    _ => next.size.x >= 2.5f * next.size.z && next.size.y >= 2.5f * next.size.w ? 7 : 6
                 };
                 bool kept = Allocate(stride) && resolved == trace && next.Matches(key) &&
                     (uint)(Time.frameCount - temporalFrame) <= 4 && travelKm < .25f &&
@@ -226,9 +229,12 @@ namespace ClouDream.LayeredClouds
                     Vector3.Angle(light, sun) < 2;
                 if (kept)
                 {
-                    phase = (phase + 1) % (stride * stride);
+                    phase = (phase + 1) % (stride * RowStride);
                     var order = stride == 5 ? order5 : order6;
-                    var offset = stride == 2 ? phases[phase] : new Vector2(order[phase] % stride, order[phase] / stride);
+                    // 3p mod 7 visits every column. The independent 6-row
+                    // permutation visits 0,3,1,4,2,5, giving 42 unique pairs.
+                    var offset = stride == 7 ? new Vector2(3 * phase % 7, phase / 2 % 3 + 3 * (phase & 1)) :
+                        stride == 2 ? phases[phase] : new Vector2(order[phase] % stride, order[phase] / stride);
                     block.SetVector("_Interleave", new Vector4(offset.x, offset.y, travelKm, stride));
                     block.SetVector("_CloudDelta", delta);
                     block.SetMatrix("_PreviousCloudProjection", previousProjection);
@@ -497,7 +503,7 @@ namespace ClouDream.LayeredClouds
                 {
                     cmd.SetRenderTarget(view.compact);
                     int step = view.Stride;
-                    cmd.SetViewport(new Rect(0, 0, (tw + step - 1) / step, (th + step - 1) / step));
+                    cmd.SetViewport(new Rect(0, 0, (tw + step - 1) / step, (th + view.RowStride - 1) / view.RowStride));
                     CoreUtils.DrawFullScreen(cmd, march, block, step == 2 ? 7 : 5);
                 }
                 else

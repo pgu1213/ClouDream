@@ -105,7 +105,7 @@ public static class Flight
         });
     }
 
-    // Hold the guided flight at one pose for two or more 6x6 phase cycles.
+    // Hold the guided flight at one pose. Use 84 frames for two 7x6 cycles.
     // The reference run keeps HDRP TAA and turns off only cloud history.
     public static Task<string> Stability(string name, int width, int frames, int mode, bool temporal)
     {
@@ -119,8 +119,44 @@ public static class Flight
         }, (CloudSampling)mode, temporal);
     }
 
+    // The same camera path for sparse reconstruction and the full-trace control.
+    public static async Task<string> Turn(string name, int width, int frames, int mode, bool temporal, bool roll)
+    {
+        if (!Enum.IsDefined(typeof(CloudSampling), mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
+        if (!world || !world.column || world.UseLegacyRenderer || Application.isPlaying)
+            throw new InvalidOperationException("Open ClouDreamSky with Cloud Column enabled in Edit mode.");
+        var original = world.column;
+        var copy = Object.Instantiate(original);
+        try
+        {
+            copy.sampling = (CloudSampling)mode;
+            copy.temporalReconstruction = temporal;
+            world.column = copy;
+            return await Capture(name, width, CloudFlightPath.Surf, frames, 1, true,
+                (int)CloudTechnique.Sculpted, (int)CloudQuality.Game, 0, 1, timeOfDay: .913f,
+                customPose: (camera, i) =>
+                {
+                    float u = roll ? .53f + i / 140f : .13f + i / 150f;
+                    CloudFlightPath.Pose(camera, CloudFlightPath.Surf, u);
+                    camera.fieldOfView = 58;
+                });
+        }
+        finally
+        {
+            world.column = original;
+            Object.DestroyImmediate(copy);
+        }
+    }
+
     // Run the measured workload on one sampling mode, without changing the user's profile.
-    public static async Task<string> SamplingSuite(string name, int mode)
+    private enum Workload { Suite, FourK, Tour, Surf }
+    public static Task<string> SamplingSuite(string name, int mode) => Measure(name, mode, Workload.Suite);
+    public static Task<string> FourK(string name, int mode) => Measure(name, mode, Workload.FourK);
+    public static Task<string> FourKTour(string name, int mode) => Measure(name, mode, Workload.Tour);
+    public static Task<string> FourKSurf(string name, int mode) => Measure(name, mode, Workload.Surf);
+
+    private static async Task<string> Measure(string name, int mode, Workload workload)
     {
         if (!Enum.IsDefined(typeof(CloudSampling), mode)) throw new ArgumentOutOfRangeException(nameof(mode));
         var world = Object.FindAnyObjectByType<LayeredCloudWorld>();
@@ -143,12 +179,21 @@ public static class Flight
                     .FirstOrDefault(s => s.StartsWith("ClouDream Vertical Clouds", StringComparison.Ordinal)) ?? summary);
             }
 
-            await Record(Crossing(name+"Cross",1920,frames,batch,50,evening,false,true,game));
-            foreach (int route in new[] { CloudFlightPath.Surf, CloudFlightPath.Core, CloudFlightPath.Ascent })
-                await Record(Run(name+"Route"+route,1920,route,frames,batch,true,(int)CloudTechnique.Sculpted,game));
-            foreach (int start in new[] { 32, 131 })
-                await Record(Tour(name+start,1920,start,frames,30,batch,evening));
-            await Record(Crossing(name+"4K",3840,frames,batch,50,evening,false,true,game));
+            if (workload == Workload.Surf)
+            {
+                await Record(Run(name+"4KSurf",3840,CloudFlightPath.Surf,frames,batch,true,(int)CloudTechnique.Sculpted,game));
+                return string.Join("\n", report);
+            }
+            if (workload == Workload.Suite)
+            {
+                await Record(Crossing(name+"Cross",1920,frames,batch,50,evening,false,true,game));
+                foreach (int route in new[] { CloudFlightPath.Surf, CloudFlightPath.Core, CloudFlightPath.Ascent })
+                    await Record(Run(name+"Route"+route,1920,route,frames,batch,true,(int)CloudTechnique.Sculpted,game));
+                foreach (int start in new[] { 32, 131 })
+                    await Record(Tour(name+start,1920,start,frames,30,batch,evening));
+            }
+            if (workload != Workload.Tour)
+                await Record(Crossing(name+"4K",3840,frames,batch,50,evening,false,true,game));
             await Record(Tour(name+"4K32",3840,32,96,30,batch,evening));
             return string.Join("\n", report);
         }
@@ -372,13 +417,17 @@ public static class Flight
             // timing. Report block averages only, never individual frame spikes.
             int batch = stride == -12 ? 12 : 1;
             int discard = batch == 1 ? 8 : 4;
-            for (int i = batch == 1 ? -24 : -72; i < frames; i++)
+            // GPU timestamps arrive several frames late. Keep submitting
+            // complete batches at the last pose until the recorded window
+            // has reached the CPU. Never include padding in the result.
+            int padding = batch > 1 ? 4 * batch : 0;
+            for (int i = batch == 1 ? -24 : -72; i < frames + padding; i++)
             {
                 if (i == -discard * batch && stride < 0)
                     for (int j = 0; j < markers.Length; j++)
                         recorders[j] = ProfilerRecorder.StartNew(ProfilerCategory.Render, markers[j], frames + 32,
                             ProfilerRecorderOptions.GpuRecorder | ProfilerRecorderOptions.SumAllSamplesInFrame);
-                int frame = Mathf.Max(0, startFrame + i);
+                int frame = Mathf.Max(0, startFrame + Mathf.Min(i, frames-1));
                 if (customPose != null) customPose(cam, frame);
                 else
                 {
@@ -417,13 +466,14 @@ public static class Flight
             {
                 var samples = new List<ProfilerRecorderSample>();
                 if (recorders[j].Valid) recorders[j].CopyTo(samples);
-                var ms = samples.Skip(discard).Where(x => x.Count == batch && x.Value > 0)
+                var ms = samples.Skip(discard).Take(frames / batch).Where(x => x.Count == batch && x.Value > 0)
                     .Select(x => x.Value / (1000000.0 * batch)).ToArray();
                 File.WriteAllLines(Path.Combine(directory, markers[j]+".csv"),ms.Select(x=>x.ToString("F6",CultureInfo.InvariantCulture)));
                 Array.Sort(ms);
                 int n = ms.Length;
+                string warning = n == frames / batch ? "" : $" INCOMPLETE (expected {frames / batch})";
                 summary.Add(n < 1 ? markers[j]+$" unavailable {recorders[j].Valid} {samples.Count} {string.Join(",",samples.Take(12).Select(v=>v.Count+"="+v.Value))} frame:{Time.frameCount}" :
-                    $"{markers[j]} n={n} p50={ms[n/2]:F3}, p95={ms[(int)(n*.95)]:F3}, max={ms[n-1]:F3} ms");
+                    $"{markers[j]} n={n} p50={ms[n/2]:F3}, p95={ms[(int)(n*.95)]:F3}, max={ms[n-1]:F3} ms{warning}");
             }
             return string.Join(" / ",summary);
         }

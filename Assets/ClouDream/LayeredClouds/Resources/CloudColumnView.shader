@@ -852,6 +852,17 @@ Shader "Hidden/ClouDream/Column"
                     float optical = MistDensity(p,t,d,soft,mist,air,_VapourDrift.xyz,density,extinction);
                     sigma = lerp(sigma,optical,_VapourAmount);
                 }
+                // Lengthen only the attenuated interior. The density envelope
+                // caps the step and the visible opacity budget further limits it.
+                if (compact && _OutputSize.y * _MarchSize.w >= 2.5)
+                {
+                    float inside = smoothstep(.07,.29,-d) * smoothstep(.04,.24,t)
+                                 * smoothstep(2.5,3,_OutputSize.y * _MarchSize.w);
+                    float budget = .14 / max(.14,tau);
+                    float hVis = -log2(max(.001,1-budget)) / max(.001,sigma);
+                    float allowance = max(0,min(min(end-t,.108),hVis) - stride);
+                    stride += inside * min(.7*stride,allowance);
+                }
                 float opacity = 1 - exp2(-sigma * stride);
                 float weight = tau * opacity;
                 // What this sample shows. Termination still follows the full
@@ -964,7 +975,8 @@ Shader "Hidden/ClouDream/Column"
 
     float4 InterleavedTrace(Varyings input) : SV_Target
     {
-        float2 site = _Interleave.w * floor(input.positionCS.xy) + _Interleave.xy;
+        float2 stepSize = float2(_Interleave.w, min(6,_Interleave.w));
+        float2 site = stepSize * floor(input.positionCS.xy) + _Interleave.xy;
         // The last compact row or column may lack a site for this phase.
         [branch] if (any(site >= _MarchSize.xy)) return 0;
         float2 pixel = (site + .5) * _MarchSize.zw * _OutputSize.xy;
@@ -1115,14 +1127,63 @@ Shader "Hidden/ClouDream/Column"
         return result;
     }
 
+    // Each sample is a premultiplied range moment, not a surface. Partition
+    // the footprint by range, then reproject the two populations separately.
+    // Empty sky contributes to coverage, not to either distance estimate.
+    float3 TrackBank(float4 bank, float2 squares, float3 ray, float4 direction,
+                     float4 origin, float rangeMean)
+    {
+        float3 tracked = bank.xyz;
+        float3 mean = bank.xyz / max(bank.w, 1e-5);
+        float r = (bank.z + .0002 * rangeMean) / (bank.y + .0002);
+        float4 clip = direction * r + origin;
+        float2 coord = TraceUV(float4(clip.xyz, max(1e-5,clip.w))) * _MarchSize.xy;
+        float2 edge = saturate(min(coord, _MarchSize.xy-coord));
+        float support = edge.x * edge.y * saturate(bank.y * 80);
+        float translation = _Interleave.z / max(.1,r);
+        support *= 1 - smoothstep(.004,.041,translation);
+        [branch] if (support > 0 && clip.w > 0)
+        {
+            float4 past = _History.SampleLevel(sampler_LinearClamp,
+                clamp(coord,.5,_MarchSize.xy-.5) * _TraceTexel.xy, 0);
+            float previousRange = length(ray * r + _CloudDelta.xyz);
+            float gap = abs(past.z - previousRange*past.y) / max(.001,previousRange*past.y);
+            float trust = support * (1-smoothstep(.10,.42,gap)) * saturate(100*(past.w-63.99));
+            float2 variance = max(0, squares / max(bank.w,1e-5) - mean.xy * mean.xy);
+            float2 radius = 1.55 * sqrt(variance) + .075 + .065 * mean.xy;
+            float2 diff = past.xy - mean.xy;
+            float2 error = abs(diff) / radius;
+            trust *= 1 - smoothstep(1,3,max(error.x,error.y));
+            // Retain sub-cell lighting that resolves at a consistent distance.
+            // Renew it continuously towards the directly traced lattice sites.
+            float delta = max(abs(diff.x),abs(diff.y));
+            float feedback = lerp(.86,.68,smoothstep(.05,.28,delta));
+            float2 value = mean.xy + feedback * trust * clamp(diff,-radius,radius);
+            float distance = max(.001, past.z / max(.002,past.y) + r - previousRange);
+            tracked = float3(value, value.y * lerp(r,distance,.75*trust)) * bank.w;
+        }
+        return tracked;
+    }
+
+    float3 TrackBanks(float4 nearBank, float2 nearSquares, float2 allSquares,
+                      float3 current, float3 ray)
+    {
+        float4 farBank = max(0,float4(current,1) - nearBank);
+        float4 direction = mul(_PreviousCloudProjection, float4(ray,0));
+        float4 origin = mul(_PreviousCloudProjection, float4(_CloudDelta.xyz,1));
+        float rangeMean = current.y > .002 ? current.z / current.y : 31;
+        return TrackBank(nearBank, nearSquares, ray, direction, origin, rangeMean)
+             + TrackBank(farBank, allSquares-nearSquares, ray, direction, origin, rangeMean);
+    }
+
     float4 Reconstruct(Varyings input, bool classic)
     {
         int2 site = int2(input.positionCS.xy);
         int2 phase = int2(_Interleave.xy);
         // Half-cell bias keeps floor exact at integer multiples, including
         // a negative coordinate along the first row or column.
-        float stepSize = classic ? 2 : _Interleave.w;
-        float inv = rcp(stepSize);
+        float2 stepSize = classic ? float2(2,2) : float2(_Interleave.w, min(6,_Interleave.w));
+        float2 inv = rcp(stepSize);
         float2 delta = site - phase;
         float2 k0 = floor((delta + .5) * inv);
         float2 f = (delta - k0 * stepSize) * inv;
@@ -1143,6 +1204,8 @@ Shader "Hidden/ClouDream/Column"
             float3 lo = 1e5, hi = -1e5;
             bool seen = false;
             float4 spatial = 0;
+            float3 banks = 0;
+            float layered = 0;
             if (classic)
             {
                 int2 odd = (site - phase) & 1;
@@ -1186,6 +1249,9 @@ Shader "Hidden/ClouDream/Column"
                 float4 acc = 0;
                 float wSum = 0;
                 float2 tight = 0;
+                float4 front = 0;
+                float2 frontSq = 0, totalSq = 0;
+                float invRangeMass = 0;
                 [unroll] for (int i = 0; i < 4; ++i)
                 {
                     float2 e = float2(i & 1, i >> 1);
@@ -1206,6 +1272,13 @@ Shader "Hidden/ClouDream/Column"
                     lo = ok ? min(lo, sampleValue.xyz) : lo;
                     hi = ok ? max(hi, sampleValue.xyz) : hi;
                     float r = sampleValue.z / max(sampleValue.y, 1e-5);
+                    // Continuous membership also as the fourth tap leaves the footprint.
+                    float close = (1-smoothstep(1.2,5.0,r)) * saturate(50*sampleValue.y);
+                    front += float4(sampleValue.xyz,1) * (w*close);
+                    float2 square = sampleValue.xy * sampleValue.xy * w;
+                    totalSq += square;
+                    invRangeMass += w * sampleValue.y / max(.05,r);
+                    frontSq += close * square;
                     bool rr = ok && sampleValue.y > .02;
                     rmin = rr ? min(rmin, r) : rmin;
                     rmax = rr ? max(rmax, r) : rmax;
@@ -1215,14 +1288,38 @@ Shader "Hidden/ClouDream/Column"
                 // Keep the broad footprint when a close layer crosses a distant
                 // one. Use the same taps for a tighter light edge in clear air.
                 float travel = _Interleave.z;
+                float3 center = spatial.xyz;
                 float meanRange = spatial.z / max(.002,spatial.y);
+                float4 prevDirection = mul(_PreviousCloudProjection,float4(ray,0));
+                float angle = length(TraceUV(float4(prevDirection.xyz,max(.001,prevDirection.w))) * _MarchSize.xy - input.positionCS.xy);
+                float rotation = smoothstep(.8,5,angle);
+                float movement = max(smoothstep(.006,.025,travel),rotation);
+                // E[r] E[1/r] - 1 is zero for one depth, rises when
+                // near and far banks overlap and gives zero-weight taps no vote.
+                float spread = meanRange * invRangeMass / max(.002,acc.y) - 1;
+                float cloudy = smoothstep(.001,.09,front.w/max(wSum,1e-5));
+                float mixDepth = smoothstep(.002,.08,spread);
+                // A translation along the ray creates no parallax. In a banked
+                // turn keep the two paths alive across short gaps in the veil.
+                float lateral = length(cross(ray,_CloudDelta.xyz));
+                // Rotation alone gives all depths the same screen motion.
+                // Compare the transverse shift across a thin foreground bank
+                // to the angular displacement, in trace pixels on each axis.
+                float rotationUV = angle * _MarchSize.w;
+                float relative = lateral / max(.001,rotationUV);
+                float parallax = smoothstep(.003,.023,lateral) * mixDepth;
+                float turn = rotation * max(cloudy,1-smoothstep(7,22,meanRange));
+                float share = smoothstep(.20,1.35,relative);
+                movement *= max(parallax,turn) * share;
                 float nearWeight = 1 - smoothstep(1.0,4.0,meanRange);
                 float separation = saturate((rmax - rmin) / max(.1,rmin));
                 float fast = smoothstep(.008,.05,travel);
-                float filter = fast * nearWeight * lerp(.55,1,separation);
-                float edge = smoothstep(.04,.24,hi.x-lo.x) * smoothstep(.15,.75,lo.y);
+                float filter = fast * nearWeight * lerp(lerp(.55,1,separation), .74, movement);
+                float localVar = max(0,totalSq.x/max(wSum,1e-5) - center.x*center.x);
+                float edge = lerp(smoothstep(.04,.24,hi.x-lo.x) * smoothstep(.15,.75,lo.y),
+                    smoothstep(.0001,.006,localVar) * smoothstep(.25,.8,center.y),movement);
                 float light = tight.x / max(.001,tight.y);
-                spatial.x = lerp(spatial.x, light, edge * (1-nearWeight) * saturate(tight.y));
+                spatial.x = lerp(spatial.x, light, edge * (1-nearWeight) * saturate(tight.y) * (1-movement));
                 [branch] if (seen && scene > 63.5 && filter > 0)
                 {
                     uint cw, ch;
@@ -1238,8 +1335,47 @@ Shader "Hidden/ClouDream/Column"
                     smoothValue *= .25;
                     if (smoothValue.w > 63.99) spatial.xyz = lerp(spatial.xyz,smoothValue.xyz,filter);
                 }
+                // Restore the broad light curvature from a bilinear cross without
+                // moving alpha or the depth estimate through a foreground edge.
+                [branch] if (movement > 0 && scene > 63.99 && nearWeight < 1 && edge > 0)
+                {
+                    uint cw, ch;
+                    _Compact.GetDimensions(cw,ch);
+                    float2 texel = rcp(float2(cw,ch));
+                    float correction = 0;
+                    [unroll] for (int n = 0; n < 4; n++)
+                    {
+                        float2 axis = n < 2 ? float2(1,0) : float2(0,1);
+                        float2 uv = clamp(k0+f+axis*((n&1) ? -1 : 1),0,max(kMax,0));
+                        float4 tap = _Compact.SampleLevel(sampler_LinearClamp,(uv+.5)*texel,0);
+                        if (tap.w > 63.99) correction += (center.x-tap.x) * saturate(1-3*abs(tap.y-center.y));
+                    }
+                    spatial.x += .067 * movement * edge * (1-nearWeight) * clamp(correction,-.55,.55);
+                }
+                // The single-range path remains exact at rest and on opaque
+                // silhouettes. Never borrow cloud history across the island.
+                layered = movement;
+                [branch] if (layered > 0 && scene > 63.99 && wSum > .999)
+                {
+                    banks = TrackBanks(front/wSum, frontSq/wSum, totalSq/wSum, center, ray);
+                    float2 direct = abs(1-2*f);
+                    float renew = .65 * pow(direct.x*direct.y,4);
+                    banks = lerp(banks,center,renew) + (spatial.xyz-center);
+                }
+                else
+                {
+                    layered = 0;
+                }
             }
-            result = Reproject(input,classic,fresh,ray,scene,tolerance,size,spatial,seen,lo,hi,rmin,rmax);
+            result = 0;
+            [branch] if (layered < 1)
+                result = Reproject(input,classic,fresh,ray,scene,tolerance,size,spatial,seen,lo,hi,rmin,rmax);
+            [branch] if (layered > 0)
+            {
+                banks.y = saturate(banks.y);
+                banks.z = clamp(banks.z,0,banks.y * max(64,_FarReach));
+                result = lerp(result,float4(max(0,banks.x),banks.yz,scene),layered);
+            }
         }
         return result;
     }

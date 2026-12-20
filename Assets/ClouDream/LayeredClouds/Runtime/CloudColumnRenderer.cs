@@ -115,6 +115,10 @@ namespace ClouDream.LayeredClouds
             // Interleaved reconstruction, allocated only while this camera uses it.
             // history is the ping-pong partner of trace, compact holds one phase.
             public RenderTexture history, compact;
+            // Fast only. The primary target remains the complete cloud for the
+            // full-screen composite. Its companion holds just the front interval.
+            public RenderTexture front, frontWrite, frontCompact;
+            private bool frontValid;
             public CloudColumnProfile profile;
             public int version, seed;
             public Vector4 bounds;
@@ -185,7 +189,10 @@ namespace ClouDream.LayeredClouds
             // False when the targets were (re)allocated and hold no history.
             private bool Allocate(int stride)
             {
-                if (history != null && history.IsCreated() && compact != null && compact.IsCreated() &&
+                bool split = stride >= 6 && SystemInfo.supportedRenderTargetCount >= 2;
+                if ((!split || (front && front.IsCreated() && frontWrite && frontWrite.IsCreated() &&
+                    frontCompact && frontCompact.IsCreated())) &&
+                    history != null && history.IsCreated() && compact != null && compact.IsCreated() &&
                     history.width == trace.width && history.height == trace.height && Stride == stride) return true;
                 ReleaseTemporal();
                 history = Target(trace.width, trace.height, "Cloud light, opacity, range, scene", FilterMode.Bilinear);
@@ -193,6 +200,12 @@ namespace ClouDream.LayeredClouds
                 phase = 0;
                 compact = Target((trace.width + stride - 1) / stride, (trace.height + RowStride - 1) / RowStride,
                     "Cloud interleaved phase", FilterMode.Point);
+                if (split)
+                {
+                    front = Target(trace.width, trace.height, "Cloud front interval", FilterMode.Bilinear);
+                    frontWrite = Target(trace.width, trace.height, "Cloud front interval write", FilterMode.Bilinear);
+                    frontCompact = Target(compact.width, compact.height, "Cloud front phase", FilterMode.Point);
+                }
                 return false;
             }
 
@@ -202,6 +215,11 @@ namespace ClouDream.LayeredClouds
                 CoreUtils.Destroy(history);
                 CoreUtils.Destroy(compact);
                 history = compact = null;
+                CoreUtils.Destroy(front);
+                CoreUtils.Destroy(frontWrite);
+                CoreUtils.Destroy(frontCompact);
+                front = frontWrite = frontCompact = null;
+                frontValid = false;
                 resolved = null;
             }
 
@@ -227,6 +245,7 @@ namespace ClouDream.LayeredClouds
                     (uint)(Time.frameCount - temporalFrame) <= 4 && travelKm < .25f &&
                     Quaternion.Angle(orientation, rotation) < 40 && Mathf.Abs(camera.fieldOfView - fov) < 5 &&
                     Vector3.Angle(light, sun) < 2;
+                if (!kept) frontValid = false;
                 if (kept)
                 {
                     phase = (phase + 1) % (stride * RowStride);
@@ -237,6 +256,7 @@ namespace ClouDream.LayeredClouds
                         stride == 2 ? phases[phase] : new Vector2(order[phase] % stride, order[phase] / stride);
                     block.SetVector("_Interleave", new Vector4(offset.x, offset.y, travelKm, stride));
                     block.SetVector("_CloudDelta", delta);
+                    block.SetFloat("_FrontValid", frontValid ? 1 : 0);
                     block.SetMatrix("_PreviousCloudProjection", previousProjection);
                 }
                 // The history lattice stays on unjittered rays. The scene depth and
@@ -259,7 +279,13 @@ namespace ClouDream.LayeredClouds
                 return kept;
             }
 
-            public void Swap() => (trace, history) = (history, trace);
+            public void Swap()
+            {
+                (trace, history) = (history, trace);
+                if (front == null) return;
+                (front, frontWrite) = (frontWrite, front);
+                frontValid = true;
+            }
 
             // trace now holds this frame's complete lattice, the next frame's history.
             public void Resolved() => resolved = trace;
@@ -370,6 +396,18 @@ namespace ClouDream.LayeredClouds
             block.SetInt("_ClearingCount", count);
             block.SetVectorArray("_Clearings", clearings);
             return Variant(variant | 1);
+        }
+
+        private void BindCloudTargets(CommandBuffer cmd, RenderTexture full, RenderTexture front)
+        {
+            if (front == null)
+            {
+                cmd.SetRenderTarget(full);
+                return;
+            }
+            targets[0] = full;
+            targets[1] = front;
+            cmd.SetRenderTarget(targets, BuiltinRenderTextureType.None);
         }
 
         public bool Render(CustomPassContext ctx, LayeredCloudWorld world)
@@ -501,10 +539,10 @@ namespace ClouDream.LayeredClouds
             {
                 if (interleave)
                 {
-                    cmd.SetRenderTarget(view.compact);
+                    BindCloudTargets(cmd, view.compact, view.frontCompact);
                     int step = view.Stride;
                     cmd.SetViewport(new Rect(0, 0, (tw + step - 1) / step, (th + view.RowStride - 1) / view.RowStride));
-                    CoreUtils.DrawFullScreen(cmd, march, block, step == 2 ? 7 : 5);
+                    CoreUtils.DrawFullScreen(cmd, march, block, view.front != null ? 9 : step == 2 ? 7 : 5);
                 }
                 else
                 {
@@ -519,9 +557,14 @@ namespace ClouDream.LayeredClouds
                 {
                     block.SetTexture("_Compact", view.compact);
                     block.SetTexture("_History", view.trace);
-                    cmd.SetRenderTarget(view.history);
+                    if (view.front != null)
+                    {
+                        block.SetTexture("_FrontCompact", view.frontCompact);
+                        block.SetTexture("_FrontHistory", view.front);
+                    }
+                    BindCloudTargets(cmd, view.history, view.frontWrite);
                     cmd.SetViewport(new Rect(0, 0, tw, th));
-                    CoreUtils.DrawFullScreen(cmd, march, block, view.Stride == 2 ? 8 : 6);
+                    CoreUtils.DrawFullScreen(cmd, march, block, view.front != null ? 10 : view.Stride == 2 ? 8 : 6);
                 }
                 view.Swap();
             }

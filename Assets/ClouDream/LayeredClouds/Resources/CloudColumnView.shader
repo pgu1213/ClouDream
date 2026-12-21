@@ -1009,7 +1009,8 @@ Shader "Hidden/ClouDream/Column"
     IntervalPair TraceIntervals(Varyings input)
     {
         IntervalPair pair = (IntervalPair)0;
-        float2 stepSize = float2(_Interleave.w,6);
+        // _CloudDelta.w: rows of the active lattice (6, or 5 in rapid Fast flight).
+        float2 stepSize = float2(_Interleave.w,_CloudDelta.w);
         float2 site = stepSize * floor(input.positionCS.xy) + _Interleave.xy;
         if (all(site < _MarchSize.xy))
         {
@@ -1030,7 +1031,7 @@ Shader "Hidden/ClouDream/Column"
 
     float4 InterleavedTrace(Varyings input) : SV_Target
     {
-        float2 stepSize = float2(_Interleave.w, min(6,_Interleave.w));
+        float2 stepSize = float2(_Interleave.w,_CloudDelta.w);
         float2 site = stepSize * floor(input.positionCS.xy) + _Interleave.xy;
         // The last compact row or column may lack a site for this phase.
         [branch] if (any(site >= _MarchSize.xy)) return 0;
@@ -1235,13 +1236,13 @@ Shader "Hidden/ClouDream/Column"
     // previous prefix must be removed at the REAR coordinate, before dividing
     // by the light that got through the old foreground.
     float3 IntervalHistory(float3 value, float3 ray, float4 axis, float4 origin,
-                           float2 variance, bool rear)
+                           float2 variance, bool rear, float trust)
     {
         float range = value.z / max(value.y,1e-5);
         float4 clip = axis * range + origin;
         float2 coord = TraceUV(float4(clip.xyz,max(1e-5,clip.w))) * _MarchSize.xy;
         float2 edge = saturate(min(coord,_MarchSize.xy-coord));
-        float confidence = edge.x * edge.y * saturate(value.y*50);
+        float confidence = edge.x * edge.y * saturate(value.y*50) * trust;
         float shift = _Interleave.z / max(.1,range);
         confidence *= 1 - smoothstep(.005,.055,shift);
         float3 updated = value;
@@ -1251,13 +1252,24 @@ Shader "Hidden/ClouDream/Column"
             float4 a = _FrontHistory.SampleLevel(sampler_LinearClamp,uv,0);
             float3 old = a.xyz;
             confidence *= saturate((a.w - 63.99)*100);
+            float prevRange = length(ray * range + _CloudDelta.xyz);
             if (rear)
             {
                 float4 full = _History.SampleLevel(sampler_LinearClamp,uv,0);
                 old = max(0,full.xyz-a.xyz) / max(.025,1-a.y);
-                confidence *= smoothstep(.02,.18,1-a.y);
+                float through = smoothstep(.02,.18,1-a.y);
+                // There the bank may have been the first interval, alone or in
+                // front of a farther one. Take that prefix where its depth agrees
+                // and the subtraction does not. Premultiplied, nothing in front.
+                float alone = saturate(50*a.y) * (1 - smoothstep(.1,.35,
+                    abs(a.z - prevRange*a.y) / max(.001,prevRange*a.y)));
+                float apart = through * (1 - smoothstep(.1,.35,
+                    abs(old.z - prevRange*old.y) / max(.001,prevRange*old.y)));
+                float pick = alone * (1 - apart);
+                old = lerp(old,a.xyz,pick);
+                through = lerp(through,1,pick);
+                confidence *= through;
             }
-            float prevRange = length(ray * range + _CloudDelta.xyz);
             float gap = abs(old.z - prevRange * old.y) / max(.001,prevRange*old.y);
             // Separate angular motion from distance uncertainty. The
             // derivative of projection with respect to log(range) follows
@@ -1284,17 +1296,20 @@ Shader "Hidden/ClouDream/Column"
         return updated;
     }
 
-    float3 TrackIntervals(float3 first, float3 combined, float3 ray, float2 squares, out float3 prefix)
+    // first splits the current column. base is the front value to track, and
+    // trust how far that front may lean on its own history.
+    float3 TrackIntervals(float3 first, float3 base, float3 combined, float3 ray, float2 squares,
+                          float trust, out float3 prefix)
     {
         float4 axis = mul(_PreviousCloudProjection,float4(ray,0));
         float4 origin = mul(_PreviousCloudProjection,float4(_CloudDelta.xyz,1));
         float2 variance = max(0,squares-combined.xy*combined.xy);
-        prefix = IntervalHistory(first,ray,axis,origin,variance,false);
+        prefix = IntervalHistory(base,ray,axis,origin,variance,false,trust);
         float3 rear = max(0,combined-first);
         [branch] if (rear.y > .002)
         {
             rear /= max(.001,1-first.y);
-            rear = IntervalHistory(rear,ray,axis,origin,variance,true) * saturate(1-prefix.y);
+            rear = IntervalHistory(rear,ray,axis,origin,variance,true,1) * saturate(1-prefix.y);
         }
         return prefix + rear;
     }
@@ -1306,7 +1321,7 @@ Shader "Hidden/ClouDream/Column"
         int2 phase = int2(_Interleave.xy);
         // Half-cell bias keeps floor exact at integer multiples, including
         // a negative coordinate along the first row or column.
-        float2 stepSize = classic ? float2(2,2) : float2(_Interleave.w, min(6,_Interleave.w));
+        float2 stepSize = classic ? float2(2,2) : float2(_Interleave.w,_CloudDelta.w);
         float2 inv = rcp(stepSize);
         float2 delta = site - phase;
         float2 k0 = floor((delta + .5) * inv);
@@ -1329,7 +1344,7 @@ Shader "Hidden/ClouDream/Column"
             bool seen = false;
             float4 spatial = 0;
             float3 banks = 0;
-            float3 first = 0, trackedFirst = 0;
+            float3 first = 0, trackedFirst = 0, frontBase = 0;
             float mixed = 0, split = 0;
             float layered = 0;
             if (classic)
@@ -1378,14 +1393,20 @@ Shader "Hidden/ClouDream/Column"
                 float4 front = 0;
                 float2 frontSq = 0, totalSq = 0;
                 float invRangeMass = 0;
+                // Tighten the tent gently to avoid excessive contrast loss in flight.
+                // Not on the rapid 5-row Fast lattice: its denser rows already keep
+                // the contrast, and the smoothstep share flattens each cell's middle
+                // between rays into a measured horizontal grid. A plain linear tent
+                // there. Uniform per frame, so it is chosen once outside the loop.
+                float tighten = intervals && _CloudDelta.w < 5.5 ? 0 : .28;
+                float2 weightCoord = lerp(f, smoothstep(0,1,f), tighten);
                 [unroll] for (int i = 0; i < 4; ++i)
                 {
                     float2 e = float2(i & 1, i >> 1);
                     float2 k = k0 + e;
                     bool valid = all(min(k, kMax - k) >= 0);
                     float4 sampleValue = _Compact.Load(int3(clamp(k, 0, max(kMax,0)), 0));
-                    // Tighten the tent gently to avoid excessive contrast loss in flight.
-                    float2 b = abs(1 - e - lerp(f, smoothstep(0,1,f), .28));
+                    float2 b = abs(1 - e - weightCoord);
                     // Never substitute an island for missing sky or vice versa.
                     bool ok = valid && abs(sampleValue.w - scene) < tolerance;
                     float w = ok ? b.x * b.y + 1e-4 : 0;
@@ -1424,8 +1445,11 @@ Shader "Hidden/ClouDream/Column"
                 // one. Use the same taps for a tighter light edge in clear air.
                 float travel = _Interleave.z;
                 first /= max(1e-5,wSum);
+                // The front value to keep. first itself stays the split of this
+                // column, so smoothing the front never leaks into the rear.
+                frontBase = first;
+                float3 softFront = first, blur = 0;
                 float3 center = spatial.xyz;
-                float3 intervalCenter = center;
                 float meanRange = spatial.z / max(.002,spatial.y);
                 float4 prevDirection = mul(_PreviousCloudProjection,float4(ray,0));
                 float angle = length(TraceUV(float4(prevDirection.xyz,max(.001,prevDirection.w))) * _MarchSize.xy - input.positionCS.xy);
@@ -1479,12 +1503,16 @@ Shader "Hidden/ClouDream/Column"
                     smoothValue *= .25;
                     if (smoothValue.w > 63.99)
                     {
+                        float3 unfiltered = spatial.xyz;
                         spatial.xyz = lerp(spatial.xyz,smoothValue.xyz,filter);
+                        // The whole-column part, kept off the tracked intervals.
+                        blur = spatial.xyz - unfiltered;
                         if (intervals)
                         {
                             float k = _FrontValid * filter * smoothstep(.05,.68,mixed) * .56;
-                            first = lerp(first,.25*softPrefix,k);
-                            intervalCenter = lerp(center,smoothValue.xyz,k);
+                            // Smooth only the front. The rear keeps its own detail.
+                            softFront = .25*softPrefix;
+                            frontBase = lerp(first,softFront,k);
                         }
                     }
                 }
@@ -1512,7 +1540,10 @@ Shader "Hidden/ClouDream/Column"
                 // A nearby veil may move further than its own width between
                 // frames. Release the interval filter before it can drag a trail.
                 float relativeStep = travel * first.y / max(.001,first.z);
-                split *= lerp(.025,1,under) * (1 - smoothstep(.061,.141,relativeStep));
+                float frontTrack = 1 - smoothstep(.061,.141,relativeStep);
+                // Such a front cannot use its own history. Where both intervals are
+                // well supported, still rescue part of the rear on its own history.
+                split *= lerp(.025,1,under) * lerp(.35*smoothstep(.35,.95,mixed),1,frontTrack);
                 layered = max(movement,split);
                 [branch] if (layered > 0 && scene > 63.99 && wSum > .999)
                 {
@@ -1520,14 +1551,23 @@ Shader "Hidden/ClouDream/Column"
                         banks = TrackBanks(front/wSum, frontSq/wSum, totalSq/wSum, center, ray);
                     [branch] if (split > 0)
                     {
-                        float3 pair = TrackIntervals(first,intervalCenter,ray,totalSq/wSum,trackedFirst);
-                        pair += center - intervalCenter;
+                        // Rebuild an untrackable front from this phase's broad prefix,
+                        // only where that prefix lies at the same depth: never borrow
+                        // an unrelated veil beside it.
+                        float firstRange = first.z / max(.002,first.y);
+                        float softRange = softFront.z / max(.002,softFront.y);
+                        float same = 1 - smoothstep(.15,.5,abs(softRange-firstRange) / max(.05,firstRange));
+                        frontBase = lerp(frontBase,softFront,(1-frontTrack)*same);
+                        float3 pair = TrackIntervals(first,frontBase,center,ray,totalSq/wSum,
+                            frontTrack,trackedFirst);
                         banks = lerp(banks,pair,split);
                     }
                     float2 direct = abs(1-2*f);
                     float renew = lerp(.65,.31,split) * pow(direct.x*direct.y,4);
-                    banks = lerp(banks,center,renew) + (spatial.xyz-center);
-                    trackedFirst = lerp(trackedFirst,first,renew);
+                    // Lighting corrections apply to every path. The whole-column
+                    // near filter stays off the tracked intervals.
+                    banks = lerp(banks,center,renew) + (spatial.xyz-center) - split*blur;
+                    trackedFirst = lerp(trackedFirst,frontBase,renew);
                 }
                 else
                 {
@@ -1545,7 +1585,7 @@ Shader "Hidden/ClouDream/Column"
             }
             if (intervals)
             {
-                float3 prefix = lerp(first,trackedFirst,layered*split);
+                float3 prefix = lerp(frontBase,trackedFirst,layered*split);
                 // Keep the auxiliary value an actual prefix after any common
                 // lighting correction or transition to the stationary filter.
                 float3 limit = max(0,result.xyz);
@@ -1595,12 +1635,20 @@ Shader "Hidden/ClouDream/Column"
         return clamp(velocity,-.999,.999)*.5;
     }
 
-    float4 ReadCloud(float2 pixel, float3 ray)
+    // Fast only: this frame's resolved front prefix on the same lattice as
+    // _ColumnTrace (premultiplied light, opacity, range). One tap per cloudy
+    // sky pixel in flight chooses the range the footprint and TAA follow.
+    Texture2D<float4> _ColumnFront;
+    float _FrontLayer;
+
+    float4 ReadCloud(float2 pixel, float3 ray, out float2 velocity)
     {
         float2 uv = (pixel - _LatticeShift.xy) * _OutputSize.zw;
         float2 coord = clamp(uv * _MarchSize.xy, .5, _MarchSize.xy - .5);
         float4 v = _ColumnTrace.SampleLevel(sampler_LinearClamp,coord * _TraceTexel.xy,0);
         float scene = SceneRange(pixel,ray);
+        // Range whose motion the footprint and TAA follow. Negative: the mean.
+        float motion = -1;
         // Restrict reconstruction to the same opaque surface. Silhouettes
         // of foliage and small islands stay at the camera's native resolution.
         [branch] if (abs(v.w - scene) > max(.002,.02*scene))
@@ -1633,12 +1681,31 @@ Shader "Hidden/ClouDream/Column"
             }
             v = total > .001 ? sum/max(.001,total) : 0;
         }
+        else
+        {
+            // Fast in flight, with the resolve's gate. Follow the parallax of the
+            // intervals the resolve still tracks: a close front it can no longer
+            // track was rebuilt smoothly without history, so the rear decides.
+            float split = _FrontLayer * smoothstep(.004,.022,_Interleave.z);
+            [branch] if (split > 0 && scene > 63.5 && v.y > .01)
+            {
+                float3 front = _ColumnFront.SampleLevel(sampler_LinearClamp,coord * _TraceTexel.xy,0).xyz;
+                float3 rear = max(0,v.xyz - front);
+                float rangeF = front.z / max(1e-4,front.y);
+                float rangeR = max(rangeF, rear.z / max(1e-4,rear.y));
+                float weightF = front.y * (1 - smoothstep(.061,.141,_Interleave.z / max(.001,rangeF)));
+                float parallax = (weightF / max(.001,rangeF) + rear.y / max(.001,rangeR)) /
+                    max(1e-4,weightF + rear.y);
+                motion = lerp(v.z / v.y, rcp(max(1./64,parallax)),
+                    split * smoothstep(.004,.03,min(front.y,rear.y)));
+            }
+        }
         // Integrate a short footprint along the projected flight direction.
         // Only use rays with a clear background, never cross opaque geometry.
         // Keep depth and coverage intact so the silhouette does not trail.
         [branch] if (scene > 63.5 && v.y > .01 && _MarchSize.x < _OutputSize.x)
         {
-            float2 stepPx = CloudVelocity(v.z/v.y,ray) * _MarchSize.xy;
+            float2 stepPx = CloudVelocity(motion < 0 ? v.z/v.y : motion,ray) * _MarchSize.xy;
             float speed = length(stepPx);
             float amount = smoothstep(1.25,5,speed);
             [branch] if (amount > 0)
@@ -1661,6 +1728,7 @@ Shader "Hidden/ClouDream/Column"
         }
         v.xz /= max(.0001,v.y);
         v.w = scene;
+        velocity = CloudVelocity(motion < 0 ? v.z : motion,ray);
         return v;
     }
 
@@ -1707,30 +1775,36 @@ Shader "Hidden/ClouDream/Column"
         return float4(color * v.y, v.y);
     }
 
-    float4 Velocity(float4 v, float3 ray)
+    // Blended over the scene motion by cloud opacity (pass state).
+    float4 Velocity(float4 v, float2 velocity)
     {
         if (v.y < .015) return 0;
-        return float4(CloudVelocity(v.z,ray),0,v.y);
+        return float4(velocity,0,v.y);
     }
 
     float4 Composite(Varyings input) : SV_Target
     {
         float3 ray = Ray(input.positionCS.xy);
-        return Shade(ReadCloud(input.positionCS.xy,ray),ray);
+        float2 velocity;
+        return Shade(ReadCloud(input.positionCS.xy,ray,velocity),ray);
     }
 
+    // Separate-pass fallback: the same reconstruction, so both routes agree.
     float4 Motion(Varyings input) : SV_Target
     {
         float3 ray = Ray(input.positionCS.xy);
-        return Velocity(ReadCloud(input.positionCS.xy,ray),ray);
+        float2 velocity;
+        float4 v = ReadCloud(input.positionCS.xy,ray,velocity);
+        return Velocity(v,velocity);
     }
 
     void CompositeMotion(Varyings input, out float4 color : SV_Target0, out float4 motion : SV_Target1)
     {
         float3 ray = Ray(input.positionCS.xy);
-        float4 v = ReadCloud(input.positionCS.xy,ray);
+        float2 velocity;
+        float4 v = ReadCloud(input.positionCS.xy,ray,velocity);
         color = Shade(v,ray);
-        motion = Velocity(v,ray);
+        motion = Velocity(v,velocity);
     }
     ENDHLSL
     SubShader

@@ -130,7 +130,14 @@ namespace ClouDream.LayeredClouds
 
             // Each offset is visited once. Spread successive rays across the tile.
             public int Stride { get; private set; }
-            public int RowStride => Mathf.Min(6, Stride);
+            // Rows of the active lattice. Fast interleaves 6 rows, or 5 while the camera
+            // translates rapidly. The compact targets always hold the larger 5-row phase.
+            public int Rows { get; private set; }
+            private static int StaticRows(int stride) => Mathf.Min(6, stride);
+            private static int CapacityRows(int stride) => stride >= 6 ? 5 : StaticRows(stride);
+            // Camera travel without wind, in world metres across origin rebases.
+            private Vector3 flightWorld;
+            private bool hasFlight, rapid;
             private static readonly int[] order5 = { 0, 7, 14, 21, 3, 10, 17, 24, 6, 13, 20, 2, 9, 16, 23, 5, 12, 19, 1, 8, 15, 22, 4, 11, 18 };
             private static readonly int[] order6 = {
                 0, 21, 10, 25, 14, 35, 3, 18, 7, 28, 17, 32,
@@ -197,8 +204,11 @@ namespace ClouDream.LayeredClouds
                 ReleaseTemporal();
                 history = Target(trace.width, trace.height, "Cloud light, opacity, range, scene", FilterMode.Bilinear);
                 Stride = stride;
+                Rows = StaticRows(stride);
+                rapid = false;
                 phase = 0;
-                compact = Target((trace.width + stride - 1) / stride, (trace.height + RowStride - 1) / RowStride,
+                int capacity = CapacityRows(stride);
+                compact = Target((trace.width + stride - 1) / stride, (trace.height + capacity - 1) / capacity,
                     "Cloud interleaved phase", FilterMode.Point);
                 if (split)
                 {
@@ -226,13 +236,20 @@ namespace ClouDream.LayeredClouds
             // Reprojection needs an unbroken sequence on one lattice. A cut, teleport,
             // zoom, sun jump, resize, lost target, long gap or any change of the traced
             // field restarts it with a full trace, which is also exact history.
-            public bool Continue(in TraceKey next, Vector3 eyeKm, HDCamera hd, Vector3 light,
+            public bool Continue(in TraceKey next, Vector3 eyeKm, Vector3 worldMetres, HDCamera hd, Vector3 light,
                 MaterialPropertyBlock block)
             {
                 var camera = hd.camera;
                 var orientation = camera.transform.rotation;
                 Vector3 delta = eyeKm - position;
                 float travelKm = delta.magnitude;
+                // Metres per game frame, measured once per frame, so a second render
+                // in the same update or an intermittent camera cannot toggle the lattice.
+                bool newFrame = Time.frameCount != temporalFrame;
+                float flight = hasFlight ? (worldMetres - flightWorld).magnitude /
+                    Mathf.Max(1, Time.frameCount - temporalFrame) : 0;
+                flightWorld = worldMetres;
+                hasFlight = true;
                 int stride = next.profile.sampling switch
                 {
                     CloudSampling.Classic => 2,
@@ -246,16 +263,27 @@ namespace ClouDream.LayeredClouds
                     Quaternion.Angle(orientation, rotation) < 40 && Mathf.Abs(camera.fieldOfView - fov) < 5 &&
                     Vector3.Angle(light, sun) < 2;
                 if (!kept) frontValid = false;
+                // Fast only: 5 rows while the camera itself translates rapidly. Enter at
+                // 14 m per frame, leave at 6. A restart returns to the static lattice;
+                // a toggle changes only the schedule, never the history or the trace.
+                if (!kept || stride < 6) rapid = false;
+                else if (newFrame) rapid = flight >= (rapid ? 6f : 14f);
+                int rows = rapid ? 5 : StaticRows(stride);
+                Rows = rows;
                 if (kept)
                 {
-                    phase = (phase + 1) % (stride * RowStride);
+                    // One step per frame on the active cycle, which a toggle rewraps.
+                    phase = (phase + 1) % (stride * rows);
                     var order = stride == 5 ? order5 : order6;
                     // 3p mod 7 visits every column. The independent 6-row
-                    // permutation visits 0,3,1,4,2,5, giving 42 unique pairs.
-                    var offset = stride == 7 ? new Vector2(3 * phase % 7, phase / 2 % 3 + 3 * (phase & 1)) :
+                    // permutation visits 0,3,1,4,2,5, giving 42 unique pairs. With 5
+                    // rows, 2p mod 5 against a period of 7 or 6 columns gives 35 or 30.
+                    var offset = rapid ? new Vector2(stride == 7 ? 3 * phase % 7 : phase / 2 % 3 + 3 * (phase & 1), 2 * phase % 5) :
+                        stride == 7 ? new Vector2(3 * phase % 7, phase / 2 % 3 + 3 * (phase & 1)) :
                         stride == 2 ? phases[phase] : new Vector2(order[phase] % stride, order[phase] / stride);
                     block.SetVector("_Interleave", new Vector4(offset.x, offset.y, travelKm, stride));
-                    block.SetVector("_CloudDelta", delta);
+                    // w: rows of the active lattice for trace and resolve addressing.
+                    block.SetVector("_CloudDelta", new Vector4(delta.x, delta.y, delta.z, rows));
                     block.SetFloat("_FrontValid", frontValid ? 1 : 0);
                     block.SetMatrix("_PreviousCloudProjection", previousProjection);
                 }
@@ -532,7 +560,8 @@ namespace ClouDream.LayeredClouds
                     geographyVersion = fixedGeography ? geo.version : 0, fronts = p.connectedFronts,
                     nearVapour = p.nearVapour, technique = p.technique
                 };
-                interleave = view.Continue(next, eye, ctx.hdCamera, sun, block);
+                interleave = view.Continue(next, eye, camera.transform.position + world.OriginOffsetMetres,
+                    ctx.hdCamera, sun, block);
             }
             else view.ReleaseTemporal();
             using (new ProfilingScope(cmd, trace))
@@ -541,7 +570,7 @@ namespace ClouDream.LayeredClouds
                 {
                     BindCloudTargets(cmd, view.compact, view.frontCompact);
                     int step = view.Stride;
-                    cmd.SetViewport(new Rect(0, 0, (tw + step - 1) / step, (th + view.RowStride - 1) / view.RowStride));
+                    cmd.SetViewport(new Rect(0, 0, (tw + step - 1) / step, (th + view.Rows - 1) / view.Rows));
                     CoreUtils.DrawFullScreen(cmd, march, block, view.front != null ? 9 : step == 2 ? 7 : 5);
                 }
                 else
@@ -570,6 +599,12 @@ namespace ClouDream.LayeredClouds
             }
             if (temporal) view.Resolved();
             block.SetTexture("_ColumnTrace", view.trace);
+            // Fast only: the front interval this frame's resolve just wrote on the same
+            // lattice (Swap made it view.front). Classic, Balanced and a restart, whose
+            // full trace has no intervals, leave the composite on the single range.
+            bool layered = interleave && view.front != null;
+            block.SetTexture("_ColumnFront", layered ? view.front : view.trace);
+            block.SetFloat("_FrontLayer", layered ? 1 : 0);
             var motion = ctx.cameraMotionVectorsBuffer;
             var color = ctx.cameraColorBuffer;
             bool writeMotion = motion != null && ctx.hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors);

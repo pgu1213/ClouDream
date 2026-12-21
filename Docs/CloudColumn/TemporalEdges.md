@@ -81,10 +81,10 @@ Unity 6000.6.11f1 HDRP 편집기, RTX 4080에서 `ClouDream Vertical Clouds`를 
 ```powershell
 unity command --project-path D:/Dev/ClouDream --caller plugin --skill unity-pipeline run_script --timeout 310 -- --file Tools/CloudColumn/Flight.cs --entry Flight.Stability --timeout_ms 300000 --args '["CheckFast",1280,72,2,true]'
 python Tools/CloudColumn/motion.py --hold Screenshots/Column/CheckFast
-python Tools/CloudColumn/compare.py --luma Screenshots/Column/VaporOriginEdge Screenshots/Column/AeroGlideEdg
+python Tools/CloudColumn/compare.py Screenshots/Column/AeroM21ECtrl Screenshots/Column/AeroM21ETrial --luma --pitch 12 10
 ```
 
-마지막 명령은 같은 장면을 같은 프레임 번호로 촬영한 두 폴더를 요구한다. 이 작업 공간의 비교 원자료는 `Screenshots/Column`의 `VaporOrigin*`, `AeroPre*`, `AeroGlide*`다. 기존 Fast와 최종 Fast를 좌우에 둔 `CloudStableEdges.mp4`는 고정 시점, 확대, 원거리, 역광, 선회, 정면 진입 순으로 절반 속도로 재생된다. `CloudStabilityMap.png`에는 고정 화면의 위치별 표준편차가 표시된다. 캡처와 영상은 Git에서 제외했다.
+마지막 명령은 현재 보존한 [고속 선회 자료](Checkpoints.md)로 전체 추적과 Fast를 비교한다. 이 문서의 초기 역광 실험 프레임은 정리했으므로 그때와 다른 수치가 나온다. 당시 Fast 개선 전후를 좌우로 비교하는 `CloudStableEdges.mp4`는 고정 시점, 확대, 원거리, 역광, 선회, 정면 진입 순으로 절반 속도로 재생된다. `CloudStabilityMap.png`에는 고정 화면의 위치별 표준편차가 표시된다. 캡처와 영상은 Git에서 제외했다.
 
 비교 실험은 임시 카메라에서 15프레임을 예열했다. 저장소의 재검사 도구는 기존 Flight 촬영과 동일하게 메인 카메라에서 24프레임을 예열하므로 샘플 순서와 측정값이 약간 달라진다. GPU 측정은 [비행 성능 실험](FlightGPU.md)의 `Flight.SamplingSuite`를 그대로 사용한다.
 

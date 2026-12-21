@@ -48,6 +48,6 @@ Unity에서 ClouDreamSky를 편집 모드로 열고 [Flight.cs](../../Tools/Clou
 unity command --project-path D:/Dev/ClouDream --caller plugin --skill unity-pipeline run_script --timeout 310 -- --file Tools/CloudColumn/Flight.cs --entry Flight.ProfilePair --timeout_ms 300000 --args '["Check32",1920,32,150,false]'
 ```
 
-로컬 결과는 `Screenshots/Column`에 있다. `OptFullOrig*`는 원본, `OptShip*-full`과 `OptShip*-temporal`은 최종 교차 측정이다. 각 폴더의 `ClouDream Vertical Clouds.csv`가 총 시간이다. `GpuFlight-Ship.mp4`는 좌측 원본과 우측 최적화본을 나란히 배치한 30fps 비교 영상이다. 캡처와 빌드는 Git에 포함하지 않는다.
+로컬 결과는 `Screenshots/Column`에 있다. `OptFullOrig*`는 원본, `OptShip*-full`과 `OptShip*-temporal`은 최종 교차 측정이다. 각 폴더의 `ClouDream Vertical Clouds.csv`가 총 시간이다. 이 단계의 중간 비교 영상은 정리했다. 이후 [Classic과 Fast 비교 자료](Checkpoints.md)를 보존했다.
 
 기존 프레임별 추적은 [Cloud Column](../../Assets/ClouDream/LayeredClouds/Data/Cloud%20Column.asset)의 **Temporal Reconstruction**을 끄면 된다. 날씨 계산까지 원본으로 복원할 때는 작업 중인 변경을 백업하고 커밋 `a35d581`에서 CloudColumn.compute, CloudColumnView.shader, CloudColumnRenderer.cs, CloudColumnProfile.cs 및 Tools/CloudColumn/Flight.cs를 함께 복원한다. 적운 형태 개편 이전 버전은 [별도 복원 문서](RestoreClouds.md)를 따른다.

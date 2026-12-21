@@ -1,5 +1,7 @@
 # ClouDream 수직 구름
 
+[보존한 버전과 복구 방법](Checkpoints.md)에서 Classic 최종본과 Fast 연구 단계별 실행 파일, 비교 영상, 재검사 자료를 찾을 수 있다.
+
 [ClouDreamSky 씬](../../Assets/ClouDream/Scenes/ClouDreamSky.unity)을 열고 Play를 누른 뒤 Game 뷰에서 **P**를 누르면 약 20초 동안 구름 사이를 비행한다. **V**를 누르면 운해에서 출발해 중층 적운을 스쳐 지나고 높은 구름 위까지 한 번에 올라간다. 기본 시각은 노을이다. 1 Unity 단위를 1m로 사용한다.
 
 기본 Column 프로필에 [하늘 항해 지구](Voyage.md)가 연결되어 있어 Play는 9.35km 높이의 출발 전망대에서 시작한다. 지구의 장소, 자동 비행, 지형 제작, 끄는 방법은 그 문서에 있다. 숫자 키와 P, V는 항해 지구 밖의 절차적 구름을 보여 준다.

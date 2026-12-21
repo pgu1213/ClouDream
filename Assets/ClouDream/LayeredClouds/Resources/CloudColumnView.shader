@@ -742,7 +742,8 @@ Shader "Hidden/ClouDream/Column"
         return result;
     }
 
-    float4 MarchColumn(float2 pixel, bool reference, bool compact, bool classic, out float3 front)
+    // adapt: rapid 5-row Fast interval trace only (TraceIntervals). False everywhere else.
+    float4 MarchColumn(float2 pixel, bool reference, bool compact, bool classic, bool adapt, out float3 front)
     {
         front = 0;
         float boundary = 32, lastHit = -1;
@@ -832,9 +833,20 @@ Shader "Hidden/ClouDream/Column"
             // Accumulate only from the resolved front, then start a fresh interval.
             {
                 hitT = end;
-                float stride = stepKm * (compact ? 1.18 + .4 * smoothstep(.6,3,t) : (reference ? 1 : 1.18));
-                float4 vapour = Brush(p.zxy * 1.73);
                 float density = smoothstep(0,1,.5 - d*.5/soft);
+                // adapt only: finer through a thin shell the eye still sees, paid
+                // for in a uniform core or once the ray is mostly attenuated. The
+                // entry bracket, lighting groups and per-step Beer-Lambert opacity
+                // are unchanged. No extra texture reads.
+                float fine = 0, coarse = 0;
+                if (adapt)
+                {
+                    fine = smoothstep(.5,.9,tau) * (1 - smoothstep(.8,1,density));
+                    coarse = max(smoothstep(.97,1,density) * smoothstep(1.5,4,-d/soft),
+                        1 - smoothstep(.1,.35,tau)) * (1 - fine);
+                }
+                float stride = stepKm * (compact ? 1.18 + .4 * smoothstep(.6,3,t) * (1 - .42*fine) : (reference ? 1 : 1.18));
+                float4 vapour = Brush(p.zxy * 1.73);
                 float extinction = lerp(68, 6.2, mist) * (1 + .76*vapour.z*mist);
                 // Keep the outer silhouette intact. Let the eye see across a
                 // dry pocket to the next bank, even deep inside a large front.
@@ -853,6 +865,7 @@ Shader "Hidden/ClouDream/Column"
                 // at the shell, then gradually increase it inside dense banks.
                 stride += min(.027,max(0,-d)*.17);
                 if (compact || classic) stride *= 1 + (classic ? .20 : .9) * smoothstep(.10,.36,-d);
+                stride *= 1 + .21 * coarse;
                 stride = min(end - t, stride);
                 float sigma = extinction * density;
                 [branch] if (vapourBand && d > -.125)
@@ -970,7 +983,7 @@ Shader "Hidden/ClouDream/Column"
     float4 Integrate(float2 pixel, bool reference, bool compact, bool classic = false)
     {
         float3 unused;
-        return MarchColumn(pixel, reference, compact, classic, unused);
+        return MarchColumn(pixel, reference, compact, classic, false, unused);
     }
 
     float4 Trace(Varyings input) : SV_Target
@@ -1016,7 +1029,9 @@ Shader "Hidden/ClouDream/Column"
         {
             float2 pixel = (site + .5) * _MarchSize.zw * _OutputSize.xy;
             float3 first;
-            float4 v = MarchColumn(pixel,false,true,false,first);
+            // Adaptive density along the ray, on the 5-row rapid lattice only.
+            bool adapt = _CloudDelta.w < 5.5;
+            float4 v = MarchColumn(pixel,false,true,false,adapt,first);
             v.xz *= v.y;
             pair.combined = v;
             // The far tier is always behind the detailed interval. Account
@@ -1395,10 +1410,12 @@ Shader "Hidden/ClouDream/Column"
                 float invRangeMass = 0;
                 // Tighten the tent gently to avoid excessive contrast loss in flight.
                 // Not on the rapid 5-row Fast lattice: its denser rows already keep
-                // the contrast, and the smoothstep share flattens each cell's middle
-                // between rays into a measured horizontal grid. A plain linear tent
-                // there. Uniform per frame, so it is chosen once outside the loop.
-                float tighten = intervals && _CloudDelta.w < 5.5 ? 0 : .28;
+                // the contrast, and a positive smoothstep share flattens each cell's
+                // middle between rays into a measured horizontal grid. There a small
+                // negative share instead: slightly flatter mid-cell slope, still
+                // monotonic, continuous and exact at both rays. Uniform per frame,
+                // so it is chosen once outside the loop.
+                float tighten = intervals && _CloudDelta.w < 5.5 ? -.085 : .28;
                 float2 weightCoord = lerp(f, smoothstep(0,1,f), tighten);
                 [unroll] for (int i = 0; i < 4; ++i)
                 {
@@ -1480,27 +1497,55 @@ Shader "Hidden/ClouDream/Column"
                 float softCover = intervals ? _FrontValid * smoothstep(.05,.7,mixed) *
                     (1-smoothstep(.35,1.05,first.z / max(.002,first.y))) : 0;
                 float filter = fast * max(nearWeight,.28*softCover*smoothstep(2.5,3,_OutputSize.y*_MarchSize.w)) * lerp(lerp(.55,1,separation), .74, movement);
+                // Rapid 5-row Fast only: spend a C1 kernel over the actual current
+                // sites at likely edges and front-back overlaps, in motion. The
+                // weighted spread and overlap stay continuous across cells.
+                bool rapid = intervals && _CloudDelta.w < 5.5;
+                float sdY = sqrt(max(0, totalSq.y/max(wSum,1e-5) - center.y*center.y));
+                float likely = max(smoothstep(.004,.022,travel), rotation) *
+                    max(smoothstep(.04,.2,sdY), smoothstep(.1,.6,mixed));
+                float cubic = rapid ? max(filter, likely) : 0;
                 float localVar = max(0,totalSq.x/max(wSum,1e-5) - center.x*center.x);
                 float edge = lerp(smoothstep(.04,.24,hi.x-lo.x) * smoothstep(.15,.75,lo.y),
                     smoothstep(.0001,.006,localVar) * smoothstep(.25,.8,center.y),movement);
                 float light = tight.x / max(.001,tight.y);
                 spatial.x = lerp(spatial.x, light, edge * (1-nearWeight) * saturate(tight.y) * (1-movement));
-                [branch] if (seen && scene > 63.5 && filter > 0)
+                [branch] if (seen && scene > 63.5 && (filter > 0 || cubic > 0))
                 {
                     uint cw, ch;
                     _Compact.GetDimensions(cw,ch);
                     float2 texel = rcp(float2(cw,ch));
                     float4 smoothValue = 0;
                     float3 softPrefix = 0;
-                    [unroll] for (int n = 0; n < 4; n++)
+                    [branch] if (rapid)
                     {
-                        float2 axis = float2(n & 1, n >> 1) - .5;
-                        float2 pos = clamp(k0 + f + axis * 1.25, 0, max(kMax,0));
-                        smoothValue += _Compact.SampleLevel(sampler_LinearClamp,(pos + .5)*texel,0);
-                        if (intervals)
-                            softPrefix += _FrontCompact.SampleLevel(sampler_LinearClamp,(pos + .5)*texel,0).xyz;
+                        // The cubic B-spline over the 4x4 current sites around this
+                        // pixel, exact from the same four bilinear taps. C2: no crease
+                        // at a site or cell border, and narrower than the box below.
+                        float2 w1 = (4 - 6*f*f + 3*f*f*f) / 6, w3 = f*f*f / 6;
+                        float2 g0 = (1-f)*(1-f)*(1-f) / 6 + w1, g1 = 1 - g0;
+                        float2 o0 = w1 / g0 - 1, o1 = w3 / max(1e-5,g1) + 1;
+                        [unroll] for (int n = 0; n < 4; n++)
+                        {
+                            float2 bit = float2(n & 1, n >> 1);
+                            float2 g = lerp(g0, g1, bit);
+                            float2 uv = (clamp(k0 + lerp(o0, o1, bit), 0, max(kMax,0)) + .5) * texel;
+                            smoothValue += g.x * g.y * _Compact.SampleLevel(sampler_LinearClamp,uv,0);
+                            softPrefix += g.x * g.y * _FrontCompact.SampleLevel(sampler_LinearClamp,uv,0).xyz;
+                        }
                     }
-                    smoothValue *= .25;
+                    else
+                    {
+                        [unroll] for (int n = 0; n < 4; n++)
+                        {
+                            float2 axis = float2(n & 1, n >> 1) - .5;
+                            float2 pos = clamp(k0 + f + axis * 1.25, 0, max(kMax,0));
+                            smoothValue += _Compact.SampleLevel(sampler_LinearClamp,(pos + .5)*texel,0);
+                            if (intervals)
+                                softPrefix += _FrontCompact.SampleLevel(sampler_LinearClamp,(pos + .5)*texel,0).xyz;
+                        }
+                        smoothValue *= .25;
+                    }
                     if (smoothValue.w > 63.99)
                     {
                         float3 unfiltered = spatial.xyz;
@@ -1511,7 +1556,9 @@ Shader "Hidden/ClouDream/Column"
                         {
                             float k = _FrontValid * filter * smoothstep(.05,.68,mixed) * .56;
                             // Smooth only the front. The rear keeps its own detail.
-                            softFront = .25*softPrefix;
+                            // Rapid: a crease-free B-spline front, already normalised,
+                            // also for an untrackable veil rebuilt below.
+                            softFront = rapid ? softPrefix : .25*softPrefix;
                             frontBase = lerp(first,softFront,k);
                         }
                     }
@@ -1543,7 +1590,10 @@ Shader "Hidden/ClouDream/Column"
                 float frontTrack = 1 - smoothstep(.061,.141,relativeStep);
                 // Such a front cannot use its own history. Where both intervals are
                 // well supported, still rescue part of the rear on its own history.
-                split *= lerp(.025,1,under) * lerp(.35*smoothstep(.35,.95,mixed),1,frontTrack);
+                // Rapid: the crease-free B-spline softFront rebuilds such a front
+                // well enough to split it at a higher weight, which keeps the rear
+                // on its own history instead of a stale combined one.
+                split *= lerp(.025,1,under) * lerp((rapid ? .68 : .35)*smoothstep(.35,.95,mixed),1,frontTrack);
                 layered = max(movement,split);
                 [branch] if (layered > 0 && scene > 63.99 && wSum > .999)
                 {
@@ -1563,7 +1613,10 @@ Shader "Hidden/ClouDream/Column"
                         banks = lerp(banks,pair,split);
                     }
                     float2 direct = abs(1-2*f);
-                    float renew = lerp(.65,.31,split) * pow(direct.x*direct.y,4);
+                    // Rapid: renew harder and over a wider area around each traced
+                    // site, so a stale mixed bank cannot outlive the next ray there.
+                    float renew = rapid ? lerp(.97,.86,split) * pow(direct.x*direct.y,3) :
+                        lerp(.65,.31,split) * pow(direct.x*direct.y,4);
                     // Lighting corrections apply to every path. The whole-column
                     // near filter stays off the tracked intervals.
                     banks = lerp(banks,center,renew) + (spatial.xyz-center) - split*blur;
